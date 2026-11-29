@@ -20,8 +20,8 @@ import { mergePinned, sameName, savedUrl, walkPinned } from '../../shared/tree'
 
 export type ImportSource = 'arc' | 'zen' | 'chrome' | 'bookmarks'
 
-/** Arc's copy of the Boosts; a test points it at a folder it made. */
-export const boostsDir = (): string | undefined => (process.env.YARC_TEST ? process.env.YARC_ARC_BOOSTS : undefined)
+/** Arc's copy of the Boosts. A test run never reads the real one: it gets the folder the test made, or none. */
+export const boostsDir = (): string | undefined => (process.env.YARC_TEST ? (process.env.YARC_ARC_BOOSTS ?? '') : undefined)
 
 export interface FoundChoice extends ImportChoice {
   source: 'arc' | 'arc-boosts' | 'zen' | 'chromium'

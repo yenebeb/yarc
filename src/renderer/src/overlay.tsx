@@ -16,6 +16,7 @@ import { SpaceEditor } from './panels/SpaceEditor'
 import { Sidebar } from './Sidebar'
 import { BendEditor } from './panels/BendEditor'
 import { BendImport } from './panels/BendImport'
+import { BendReview } from './panels/BendReview'
 import { BendsPopover } from './panels/BendsPopover'
 import { Capture } from './panels/Capture'
 import { CommandBar } from './panels/CommandBar'
@@ -100,6 +101,13 @@ function App() {
       return <BendsPopover key={freshOnEachOpen} state={state} anchor={mode.anchor} close={close} />
     case 'bend-editor':
       return <BendEditor state={state} mode={mode} close={close} />
+    case 'bend-review':
+      return (
+        <>
+          <div className="scrim" onMouseDown={() => dispatch({ type: 'bend', op: 'answerReview', add: false, spaces: 'this' })} />
+          <BendReview key={freshOnEachOpen} state={state} />
+        </>
+      )
     case 'bend-import':
       return (
         <>

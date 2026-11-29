@@ -80,16 +80,21 @@ export function BendEditor({ state, mode, close }: { state: AppState; mode: Edit
 function Editor({ state, editing, mode, close }: { state: AppState; editing: BendEditing; mode: EditorMode; close: () => void }) {
   const [bend, change] = useDraft(editing.bend)
   const panel = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
   const show = (changes: Partial<EditorMode>) => dispatch({ type: 'overlay', mode: { ...mode, ...changes } })
   const edit: BendEdit = { state, bend, editing, change, mode, show }
   const space = activeSpace(state)
 
   useEffect(() => {
-    const measured = panel.current
-    if (!measured) return
-    const report = () => dispatch({ type: 'bend', op: 'editorSize', height: measured.offsetHeight })
+    const whole = panel.current
+    const inside = content.current
+    const scrolls = inside?.parentElement
+    if (!whole || !inside || !scrolls) return
+    // The overlay is only as tall as the panel last said it wanted to be, so ask for what the content needs, not what it was given.
+    const report = () => dispatch({ type: 'bend', op: 'editorSize', height: whole.offsetHeight - scrolls.clientHeight + inside.offsetHeight })
     const observer = new ResizeObserver(report)
-    observer.observe(measured)
+    observer.observe(whole)
+    observer.observe(inside)
     return () => observer.disconnect()
   }, [])
 
@@ -134,10 +139,12 @@ function Editor({ state, editing, mode, close }: { state: AppState; editing: Ben
           </div>
         </div>
         <div className="bend-body">
-          {mode.tab === 'look' && <BendLook edit={edit} />}
-          {mode.tab === 'zap' && <BendZap edit={edit} />}
-          {mode.tab === 'code' && <BendCode edit={edit} />}
-          {mode.tab === 'when' && <BendWhen edit={edit} />}
+          <div className="bend-body-content" ref={content}>
+            {mode.tab === 'look' && <BendLook edit={edit} />}
+            {mode.tab === 'zap' && <BendZap edit={edit} />}
+            {mode.tab === 'code' && <BendCode edit={edit} />}
+            {mode.tab === 'when' && <BendWhen edit={edit} />}
+          </div>
         </div>
         <div className="bend-foot">
           <span className="bend-sub">{FOOT_NOTE[mode.tab]}</span>

@@ -1,12 +1,16 @@
 // The Bends library: which Bends a page gets, and what the Bends screens ask for (docs/bends.md).
 import { app, dialog, Menu, nativeTheme, type WebContents } from 'electron'
-import { join } from 'node:path'
-import type { BendEditing, BendEditorTab, BendOp, BendRow, BendsPanel, BoostRow, ScriptState, SpaceChoice, ZapPick } from '../../shared/bend-views'
-import { appliesTo, bendParts, bendSites, cleanSite, EVERY_SITE, hostChain, inOrder, matchesSite, mergedLook, newBend, pageCss, siteHost, validBend, ZAP_MODES, type Bend, type SpaceColors } from '../../shared/bends'
+import { readFile, writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
+import { bendFromFile, bendToFile, FILE_KINDS, fileKind, fromHidingRules, fromUserCss, fromUserJs, toHidingRules, toUserCss, toUserJs } from '../../shared/bend-formats'
+import { withoutNetwork } from '../../shared/bend-network'
+import type { BendEditing, BendEditorTab, BendExport, BendFile, BendOp, BendReview, BendRow, BendsPanel, BoostRow, ScriptState, SpaceChoice, ZapPick } from '../../shared/bend-views'
+import { ANY_HOST, appliesTo, bendParts, bendSites, cleanSite, EVERY_SITE, lineCount, hostChain, inOrder, matchesSite, mergedLook, newBend, pageCss, siteHost, validBend, ZAP_MODES, type Bend, type SpaceColors } from '../../shared/bends'
 import { findItem } from '../../shared/tree'
 import type { OverlayMode } from '../../shared/types'
 import type { Browser } from '../browser'
 import { BendStore, scriptHash, type LocalBends } from '../core/bend-store'
+import { openInItsEditor } from '../core/external-links'
 import { bendable, probeZaps, refreshBends, serveBends, type BendAsk, type BendHost, type ConsoleLine, type PageBends, type ScriptReport } from '../core/page-bends'
 import { zapTargetAt } from '../core/page-scripts'
 import { newId } from '../core/store'
@@ -21,6 +25,10 @@ const REMEMBERED_HOSTS = 2000
 const RECOUNT_MS = 2000
 const NOTHING_YET = 'nothing yet'
 const CONSOLE_LINES = 50
+const LARGEST_FILE = 2_000_000
+const FORMAT_NAMES: Record<BendExport, string> = { bend: 'Bend File', 'user.css': 'User Style', 'user.js': 'Userscript', rules: 'Hiding Rules' }
+
+const inWords = (parts: string[]): string => (parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`)
 /** What an incognito window may ask: it reads the library and writes nothing. */
 const READS: readonly BendOp['op'][] = ['popover', 'original', 'reloadWithout']
 
@@ -55,6 +63,10 @@ export class Bends implements BendHost {
   private counting = ''
   private readonly consoles = new Map<string, ConsoleLine[]>()
   private readonly lastRuns = new Map<string, { ok: boolean; ms: number; error?: string }>()
+  /** Bends read from a file, each waiting for the user's yes. */
+  private reviews: { bend: Bend; file: string }[] = []
+  /** Bends whose files another program is editing; YARC applies each save. */
+  private readonly outside = new Set<string>()
 
   constructor(private readonly browser: Browser) {
     this.store = new BendStore(join(app.getPath('userData'), 'Bends'))
@@ -231,6 +243,7 @@ export class Bends implements BendHost {
     if (!bend) return
     clearTimeout(this.unsaved.get(id))
     this.unsaved.delete(id)
+    this.outside.delete(id)
     this.library.delete(id)
     this.store.remove(id)
     for (const part of [this.local.scripts, this.local.lost, this.local.failures]) delete part[id]
@@ -325,9 +338,9 @@ export class Bends implements BendHost {
       console: this.consoles.get(bend.id) ?? [],
       lastRun: this.lastRuns.get(bend.id),
       order: onPage.map((other) => ({ id: other.id, name: other.name, sites: bendSites(other) })),
-      versions: [],
-      blockedHosts: [],
-      outside: false
+      versions: this.store.versions(bend.id),
+      blockedHosts: bend.network.includes(ANY_HOST) ? [] : withoutNetwork(bend.css, bend.network).removed,
+      outside: this.outside.has(bend.id)
     }
   }
 
@@ -344,6 +357,7 @@ export class Bends implements BendHost {
       const bend = this.library.get(mode.bendId)
       return bend ? { editing: this.editing(browser, bend) } : undefined
     }
+    if (mode.kind === 'bend-review') return { review: this.review(browser) }
     return undefined
   }
 
@@ -455,12 +469,118 @@ export class Bends implements BendHost {
       const { response } = await dialog.showMessageBox(browser.window.win, { type: 'question', message: `Delete “${bend.name}”?`, detail: 'Its styles, zaps, script and earlier versions go with it.', buttons: ['Delete', 'Cancel'], defaultId: 1, cancelId: 1 })
       if (response === 0) this.run(browser, { op: 'delete', id: bend.id })
     }
+    const exportable: BendExport[] = ['bend', 'user.css', ...(bend.script ? (['user.js'] as const) : []), ...(bend.zaps.length ? (['rules'] as const) : [])]
+    const versions = this.store.versions(bend.id)
+    const saved = (time: number) => new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
     Menu.buildFromTemplate([
       { label: 'Edit…', click: () => this.edit(browser, bend.id) },
       { label: bend.on ? 'Turn Off' : 'Turn On', click: () => this.run(browser, { op: 'toggle', id: bend.id, on: !bend.on }) },
       { type: 'separator' },
+      { label: 'Export', submenu: exportable.map((format) => ({ label: `As a ${FORMAT_NAMES[format]} (${FILE_KINDS[format]})…`, click: () => void this.export(browser, bend, format) })) },
+      { label: 'Open in Your Editor', submenu: [{ label: 'Styles', click: () => this.openOutside(browser, bend, 'style') }, { label: 'Script', click: () => this.openOutside(browser, bend, 'script') }] },
+      { label: 'Go Back to an Earlier Version', enabled: versions.length > 0, submenu: versions.map((time) => ({ label: saved(time), click: () => this.restore(bend.id, time) })) },
+      { type: 'separator' },
       { label: 'Delete…', click: () => void remove() }
     ]).popup({ window: browser.window.win })
+  }
+
+  /** A file someone shared, or one in another tool's format: every Bend in it waits for the user's yes. YARC fetches nothing itself. */
+  async reviewFile(browser: Browser, path: string): Promise<void> {
+    const file = basename(path)
+    const kind = fileKind(file)
+    const text = kind ? await readFile(path, 'utf8').catch(() => undefined) : undefined
+    const name = file.replace(/(\.user)?\.[a-z]+$/i, '')
+    const tooLarge = (text?.length ?? 0) > LARGEST_FILE
+    const read = !kind || text === undefined || tooLarge ? [] : kind === 'bend' ? [bendFromFile(text, newId())] : kind === 'user.css' ? [fromUserCss(text, newId(), name)] : kind === 'user.js' ? [fromUserJs(text, newId(), name)] : fromHidingRules(text, newId).bends
+    const bends = read.flatMap((bend) => (bend && bendParts(bend) !== NOTHING_YET ? [bend] : []))
+    if (!bends.length) return browser.toast(`${file} holds no Bend YARC can read`)
+    this.reviews = bends.map((bend) => ({ bend, file }))
+    browser.setOverlay({ kind: 'bend-review' })
+  }
+
+  private review(browser: Browser): BendReview | undefined {
+    const waiting = this.reviews[0]
+    if (!waiting) return undefined
+    const { bend, file } = waiting
+    const { look } = bend
+    const changes = [(look.wash || look.appearance || look.brightness || look.contrast) && 'colours', look.font && 'the font', look.zoom && 'the text size', look.case && 'letter case'].filter((part): part is string => !!part)
+    const zapped = bend.zaps.length === 1 ? '1 thing' : `${bend.zaps.length} things`
+    const styles = lineCount(bend.css)
+    const host = bend.sites[0] === EVERY_SITE ? '' : (bend.sites[0] ?? '').split('/')[0]
+    const visits = host ? browser.profiles.get(browser.space.profileId).history.recent(1, 0, host) : []
+    return {
+      name: bend.name,
+      by: bend.by,
+      site: bendSites(bend),
+      file,
+      does: [changes.length ? `Changes ${inWords(changes)}` : '', bend.zaps.length ? `Hides, blurs or dims ${zapped} on the page` : '', styles ? `Adds ${plural(styles, 'line')} of styles` : ''].filter(Boolean),
+      zaps: bend.zaps,
+      css: bend.css,
+      script: bend.script?.code ?? '',
+      blockedHosts: withoutNetwork(bend.css, []).removed,
+      lastVisit: visits[0]?.time,
+      remaining: this.reviews.length - 1
+    }
+  }
+
+  private answerReview(browser: Browser, add: boolean, spaces: SpaceChoice): void {
+    const waiting = this.reviews.shift()
+    if (waiting && add) {
+      const { bend } = waiting
+      this.put({ ...bend, order: this.nextOrder(), when: { ...bend.when, spaces: spaces === 'this' ? [browser.space.id] : [] } })
+      browser.toast(bend.script ? `Added ${bend.name}. Its script is off until you turn it on.` : `Added ${bend.name}`)
+    }
+    if (this.reviews.length) return browser.emitSoon()
+    browser.setOverlay(add ? { kind: 'library', tab: 'bends' } : { kind: 'none' })
+  }
+
+  /** Writes the Bend to `path` in a format other people or other tools can read. */
+  async exportTo(path: string, id: string, format: BendExport): Promise<void> {
+    const bend = this.library.get(id)
+    if (!bend) return
+    const write: Record<BendExport, (bend: Bend) => string> = { bend: bendToFile, 'user.css': toUserCss, 'user.js': toUserJs, rules: toHidingRules }
+    await writeFile(path, (write[format] ?? bendToFile)(bend))
+  }
+
+  private async export(browser: Browser, bend: Bend, format: BendExport): Promise<void> {
+    const name = bend.name.replace(/[^\w .-]+/g, ' ').trim() || 'Bend'
+    const { canceled, filePath } = await dialog.showSaveDialog(browser.window.win, { defaultPath: join(app.getPath('downloads'), `${name}${FILE_KINDS[format]}`) })
+    if (canceled || !filePath) return
+    await this.exportTo(filePath, bend.id, format).then(
+      () => browser.toast(`Saved ${basename(filePath)}`),
+      (error: Error) => browser.toast(`Couldn’t save it: ${error.message}`)
+    )
+  }
+
+  private async importFile(browser: Browser): Promise<void> {
+    const { canceled, filePaths } = await dialog.showOpenDialog(browser.window.win, { title: 'Add a Bend from a file', filters: [{ name: 'Bends, user styles, userscripts and hiding rules', extensions: ['bend', 'css', 'js', 'txt'] }], properties: ['openFile'] })
+    if (!canceled && filePaths[0]) await this.reviewFile(browser, filePaths[0])
+  }
+
+  /** The Bend's own file, opened in whatever edits such files on this computer; each save there is applied here. */
+  private openOutside(browser: Browser, bend: Bend, part: BendFile): void {
+    this.saveNow(bend.id)
+    const file = this.store.ensureFile(bend.id, part)
+    this.outside.add(bend.id)
+    this.store.watch(bend.id, () => this.takeFiles(bend.id))
+    void openInItsEditor(file).then((problem) => problem && browser.toast(`Couldn’t open it: ${problem}`))
+    browser.emitSoon()
+  }
+
+  private takeFiles(id: string): void {
+    const bend = this.library.get(id)
+    const files = this.store.read(id)
+    if (!bend || !files) return
+    const script = files.script ? { runAt: 'ready' as const, on: true, ...bend.script, code: files.script.code } : undefined
+    if (files.css !== bend.css || script?.code !== bend.script?.code) this.save({ ...bend, css: files.css, script })
+  }
+
+  private restore(id: string, version: number): void {
+    const bend = this.library.get(id)
+    const kept = this.store.version(id, version)
+    if (!bend || !kept) return
+    this.store.keepVersion(bend)
+    this.put({ ...kept, order: bend.order })
   }
 
   private async scanBoosts(): Promise<ArcBoost[]> {
@@ -503,8 +623,10 @@ export class Bends implements BendHost {
     if (browser.incognito && !READS.includes(op.op)) return browser.toast('Bends can’t be changed in an incognito window')
     const bend = 'id' in op ? this.library.get(String(op.id)) : undefined
     switch (op.op) {
-      case 'new':
-        return this.edit(browser, this.create(browser, typeof op.site === 'string' ? op.site : undefined).id)
+      case 'new': {
+        const made = this.create(browser, typeof op.site === 'string' ? op.site : undefined)
+        return this.edit(browser, made.id, made.sites.length ? 'look' : 'when')
+      }
       case 'zapSomething':
         return this.zapSomething(browser)
       case 'edit':
@@ -544,6 +666,20 @@ export class Bends implements BendHost {
       case 'reloadWithout':
         return this.reloadWithout(browser)
       case 'importMenu':
+        return Menu.buildFromTemplate([
+          { label: 'Boosts from Arc…', click: () => this.run(browser, { op: 'scanBoosts' }) },
+          { label: 'A Bend, User Style, Userscript or Hiding Rules File…', click: () => void this.importFile(browser) }
+        ]).popup({ window: browser.window.win })
+      case 'importFile':
+        return void this.importFile(browser)
+      case 'answerReview':
+        return this.answerReview(browser, op.add === true, op.spaces === 'all' ? 'all' : 'this')
+      case 'export':
+        return bend && Object.hasOwn(FILE_KINDS, op.format) ? void this.export(browser, bend, op.format) : undefined
+      case 'openOutside':
+        return bend ? this.openOutside(browser, bend, op.file === 'script' ? 'script' : 'style') : undefined
+      case 'restore':
+        return this.restore(String(op.id), Number(op.version))
       case 'scanBoosts':
         browser.setOverlay({ kind: 'bend-import' })
         return void this.scanBoosts()

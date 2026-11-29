@@ -100,7 +100,7 @@ export function BendImport({ state, close }: { state: AppState; close: () => voi
               Keep each one on or off as it was in Arc
             </label>
           )}
-          <span className="spacer" />
+          {bringable.length === 0 && <span className="spacer" />}
           <button className="btn" onClick={scan} disabled={boosts?.scanning}>
             Scan Again
           </button>

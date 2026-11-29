@@ -13,7 +13,7 @@ const NEW_WASH: BendWash = { main: '#2f6b52', second: '#d9a441', amount: 0, flip
 
 export function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="bend-row">
+    <label className="bend-line">
       <span>{label}</span>
       <input type="checkbox" role="switch" className="bend-switch" aria-label={label} checked={on} onChange={(event) => onChange(event.target.checked)} />
     </label>
@@ -22,7 +22,7 @@ export function Switch({ label, on, onChange }: { label: string; on: boolean; on
 
 function Slider({ label, min, max, value, onChange }: { label: string; min: number; max: number; value: number; onChange: (value: number) => void }) {
   return (
-    <label className="bend-row bend-slider">
+    <label className="bend-line bend-slider">
       <span>{label}</span>
       <input type="range" aria-label={label} min={min} max={max} value={value} onChange={(event) => onChange(Number(event.target.value))} />
     </label>
@@ -52,7 +52,7 @@ export function BendLook({ edit }: { edit: BendEdit }) {
       </section>
       <section className="bend-group">
         <span className="bend-label">Colour</span>
-        <div className="bend-row">
+        <div className="bend-line">
           <input type="color" className="bend-swatch" aria-label="Main colour" value={wash.main} onChange={(event) => setWash({ main: event.target.value })} />
           <input type="color" className="bend-swatch" aria-label="Second colour" value={wash.second} onChange={(event) => setWash({ second: event.target.value })} />
           <label className="bend-amount">
@@ -68,7 +68,7 @@ export function BendLook({ edit }: { edit: BendEdit }) {
       </section>
       <section className="bend-group">
         <span className="bend-label">Text</span>
-        <div className="bend-row">
+        <div className="bend-line">
           <span className="bend-select">
             <select aria-label="Font" value={look.font?.family ?? ''} style={{ fontFamily: look.font?.family }} onChange={(event) => set({ font: fontWithFallbacks(event.target.value) })}>
               <option value="">Site’s own font</option>

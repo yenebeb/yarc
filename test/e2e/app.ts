@@ -16,6 +16,10 @@ export let userData = ''
 export const hits: string[] = []
 let server: Server
 let feedPosts: string[] = []
+const downloads = new Map<string, string>()
+
+/** From now on `/name` is a file the server offers as a download. */
+export const serveDownload = (name: string, body: string) => downloads.set(`/${name}`, body)
 
 /** The posts /feed.xml lists from now on. */
 export const serveFeed = (posts: string[]) => {
@@ -43,6 +47,11 @@ async function startServer(): Promise<void> {
     if (req.url === '/feed.xml') {
       res.setHeader('content-type', 'application/rss+xml')
       return res.end(`<rss><channel>${feedPosts.map((post) => `<item><title>Post ${post}</title><link>${base}/post-${post}</link></item>`).join('')}</channel></rss>`)
+    }
+    const offered = downloads.get(req.url ?? '')
+    if (offered !== undefined) {
+      res.setHeader('content-disposition', `attachment; filename="${req.url!.slice(1)}"`)
+      return res.end(offered)
     }
     if (req.url === '/report.txt') {
       res.setHeader('content-disposition', 'attachment; filename="report.txt"')

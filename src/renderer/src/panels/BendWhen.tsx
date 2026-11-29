@@ -52,7 +52,7 @@ function Sites({ edit }: { edit: BendEdit }) {
           }}
         />
       )}
-      <div className="bend-row">
+      <div className="bend-line">
         <button className="btn grow" onClick={() => setAdding('')}>
           <Icon name="plus" />
           Add a site

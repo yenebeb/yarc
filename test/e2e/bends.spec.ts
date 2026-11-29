@@ -1,14 +1,30 @@
 import { expect, test } from '@playwright/test'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { boostKey, document as boostDocument, put, table } from '../unit/arc-cache-fixture.ts'
-import { app, base, dispatch, pageWithUrl, restart, space, state, useApp } from './app'
+import { app, base, dispatch, overlayKind, pageWithUrl, restart, serveDownload, space, state, useApp, userData } from './app'
 
 useApp()
 
 const site = () => new URL(base).host
-const inPage = <T>(code: string): Promise<T> => app.evaluate((_electron, source) => (globalThis as any).arcBrowser.activeTab().wc.mainFrame.executeJavaScript(source), code)
+/** Undefined while the page is between two loads: a question put to a frame that is going away is never answered. */
+const inPage = <T>(code: string): Promise<T> =>
+  app.evaluate(
+    (_electron, source) =>
+      Promise.race([(globalThis as any).arcBrowser.activeTab().wc.mainFrame.executeJavaScript(source), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => undefined),
+    code
+  )
+/** Reloads the page in front and waits until the new one has loaded. */
+const reload = () =>
+  app.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const page = (globalThis as any).arcBrowser.activeTab().wc
+        page.once('did-finish-load', () => resolve())
+        page.reload()
+      })
+  )
 const loaded = () => expect.poll(async () => (await state()).live[(await space()).activeItemId!]?.loading).toBe(false)
 const bends = (): Promise<any[]> => app.evaluate(() => (globalThis as any).arcBrowser.bends.all())
 const displayOf = (selector: string) => inPage<string>(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).display`)
@@ -152,7 +168,7 @@ test('the address field’s button lists the site’s Bends; holding shows the o
   await loaded()
   await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('normal')
   await expect(sidebar.locator('.urlbar .bend-button.on')).toHaveCount(0)
-  await dispatch({ type: 'reload' })
+  await reload()
   await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('3px')
 })
 
@@ -197,13 +213,13 @@ test('a script arrives off, is read in the editor before it is turned on, then r
   await panel.getByLabel('Script', { exact: true }).fill('document.documentElement.setAttribute("data-script-ran", "yes"); console.log("hello from the Bend")')
   await expect(panel.getByRole('switch', { name: /Run this script on/ })).not.toBeChecked()
   await expect(panel.locator('.bend-console-status')).toContainText('Off on')
-  await dispatch({ type: 'reload' })
+  await reload()
   await loaded()
   expect(await marked('data-script-ran')).toBeNull()
 
   await panel.getByRole('switch', { name: /Run this script on/ }).click()
   await expect.poll(() => scriptState(bend.id)).toBe('on')
-  await dispatch({ type: 'reload' })
+  await reload()
   await expect.poll(() => marked('data-script-ran')).toBe('yes')
   await expect(panel.locator('.bend-console-status')).toContainText('Ran on this page in')
   await expect(panel.locator('.bend-console')).toContainText('hello from the Bend')
@@ -220,7 +236,7 @@ test('a script that changes outside this computer’s editor is off again, and o
 
   await dispatch({ type: 'bend', op: 'scriptHere', id: bend.id, on: true })
   for (const load of [1, 2, 3]) {
-    await dispatch({ type: 'reload' })
+    await reload()
     await expect.poll(() => app.evaluate((_electron, id) => (globalThis as any).arcBrowser.bends.local.failures[id] ?? 0, bend.id), { message: `load ${load}` }).toBe(load)
   }
   expect(await scriptState(bend.id)).toBe('paused')
@@ -255,4 +271,137 @@ test('When: a Bend can be kept to some sites, Spaces and YARC’s appearance, an
   await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('3px')
   await expect(panel.locator('.bend-order.chosen .bend-order-place')).toHaveText('2')
   await dispatch({ type: 'bend', op: 'delete', id: 'wider' })
+})
+
+const scratchFolder = mkdtempSync(join(tmpdir(), 'yarc-bend-files-'))
+const exportTo = (file: string, id: string, format: string) => app.evaluate((_electron, [path, bendId, kind]) => (globalThis as any).arcBrowser.bends.exportTo(path, bendId, kind), [join(scratchFolder, file), id, format] as const)
+const reviewFile = (file: string) => app.evaluate((_electron, path) => { const browser = (globalThis as any).arcBrowser; return browser.bends.reviewFile(browser, path) }, join(scratchFolder, file))
+
+test('a Bend is shared as a file without what belongs to this computer, and added from a file only after the review sheet, with its script off and its styles loading nothing', async () => {
+  const bend = await bendNamed('Calm test site')
+  await dispatch({ type: 'bend', op: 'save', bend: { ...bend, by: 'mossy', css: 'p { letter-spacing: 3px; background: url(https://spy.test/pixel.gif) }', script: { code: 'document.documentElement.setAttribute("data-shared-script", "ran")', runAt: 'ready', on: true } } })
+  await dispatch({ type: 'bend', op: 'scriptHere', id: bend.id, on: true })
+  await exportTo('calm.bend', bend.id, 'bend')
+  const file = JSON.parse(readFileSync(join(scratchFolder, 'calm.bend'), 'utf8'))
+  expect(Object.keys(file)).toEqual(['bend', 'id', 'name', 'by', 'sites', 'when', 'look', 'zaps', 'css', 'script'])
+  expect(file.when).toEqual({ appearance: 'any', frames: false })
+
+  await dispatch({ type: 'bend', op: 'delete', id: bend.id })
+  await reviewFile('calm.bend')
+  const sheet = await pageWithUrl('overlay.html')
+  await expect(sheet.getByRole('dialog', { name: 'Add this Bend?' })).toContainText('It says it was made by “mossy”. YARC can’t check who that is.')
+  await expect(sheet.locator('.bend-does')).toContainText(['Changes colours, the font and letter case', 'Hides, blurs or dims', 'Adds 1 line of styles', 'Loads nothing from the network'])
+  await expect(sheet.locator('.bend-does-text')).toContainText('spy.test')
+  await expect(sheet.locator('.bend-caution')).toContainText('It also has a script, 1 line. It arrives off.')
+  await sheet.getByRole('button', { name: 'Read the Script' }).click()
+  await expect(sheet.locator('.bend-read')).toContainText('data-shared-script')
+  expect(await bendNamed('Calm test site'), 'nothing is added before the answer').toBeUndefined()
+  await sheet.getByLabel('All Spaces').check()
+  await sheet.getByRole('button', { name: 'Add Bend' }).click()
+
+  const added = await bendNamed('Calm test site')
+  expect(added.id).not.toBe(bend.id)
+  expect(added).toMatchObject({ by: 'mossy', network: [], when: { spaces: [] } })
+  expect(await scriptState(added.id)).toBe('off')
+  await dispatch({ type: 'overlay', mode: { kind: 'none' } })
+  await reload()
+  await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('3px')
+  expect(await styleOf('p', 'backgroundImage')).toBe('url("data:,")')
+  expect(await marked('data-shared-script')).toBeNull()
+})
+
+test('a host a shared Bend’s styles ask for loads only once it is allowed by name in the editor', async () => {
+  const bend = await bendNamed('Calm test site')
+  await dispatch({ type: 'bend', op: 'edit', id: bend.id, tab: 'code' })
+  const panel = await editor()
+  await expect(panel.locator('.bend-network')).toContainText('spy.test')
+  await panel.locator('.bend-network').getByRole('button', { name: 'Allow' }).click()
+  await expect.poll(() => styleOf('p', 'backgroundImage')).toBe('url("https://spy.test/pixel.gif")')
+  expect((await bendNamed('Calm test site')).network).toEqual(['spy.test'])
+  await dispatch({ type: 'overlay', mode: { kind: 'none' } })
+})
+
+test('a .bend file downloaded from a page brings up the review sheet instead of being added', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'yarc-downloads-'))
+  await app.evaluate(({ app }, dir) => app.setPath('downloads', dir), folder)
+  serveDownload('tally-wide-tables.bend', JSON.stringify({ bend: 1, id: 'from-the-web', name: 'Tally wide tables', by: 'someone', sites: ['tally.test'], css: 'table { width: 100% }' }))
+  const before = (await bends()).length
+  await app.evaluate((_electron, url) => (globalThis as any).arcBrowser.activeTab().wc.downloadURL(url), `${base}/tally-wide-tables.bend`)
+  const sheet = await pageWithUrl('overlay.html')
+  await expect(sheet.getByRole('dialog', { name: 'Add this Bend?' })).toContainText('Tally wide tables')
+  await expect(sheet.getByRole('dialog', { name: 'Add this Bend?' })).toContainText('from the file tally-wide-tables.bend')
+  expect(await bends()).toHaveLength(before)
+  await sheet.locator('.bend-actions').getByRole('button', { name: 'Cancel' }).click()
+  await expect.poll(overlayKind).toBe('none')
+  expect(await bends()).toHaveLength(before)
+})
+
+test('a Bend goes out and comes back as a user style, a userscript and hiding rules', async () => {
+  const bend = await bendNamed('Calm test site')
+  await dispatch({ type: 'bend', op: 'save', bend: { ...bend, sites: [site()] } })
+  await exportTo('calm.user.css', bend.id, 'user.css')
+  await exportTo('calm.user.js', bend.id, 'user.js')
+  await exportTo('calm.txt', bend.id, 'rules')
+  expect(readFileSync(join(scratchFolder, 'calm.user.css'), 'utf8')).toContain(`@-moz-document domain("${site()}")`)
+  expect(readFileSync(join(scratchFolder, 'calm.txt'), 'utf8')).toContain(`${site()}##h1`)
+
+  const addFrom = async (file: string) => {
+    await reviewFile(file)
+    const sheet = await pageWithUrl('overlay.html')
+    await sheet.getByRole('button', { name: 'Add Bend' }).click()
+    await expect.poll(overlayKind).toBe('library')
+    await dispatch({ type: 'overlay', mode: { kind: 'none' } })
+  }
+  const idsBefore = (await bends()).map((one) => one.id)
+  await addFrom('calm.user.css')
+  await addFrom('calm.user.js')
+  await addFrom('calm.txt')
+  const added = (await bends()).filter((one) => !idsBefore.includes(one.id))
+  expect(added.map((one) => [one.sites, !!one.css.trim(), !!one.script, one.zaps.length])).toEqual(expect.arrayContaining([[[site()], true, false, 0], [[site()], false, true, 0], [[site()], false, false, bend.zaps.length]]))
+  expect(added).toHaveLength(3)
+  for (const one of added) {
+    expect(await scriptState(one.id)).not.toBe('on')
+    await dispatch({ type: 'bend', op: 'delete', id: one.id })
+  }
+})
+
+test('Open in Your Editor: a save to the Bend’s own file is applied to the open page', async () => {
+  const bend = await bendNamed('Calm test site')
+  await app.evaluate(({ shell }) => {
+    ;(globalThis as any).openedOutside = []
+    shell.openPath = async (path: string) => ((globalThis as any).openedOutside.push(path), '')
+  })
+  await dispatch({ type: 'bend', op: 'openOutside', id: bend.id, file: 'style' })
+  const [file] = await app.evaluate(() => (globalThis as any).openedOutside as string[])
+  expect(file).toBe(join(userData, 'Bends', bend.id, 'style.css'))
+  expect(readFileSync(file, 'utf8')).toContain('letter-spacing: 3px')
+  writeFileSync(file, 'p { letter-spacing: 7px }')
+  await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('7px')
+  expect((await bendNamed('Calm test site')).css).toBe('p { letter-spacing: 7px }')
+})
+
+test('the versions of a Bend are kept as it is edited, and it can go back to one', async () => {
+  const bend = await bendNamed('Calm test site')
+  const versions = () => app.evaluate((_electron, id) => (globalThis as any).arcBrowser.bends.store.versions(id) as number[], bend.id)
+  const editAndClose = async (css: string) => {
+    await dispatch({ type: 'bend', op: 'edit', id: bend.id, tab: 'code' })
+    await dispatch({ type: 'bend', op: 'save', bend: { ...(await bendNamed('Calm test site')), css } })
+    await dispatch({ type: 'overlay', mode: { kind: 'none' } })
+  }
+  await editAndClose('p { letter-spacing: 1px }')
+  const [firstVersion] = await versions()
+  await editAndClose('p { letter-spacing: 2px }')
+  expect((await versions()).length).toBeGreaterThanOrEqual(2)
+  await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('2px')
+  await dispatch({ type: 'bend', op: 'restore', id: bend.id, version: firstVersion })
+  await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('1px')
+  expect((await bendNamed('Calm test site')).css).toBe('p { letter-spacing: 1px }')
+})
+
+test('a Bend is removed from the Library, and its files go with it', async () => {
+  const bend = await bendNamed('Calm test site')
+  await dispatch({ type: 'bend', op: 'delete', id: bend.id })
+  expect(await bendNamed('Calm test site')).toBeUndefined()
+  expect(existsSync(join(userData, 'Bends', bend.id))).toBe(false)
+  await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('normal')
 })

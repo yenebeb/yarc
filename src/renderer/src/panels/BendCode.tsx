@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { BendEditing } from '../../../shared/bend-views'
-import { lineCount, RUN_AT, type BendScript, type RunAt } from '../../../shared/bends'
+import { ANY_HOST, lineCount, RUN_AT, type BendScript, type RunAt } from '../../../shared/bends'
 import { cx, dispatch, isMac } from '../api'
 import { Icon } from '../icons'
 import type { BendEdit } from './BendEditor'
@@ -80,7 +80,7 @@ function Script({ edit }: { edit: BendEdit }) {
   return (
     <>
       <CodeField label="Script" value={script?.code ?? ''} onChange={(code) => set({ code })} />
-      <div className="bend-row bend-fact">
+      <div className="bend-line bend-fact">
         <span>Runs</span>
         <span className="bend-select">
           <select aria-label="When the script runs" value={script?.runAt ?? 'ready'} onChange={(event) => set({ runAt: event.target.value as RunAt })}>
@@ -93,7 +93,7 @@ function Script({ edit }: { edit: BendEdit }) {
           <Icon name="down" size={13} stroke={2.2} />
         </span>
       </div>
-      <div className="bend-row bend-fact top">
+      <div className="bend-line bend-fact top">
         <span>Lives in</span>
         <div>
           <strong>Its own sandbox, always</strong>
@@ -106,12 +106,41 @@ function Script({ edit }: { edit: BendEdit }) {
   )
 }
 
+/** A shared Bend's styles load nothing from other sites until the user allows a host by name. */
+function Network({ edit }: { edit: BendEdit }) {
+  const { bend, editing, change } = edit
+  const allowed = bend.network.filter((host) => host !== ANY_HOST)
+  if (bend.network.includes(ANY_HOST) || (!editing.blockedHosts.length && !allowed.length)) return null
+  return (
+    <div className="bend-network">
+      {editing.blockedHosts.length > 0 && <span className="bend-sub">This Bend was shared with you, so its styles load nothing from other sites. They ask for:</span>}
+      {editing.blockedHosts.map((host) => (
+        <div key={host} className="bend-site">
+          <code>{host}</code>
+          <button className="btn small" onClick={() => change({ network: [...bend.network, host] })}>
+            Allow
+          </button>
+        </div>
+      ))}
+      {allowed.map((host) => (
+        <div key={host} className="bend-site">
+          <code>{host}</code>
+          <span className="bend-sub">allowed</span>
+          <button className="icon-btn" title={`Stop allowing ${host}`} onClick={() => change({ network: bend.network.filter((other) => other !== host) })}>
+            <Icon name="x" />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function BendCode({ edit }: { edit: BendEdit }) {
-  const { bend, change, mode, show } = edit
+  const { bend, editing, change, mode, show } = edit
   const [part, setPart] = useState<Part>(!bend.css.trim() && bend.script ? 'script' : 'styles')
   return (
     <>
-      <div className="bend-row bend-code-tools">
+      <div className="bend-line bend-code-tools">
         <div className="bend-seg small" role="tablist" aria-label="Code">
           {(['styles', 'script'] as const).map((name) => (
             <button key={name} role="tab" aria-selected={part === name} className={cx(part === name && 'on')} onClick={() => setPart(name)}>
@@ -126,8 +155,14 @@ export function BendCode({ edit }: { edit: BendEdit }) {
             Pick a selector
           </button>
         )}
+        <button className="btn" onClick={() => dispatch({ type: 'bend', op: 'openOutside', id: bend.id, file: part === 'styles' ? 'style' : 'script' })}>
+          <Icon name="external" />
+          Open in your editor
+        </button>
       </div>
+      {editing.outside && <span className="bend-sub">Its files are open for another editor. YARC applies each save.</span>}
       {part === 'styles' ? <CodeField label="Styles" value={bend.css} onChange={(css) => change({ css })} /> : <Script edit={edit} />}
+      {part === 'styles' && <Network edit={edit} />}
     </>
   )
 }

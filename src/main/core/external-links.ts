@@ -7,6 +7,9 @@ const asking = new Set<number>()
 const cancelledAt = new Map<string, number>()
 const CANCEL_QUIET_MS = 30_000
 
+/** Opens a file of YARC's own in whatever program the system uses for it. Resolves to what went wrong, or ''. */
+export const openInItsEditor = (file: string): Promise<string> => shell.openPath(file)
+
 export async function openExternalLink(from: WebContents, url: string, userActivated = false): Promise<void> {
   const info = externalLinkInfo(url, from.isDestroyed() ? '' : from.getURL())
   if (info.blocked) return console.warn('[external] refused', info.scheme)

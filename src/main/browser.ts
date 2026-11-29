@@ -17,8 +17,10 @@ import {
 import { existsSync, readFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Action } from '../shared/actions'
+import { fileKind } from '../shared/bend-formats'
 import { withPin } from '../shared/extension-pins'
 import { IPC, TOAST_MS } from '../shared/ipc'
 import type { CommandId } from '../shared/keymap'
@@ -126,7 +128,8 @@ export class Browser implements TabHost {
     toast: (text) => this.toast(text),
     startedByPage: (page) => [...this.live.values()].some((tab) => tab.wc === page && !tab.userActivated),
     changed: () => this.emitSoon(),
-    progressed: () => this.emitSlowly()
+    progressed: () => this.emitSlowly(),
+    finished: (path) => this.reviewBendFile(path)
   })
   extensionList: Record<ID, ExtensionInfo[]> = {}
   private emitTimer: NodeJS.Timeout | undefined
@@ -1222,9 +1225,18 @@ export class Browser implements TabHost {
     this.focusWindow()
   }
 
+  /** A shared Bend is never opened as a page or added by itself: it waits in the review sheet. True when `path` was one. */
+  private reviewBendFile(path: string): boolean {
+    if (this.incognito || fileKind(path) !== 'bend') return false
+    this.ensureWindow()
+    void this.bends.reviewFile(this, path)
+    return true
+  }
+
   /** Links opened from other apps. */
   openExternalUrl(url: string): void {
     if (!/^https?:|^file:/i.test(url)) return
+    if (/^file:/i.test(url) && this.reviewBendFile(fileURLToPath(url))) return void this.focusWindow()
     const route = routeFor(this.state.settings.linkRoutes, url)
     const space = route && this.store.space(route.spaceId)
     if (!space && this.state.settings.littleArcForExternalLinks) return void this.openLittle(url)

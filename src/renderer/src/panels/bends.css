@@ -389,11 +389,18 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  border-top: 1px solid var(--panel-line);
+}
+
+.bend-body-content {
   display: flex;
   flex-direction: column;
   gap: 16px;
   padding: 14px;
-  border-top: 1px solid var(--panel-line);
+}
+
+.bend-body-content > * {
+  flex: none;
 }
 
 .bend-group {
@@ -408,13 +415,13 @@
   color: var(--text-2);
 }
 
-.bend-row {
+.bend-line {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.bend-row > span:first-child {
+.bend-line > span:first-child {
   flex: 1;
 }
 
@@ -878,4 +885,86 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.bend-letter.big {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-lg);
+  font-size: var(--type-2xl);
+}
+
+.bend-review-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bend-review-head > div,
+.bend-does-text,
+.bend-caution > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bend-review-head strong {
+  font-size: var(--type-xl);
+}
+
+.bend-does .spacer {
+  flex: 1;
+}
+
+.bend-does-mark {
+  flex: none;
+  display: inline-grid;
+  color: var(--accent);
+}
+
+.bend-does-mark.safe {
+  color: var(--success);
+}
+
+.bend-caution {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--warning) 12%, transparent);
+}
+
+.bend-caution > div {
+  gap: 6px;
+}
+
+.bend-caution .btn {
+  align-self: flex-start;
+}
+
+.bend-read {
+  max-height: 180px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--text) 5%, transparent);
+  border: 1px solid var(--panel-line);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--type-sm);
+  line-height: 1.5;
+  white-space: pre;
+  user-select: text;
+}
+
+.bend-network {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bend-network .bend-site .btn {
+  flex: none;
+  margin-right: 4px;
 }

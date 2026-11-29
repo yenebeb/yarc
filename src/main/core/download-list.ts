@@ -11,6 +11,8 @@ export interface DownloadHost {
   startedByPage(page: WebContents): boolean
   changed(): void
   progressed(): void
+  /** A download is complete at `path`. */
+  finished?(path: string): void
 }
 
 export class DownloadList {
@@ -54,6 +56,7 @@ export class DownloadList {
         if (state === 'completed') {
           markFromInternet(info.path, info.url)
           this.host.toast(`Downloaded ${info.filename}`)
+          this.host.finished?.(info.path)
           void app.getFileIcon(info.path).then((icon) => this.icons.set(info.id, icon), () => undefined)
         }
         this.host.changed()

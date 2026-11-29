@@ -85,6 +85,8 @@ export interface BendReview {
   blockedHosts: string[]
   /** When the active profile last opened the site, in ms since the epoch. */
   lastVisit?: number
+  /** More Bends from the same file wait behind this one. */
+  remaining: number
 }
 
 export interface PickCandidate {
