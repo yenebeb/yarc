@@ -69,7 +69,10 @@ test('an extension’s alarms fire, its offscreen document answers, and idle, se
     })`
   })
   const { message } = await loadAndHear(dir, 'RESULT ')
-  expect(JSON.parse(message)).toEqual({ scheduled: 'auto-lock', offscreen: 'pong, clipboard function', session: true, idle: 'active', privacy: 'function', fired: 'auto-lock' })
+  const { idle, ...rest } = JSON.parse(message)
+  // An unattended CI runner has had no input for a while, so it is idle or locked rather than active.
+  expect(['active', 'idle', 'locked']).toContain(idle)
+  expect(rest).toEqual({ scheduled: 'auto-lock', offscreen: 'pong, clipboard function', session: true, privacy: 'function', fired: 'auto-lock' })
 })
 
 test('a native messaging host found by a relative path gets and sends whole messages, however the pipe splits them', async () => {
