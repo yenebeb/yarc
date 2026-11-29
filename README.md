@@ -75,7 +75,7 @@ Leave a tab while its video plays and it keeps going in a small player in front 
 - **Chrome extensions** from the Chrome Web Store, per profile, Manifest V3 ad blockers included.
 - **Several windows**, all with the same sidebar.
 - **Sync** of your spaces, pinned tabs, favorites, settings and history between your computers, end-to-end encrypted, through iCloud Drive, a folder you already sync, your own server, or directly between computers on the same network. No YARC account and no YARC server. [How it works](docs/history-sync.md).
-- **Import** from Arc, Zen, Chrome, Edge and Brave.
+- **Import** from Arc, Zen, Chrome, Edge and Brave, or a bookmarks file from any browser. *Export Spaces as Bookmarks* writes one that brings your spaces back.
 - Find in page, a `Ctrl+Tab` switcher, the Library, light and dark themes, and *Open in Chrome* for the odd site that needs it.
 
 ## Install
