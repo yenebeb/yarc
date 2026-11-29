@@ -985,7 +985,8 @@ Installed from the Chrome Web Store inside a dev build, on a fresh profile.
 | uBlock Origin Lite 2026.1124 | Blocks (YARC's own DNR, section 1) | — | — |
 | Dark Reader 4.9.135 | Darkens pages | — | — |
 | Bitwarden 2026.11.0 | Installs, worker runs, popup opens | — | Filling a login not checked (no account signed in) |
-| 1Password 8.12.46.29 | Installs, worker runs, popup opens; desktop app never reached | Native messaging host now starts and answers | Desktop app refuses YARC (below); filling not checked |
+| 1Password 8.12.46.29 | Installs, worker runs, popup opens; desktop app never reached | Native messaging host now starts and answers | Windows: desktop app refuses YARC (below); filling not checked |
+| 1Password on macOS | Fills logins, unlocked through the desktop app, in released YARC before these fixes (the owner's daily use, reported 2026-11-29) | — | — |
 
 How each was seen working:
 - **uBlock Origin Lite:** with YARC's own blocker off for the site, ad requests from the page fail with
@@ -1015,8 +1016,9 @@ web store library logs *"Failed to start worker for extension …"*: `loadExtens
 **1Password desktop app:** with the host running, it answers `BrowserVerificationFailed` /
 `BrowserSignatureInvalid`: it checks the calling browser's code signature against browsers it knows.
 On Windows it lets users add other browsers only when they are code-signed and installed in Program Files
-(1Password Community, 2026), which YARC's per-user, unsigned install isn't. macOS (*Settings → Browser →
-Add Browser*) and Linux (`custom_allowed_browsers`) are untested. The extension works on its own after
+(1Password Community, 2026), which YARC's per-user, unsigned install isn't. On macOS the link works (the
+owner's report; the manifest there is an absolute path and the app is signed with YARC's self-signed
+certificate, section 9). Linux (`custom_allowed_browsers`) is untested. The extension works on its own after
 signing in to it with the account password and Secret Key.
 
 **Playwright hides extension popups:** an Electron app launched through Playwright never emits
