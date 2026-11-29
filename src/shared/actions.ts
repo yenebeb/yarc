@@ -100,6 +100,9 @@ export type Action =
   | { type: 'syncChangePassword'; password: string }
   | { type: 'syncCancel' }
   | { type: 'syncProfile'; id: ID; on: boolean }
+  /** This computer's space → the synced space it is; spaces left out are added as they are. */
+  | { type: 'syncLinkSpaces'; links: Record<ID, ID> }
+  | { type: 'syncNow' }
   | { type: 'syncOff' }
   | { type: 'itemMenu'; id: ID }
   | { type: 'folderMenu'; id: ID }
