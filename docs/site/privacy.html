@@ -19,8 +19,23 @@ counts, no crash reports, no account and no YARC servers. The people who make YA
 your data.</p>
 
 <h2>What stays on your computer</h2>
-<p>Your history, tabs, spaces, favorites, cookies, downloads and settings are stored only on your computer, in YARC's profile folder. Deleting that folder or
-uninstalling YARC removes them.</p>
+<p>Your history, tabs, spaces, favorites, cookies, download list and settings are stored only on
+your computer, in YARC's profile folder.</p>
+
+<h2>Deleting your data from this computer</h2>
+<p>Uninstalling YARC does <b>not</b> delete the profile folder, so a reinstall picks up where you
+left off. To delete everything YARC keeps on this computer, quit YARC first, then delete its folder:</p>
+<ul>
+  <li><b>Windows:</b> press <b>Win+R</b>, type <code>%APPDATA%</code> and press Enter, then delete
+  the <code>YARC</code> folder.</li>
+  <li><b>macOS:</b> in Finder, choose <b>Go → Go to Folder</b>, type
+  <code>~/Library/Application Support</code>, then delete the <code>YARC</code> folder. Its error
+  log is in <code>~/Library/Logs/YARC</code>.</li>
+  <li><b>Linux:</b> delete <code>~/.config/YARC</code>.</li>
+</ul>
+<p>If you used YARC when it was still called Arc Shell, the folder may be called
+<code>Arc Shell</code> instead. Files you downloaded stay where you saved them, and synced data
+stays where you chose to sync it (see below).</p>
 
 <h2>When YARC goes online by itself</h2>
 <ul>
