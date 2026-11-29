@@ -1,6 +1,6 @@
 # YARC's design
 
-What YARC looks like and where each part of that look lives in the code. Values are as of 2026-11-27; when they change, the CSS is right and this file is behind.
+What YARC looks like and where each part of that look lives in the code. Values are as of 2026-11-29; when they change, the CSS is right and this file is behind.
 
 YARC's look is designed here. It is not measured or traced from another app.
 
@@ -115,6 +115,24 @@ About 67 line icons as inline paths in `src/renderer/src/icons.tsx`: 24 unit gri
 - Focused field: `--accent` border. Focused button or link: a 2px ring of `--accent` at 60%.
 - Drop target: 2px `--accent` line or outline.
 - Selected command bar result: `--space-strong` with white text.
+
+## Lists in a sheet
+
+The Library (Archive, History, Downloads, Spaces) is a sheet of lists. They share one anatomy, in `panels/library.css` and `panels/panels.css`:
+
+- **What stays, what scrolls.** The header, the tabs and a list's own controls stay; only the rows scroll. A list with controls puts them in a head above its `.body` (`.history-head`), not inside it.
+- **Search field.** A `.text-input` with a 16px `search` icon inside it at 10px, in `--text-3`. It has the keyboard when the tab opens.
+- **Scope pills.** A choice that narrows the list (History's devices) is a row of pills under the field: `--radius-pill`, `--type-sm`, a `--panel-line` border, `--text-2`. The chosen one looks like a chosen segment: `--accent` 16% into the panel, an `--accent` 60% border, `--text`. The row is only there when there is something to choose: with one device there are no pills.
+- **Context, not a sentence.** What the list is of (History's profile) is a `--type-sm` `--text-3` caption at the right of the pills, and only when it could be something else (more than one profile).
+- **Day label.** `--type-sm` / 600 in `--text-2`, sticky at the top of the rows on `--panel`.
+- **Row.** At least 36 tall, radius `--radius-md`, 10 between its parts: icon (16), title, then what's secondary. The title is one line and ends in an ellipsis; the site's host follows it in `--type-sm` `--text-3`. Hover is the space's colour 14% into `--field`. A row that opens something takes the keyboard (Tab, Enter) and gets the focus ring.
+- **A row's time.** In a list read as a timeline (History) the time leads the row: 40 wide, `--type-sm`, tabular figures, `--text-3`. Where the time is one fact among others (Archive) it stays at the right.
+- **A page without a title** is called by its address without scheme, `www.`, query and fragment; the full address is the tooltip. The host isn't repeated after it.
+- **Repeats fold.** Visits in a row that read the same, on the same device (reloads, the steps of a sign-in), are one row with “3 visits” after the title. Removing it removes them all.
+- **Device chip.** A visit made on another computer carries that computer's name at the right: a pill on `--field` with a `--panel-line` border, `--type-xs` / 600, `--text-2`, a 12px `screen` icon, at most 150 wide. This computer's visits carry none, and there are none once the list shows one device. Clicking a chip shows only that device.
+- **Row actions** appear on hover at the far right in a 24px icon button, in space the row always keeps, so nothing moves.
+- **Empty.** A 22px line icon over one line in `--text-3`, 36 above and below. It says what will appear here, or that nothing matches.
+- **More rows** load when the end of the list scrolls into view. There is no button.
 
 ## Layers in a window
 

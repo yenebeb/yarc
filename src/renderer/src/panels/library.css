@@ -10,9 +10,133 @@
 }
 
 .empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
   padding: 36px 0;
   text-align: center;
   color: var(--text-3);
+}
+
+.history-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 20px 4px;
+}
+
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--text-3);
+}
+
+.search-field .icon {
+  position: absolute;
+  left: 10px;
+  pointer-events: none;
+}
+
+.search-field .text-input {
+  flex: 1;
+  padding-left: 32px;
+  color: var(--text);
+}
+
+.history-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.history-scope .spacer {
+  flex: 1;
+}
+
+.history-profile {
+  font-size: var(--type-sm);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.scope-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.scope-pills button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 180px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--panel-line);
+  font-size: var(--type-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scope-pills button:hover {
+  background: var(--field);
+  color: var(--text);
+}
+
+.scope-pills button[aria-checked='true'] {
+  background: color-mix(in oklab, var(--accent) 16%, var(--panel));
+  border-color: color-mix(in oklab, var(--accent) 60%, transparent);
+  color: var(--text);
+}
+
+.history-row time {
+  flex: none;
+  width: 40px;
+  font-size: var(--type-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+
+.history-row:focus-visible,
+.scope-pills button:focus-visible,
+.device-chip:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--accent) 60%, transparent);
+  outline-offset: -2px;
+}
+
+.device-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 150px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--panel-line);
+  background: var(--field);
+  font-size: var(--type-xs);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.device-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-chip:hover {
+  background: color-mix(in oklab, var(--accent) 16%, var(--panel));
+  color: var(--text);
+}
+
+.history-more {
+  height: 1px;
 }
 
 .load-more {

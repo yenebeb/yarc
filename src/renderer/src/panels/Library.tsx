@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { HistoryRow } from '../../../shared/ipc'
+import { useEffect, useMemo, useState } from 'react'
 import type { AppState, DownloadItemInfo } from '../../../shared/types'
-import { activeSpace, arc, cx, dispatch, displayHost } from '../api'
+import { arc, cx, dispatch, displayHost } from '../api'
 import { Favicon, Icon } from '../icons'
+import { History } from './LibraryHistory'
 import { countPinned, formatBytes, groupByDay, timeLabel } from './util'
 import './panels.css'
 import './library.css'
@@ -15,8 +15,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'downloads', label: 'Downloads' },
   { id: 'spaces', label: 'Spaces' }
 ]
-
-const PAGE = 200
 
 export function Library({ state, close, initialTab }: { state: AppState; close: () => void; initialTab?: Tab }) {
   const [tab, setTab] = useState<Tab>(initialTab ?? 'archive')
@@ -90,107 +88,6 @@ function Archive({ state }: { state: AppState }) {
           })}
         </div>
       ))}
-    </div>
-  )
-}
-
-function History({ state, close }: { state: AppState; close: () => void }) {
-  const [query, setQuery] = useState('')
-  const [rows, setRows] = useState<HistoryRow[]>([])
-  const [more, setMore] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const req = useRef(0)
-  const space = activeSpace(state)
-  const profile = state.profiles.find((p) => p.id === space.profileId)
-
-  const loadAtLeast = async (q: string, count: number) => {
-    const id = ++req.current
-    setLoading(true)
-    const out: HistoryRow[] = []
-    let last = PAGE
-    while (out.length < count && last === PAGE) {
-      const page = await arc.history(q, out.length)
-      if (id !== req.current) return
-      out.push(...page)
-      last = page.length
-    }
-    setRows(out)
-    setMore(last === PAGE)
-    setLoading(false)
-  }
-
-  useEffect(() => {
-    const t = setTimeout(() => void loadAtLeast(query, PAGE), 150)
-    return () => clearTimeout(t)
-  }, [query, space.profileId])
-
-  const loadMore = async () => {
-    const id = ++req.current
-    setLoading(true)
-    const page = await arc.history(query, rows.length)
-    if (id !== req.current) return
-    setRows((r) => [...r, ...page])
-    setMore(page.length === PAGE)
-    setLoading(false)
-  }
-
-  const remove = async (url: string) => {
-    setRows((r) => r.filter((x) => x.url !== url))
-    await arc.deleteHistory(url)
-    await loadAtLeast(query, Math.max(PAGE, rows.length))
-  }
-
-  const groups = useMemo(() => groupByDay(rows, (r) => r.time), [rows])
-
-  return (
-    <div className="body">
-      <div className="toolbar">
-        <input className="text-input" placeholder="Search history" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
-      </div>
-      <p className="note muted" style={{ margin: '0 0 4px' }}>
-        History of the <strong>{profile?.name ?? 'current'}</strong> profile, used by the active space.
-      </p>
-      {!loading && rows.length === 0 && <div className="empty-state">{query ? 'Nothing in history matches.' : 'No history yet.'}</div>}
-      {groups.map((g) => (
-        <div key={g.key}>
-          <div className="day-label">{g.label}</div>
-          {g.items.map((r, i) => (
-            <div
-              key={`${r.url}-${r.time}-${i}`}
-              className="list-row click"
-              title={r.url}
-              onClick={() => {
-                dispatch({ type: 'open', url: r.url, where: 'tab' })
-                close()
-              }}
-            >
-              <Favicon url={r.url} />
-              <span className="t">
-                {r.title || r.url}
-                <small>{displayHost(r.url)}</small>
-              </span>
-              <span className="s">{timeLabel(r.time)}</span>
-              <button
-                className="icon-btn hover-x"
-                title="Remove from history"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  void remove(r.url)
-                }}
-              >
-                <Icon name="x" size={14} />
-              </button>
-            </div>
-          ))}
-        </div>
-      ))}
-      {more && (
-        <div className="load-more">
-          <button className="btn" disabled={loading} onClick={() => void loadMore()}>
-            {loading ? 'Loading…' : 'Load more'}
-          </button>
-        </div>
-      )}
     </div>
   )
 }
