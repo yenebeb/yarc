@@ -1,6 +1,6 @@
 # Bends: restyle and rewire any site (design, nothing built)
 
-**Status, 2026-11-29.** Design only. The screens are drawn on a design canvas (Look, Zap, Code and When in the editor, the address-field popover, the Library list, the Arc import sheet, the shared-Bend review sheet). Arc's side was worked out from Arc 1.174.2 on a Mac: its app bundle and the copy of Boosts it keeps on disk. Not verified: anything marked "to prove" below, and whether Arc's server hands out a shared Boost without a sign-in (the one test request was not made).
+**Status, 2026-11-29.** Design only. The screens are drawn on a design canvas (Look, Zap, Code and When in the editor, the address-field popover, the Library list, the Arc import sheet, the shared-Bend review sheet). Arc's side was worked out from Arc 1.174.2 on a Mac: its app bundle and the copy of Boosts it keeps on disk. Not verified: anything marked "to prove" below.
 
 A Bend is YARC's answer to Arc's Boosts: a per-site change to how a page looks and behaves. Every Boost a user has can become a Bend. Arc stops working on 2026-12-22, which sets the order of work (see the plan).
 
@@ -55,7 +55,7 @@ One Bend is one small piece of plain text:
       "anchors": { "role": "complementary", "text": "Trending" } }
   ],
   "css": "article { max-width: 62ch }",
-  "script": { "code": "…", "runAt": "ready", "world": "sandbox", "on": true },
+  "script": { "code": "…", "runAt": "ready", "on": true },
   "from": { "arc": "<Boost id>", "wheel": { "primaryHueDegrees": 148 } }
 }
 ```
@@ -70,7 +70,7 @@ One Bend is one small piece of plain text:
 
 **On disk:** a folder per Bend under YARC's data folder: `Bends/<id>/bend.json`, `style.css`, `script.js`, written by `core/` with `writeFileAtomic`. Ordinary files, so "Open in your editor" edits them in place and YARC applies each save. The last 20 saved versions are kept beside them.
 
-**One library, not one per profile.** Arc's Boosts belonged to the account, not to a Space. A Bend's `when.spaces` does what a per-profile library would, and a Bend made in one Space is not lost in another.
+**Decided 2026-11-29: the user chooses the Spaces.** Making a Bend, importing Boosts and adding a shared Bend each ask: This Space or All Spaces. The answer is `when.spaces`, and it can be changed later under When. There is one library, not one per profile, so a Bend made for one Space is not lost in another.
 
 ---
 
@@ -113,7 +113,7 @@ The wheel (`_0`): `primaryHueDegrees`, `primarySaturation` (0 to 1), `secondaryH
 | `type`, `forkedFrom…` | `from.arc` | kept, so a second import updates | same |
 | `zaps` | `zaps[].selector`, mode `hide` | `selector { display: none !important }` | same |
 | `css` | `css` | user stylesheet, after the zaps | same |
-| `js` | `script.code` | run when the page is ready; arrives off | same once on; when and in which world Arc ran it is to prove |
+| `js` | `script.code` | run when the page is ready, in its own sandbox; arrives off | same once on, except a script that reads the site's own JavaScript variables, which a sandbox hides |
 | `font.family` | `look.font` | Arc's rule, plus fallbacks for other systems | same on a Mac |
 | `textTransform` | `look.case` | `text-transform` | same |
 | `textZoom.level` | `look.zoom` | page zoom for the site | same |
@@ -123,11 +123,13 @@ The wheel (`_0`): `primaryHueDegrees`, `primarySaturation` (0 to 1), `secondaryH
 | `--arc-palette-*` in CSS | the CSS, unchanged | YARC sets the same variable names from the Space's colours | close; the list of names is to confirm |
 | pre-2023 extension Boosts | none | paste the two files into a new Bend | by hand |
 
-**Colour is the one thing redrawn.** Arc's formula from wheel to matrix is inside its app. Two ways to get it right, both only possible while Arc runs: open a page of known colour swatches in Arc under Boosts with known wheel values, screenshot it, and solve for the 20 numbers; or read the formula out of the binary. Until then `look.wash` maps main to the primary hue and saturation, second to the hue plus the offset, `flip` to `invertLightness`, and tells the user colours are close.
+**Colour is the one thing redrawn.** Arc's formula from wheel to matrix is inside its app. **Decided 2026-11-29: close is enough.** `look.wash` maps main to the primary hue and saturation, second to the hue plus the offset and `flip` to `invertLightness`, and the import sheet says colours come close. Arc's numbers stay in `from.wheel` in case a closer conversion is ever wanted.
 
 **Fonts on other systems.** Each of Arc's 20 fonts gets a fallback list (Helvetica Neue → Arial; DIN Alternate → Bahnschrift; Charter → Cambria, Georgia; Palatino → Palatino Linotype; Chalkboard → Comic Sans MS; and so on), to be checked on real Windows and Linux machines.
 
 **What can be missing.** The cache is trimmed by Arc and is empty if the user never signed in to Arc on that Mac. The sheet says so and offers Scan Again after the user opens Arc and visits the site. Arc for Windows never had Boosts, so there is nothing to read there; imported Bends reach Windows through sync.
+
+**Decided 2026-11-29: YARC never asks Arc's server.** Boosts come from the copy on the Mac, or as files the user imports. A shared Boost that was never installed has to be installed in Arc first.
 
 **Scripts arrive off.** The import sheet marks each Boost that has one.
 
@@ -139,7 +141,7 @@ Arc did this inside its engine. YARC does it from outside with what Electron giv
 
 1. **A page starts loading.** `features/bends.ts` keeps an index of Bends by host in memory. Most pages match nothing; that lookup is all they cost.
 2. **Before the first paint.** A frame preload (`src/preload/bends.ts`, the pattern of `adblock-scriptlets.ts`) asks once over `PAGE_IPC.bends` and gets one stylesheet: zaps, then the look, then each Bend's CSS, in order. It inserts it at user origin, so the page never flashes unbent. Zoom and the forced colour scheme are set on the tab (`core/page-devtools.ts`).
-3. **When the page is ready.** Scripts that are on, on this computer, run: each in its own block, in an isolated world unless the Bend asks for the page's own. Errors and console lines go to the Bend's console in the editor.
+3. **When the page is ready.** Scripts that are on, on this computer, run, each in an isolated world of its own. Errors and console lines go to the Bend's console in the editor, read by main from the tab's console messages by the script's source name, so the script needs no channel of its own.
 4. **While editing.** The stylesheet is swapped in place (`insertCSS`, then `removeInsertedCSS` of the old key), without a reload. Zaps are counted only while the editor or the popover is open (`withPanelData`).
 5. **When something breaks.** Reload Without Bends. A script that fails three loads running pauses itself. A zap that finds nothing says so.
 
@@ -159,35 +161,43 @@ Arc did this inside its engine. YARC does it from outside with what Electron giv
 | `src/preload/bends.ts`, `PAGE_IPC.bends` | sensitive | one question per frame, insert, run |
 | `src/main/core/page-scripts.ts` | sensitive | a fixed picker script returning selector candidates and anchors |
 | `src/main/importers/arc-boosts.ts` | sensitive | the reader in section 3 |
-| `src/main/net/outbound.ts` | sensitive | `bendFrom(url)`: no cookies, 1 MB at most, text only |
 | `src/main/sync/sidebar-map.ts` | sensitive | `bend/<id>` records, last writer wins; a line in `EXPOSURE.sidebar` |
 
-**One rule has to change.** `docs/architecture.md` says page scripts are fixed. The user's own script is the named exception: from the Bends store, on a page they matched, run only by `core/page-bends.ts` and `preload/bends.ts`. `test/unit/architecture.test.ts` and the `yarc-code-from-strings` lint rule allow it there and nowhere else.
+**Decided 2026-11-29: one exception to "fixed scripts only", always sandboxed.** `docs/architecture.md` says page scripts are fixed, so a reviewer can read every one. The user's own script is the one named exception: from the Bends store, on a page they matched, run only by `core/page-bends.ts` and `preload/bends.ts`. `test/unit/architecture.test.ts` and the `yarc-code-from-strings` lint rule allow it there and nowhere else. There is no option to run a script in the page's own world.
 
-**To prove:** what a full-page filter costs on long pages; that the forced colour scheme survives the user opening DevTools; what one question per frame costs on pages with many frames; whether Chromium 156 accepts the filter as a `data:` URL or needs an `<svg>` in the page.
+A Bend's script must not be able to touch the browser itself. Four walls, each with a test that runs on every build:
+
+1. **The page's process.** The script runs in the tab's renderer, which Chromium sandboxes: no Node, no files, no system. Test: `require` and `process` don't exist in the script's world.
+2. **A world of its own.** Each Bend gets its own isolated world, in a range of world ids kept for Bends. It can't see the preload (which holds `ipcRenderer`), YARC's own page scripts, extensions' content scripts, another Bend, or the site's scripts and variables; it shares only the DOM. Test: a value set by the preload, by a YARC page script and by the page is undefined there.
+3. **Nothing to call YARC with.** No `window.arc`, no IPC, no extension API. `PAGE_IPC.bends` is asked by the preload, never by the script, and answers only with the Bends for the asking frame's own address. Test: the world has none of those names, and the handler refuses a frame that asks about another address.
+4. **Never where YARC lives.** `core/page-bends.ts` refuses `yarc://`, extension, DevTools and extension-store pages itself, whatever a Bend's `sites` say. Test: a Bend for `*` does nothing on `yarc://ui/`.
+
+What a script can do is what any content script can: read and change the page it runs on, including what is typed there. That is why it arrives off and is shown before it is turned on (section 6).
+
+**To prove:** how many Boost scripts need the site's own variables; what a world per Bend costs when several Bends have scripts; what a full-page filter costs on long pages; that the forced colour scheme survives the user opening DevTools; what one question per frame costs on pages with many frames; whether Chromium 156 accepts the filter as a `data:` URL or needs an `<svg>` in the page.
 
 ---
 
 ## 5. The screens
 
-Drawn on the design canvas; tokens from `src/renderer/src/tokens.css`, nothing new but three icons (bend, bolt, code) for `icons.tsx`.
+Drawn on the design canvas; tokens from `src/renderer/src/tokens.css`, nothing new but three icons (bend, bolt, code) for `icons.tsx`. The bend icon is a knot at its plainest: one line with a single loop in it.
 
 - **Address field.** A Bend button after the shield, `--accent` when a Bend is on, with a `--warning` dot when one needs attention. It opens a popover built like the extensions popover: this site's Bends with switches, Hold to See the Original, Reload Without Bends, New Bend for This Site, All Bends….
 - **The editor** is a 320-wide panel floating over the page card at its right edge, so the page stays in view and can be clicked. Four tabs:
   - **Look:** appearance (the site's own, light, dark); two colours and an amount; Leave photos and video alone; Flip light and dark; brightness; contrast; font, size, case.
   - **Zap:** pick on the page (scroll takes in more or less, as Capture does); the chip at the element offers Zap, Zap all like this, Blur, Restyle…; the list shows each zap's count here and its mode, and Pick Again for one that is lost.
-  - **Code:** Styles and Script, Pick a Selector, Open in Your Editor; for a script, when it runs, where it lives, the switch for this computer, and its console. The panel widens to 560 and can move into its own split pane.
+  - **Code:** Styles and Script, Pick a Selector, Open in Your Editor; for a script, when it runs, that it lives in its own sandbox, the switch for this computer, and its console. The panel widens to 560 and can move into its own split pane.
   - **When:** sites, Spaces, light or dark, frames, Incognito, order on this page.
 - **Library › Bends.** Search, pills (All, This Space, Runs code, From Arc, Needs attention), tall rows with a switch each, Import… and New Bend.
-- **Bring Boosts from Arc.** What was found, what each holds, three plain notes (colours are close, fonts fall back, the copy can be incomplete).
-- **Add this Bend?** What it does in plain words, that its styles load nothing from the network, and that a script arrives off.
+- **Bring Boosts from Arc.** What was found, what each holds, three plain notes (colours are close, fonts fall back, the copy can be incomplete), and All Spaces or This Space.
+- **Add this Bend?** What it does in plain words, that its styles load nothing from the network, that a script arrives off, and This Space or All Spaces.
 - **Command bar.** "Bend This Site", "Zap Something", "All Bends", "Reload Without Bends"; typing "boost" finds them.
 
 ---
 
 ## 6. Sharing and safety
 
-**Sharing has no server.** A `.bend` file is the JSON above with the styles and script inside. The user sends it however they like, or puts it at a link. A Bend added from a link can look there for a newer version and shows what changed before taking it. Spaces, per-computer switches, history and `from` stay out of a shared file; unknown keys are dropped on the way in.
+**Decided 2026-11-29: no servers, files only.** A `.bend` file is the JSON above with the styles and script inside. The user sends it however they like. YARC fetches nothing itself: opening a `.bend` file, or downloading one from a page like any other file, brings up the review sheet. Spaces, per-computer switches, history and `from` stay out of a shared file; unknown keys are dropped on the way in.
 
 **Other formats in and out:** `.user.css`, `.user.js` and `site##selector` hiding rules, so nothing made here is stuck here.
 
@@ -197,7 +207,7 @@ A Bend can never:
 - switch its own script on: not from a file, a link, an import or sync;
 - reach YARC or extension APIs: a script gets the page and nothing more;
 - load from the network through its CSS: remote `url()` and `@import` are taken out of a shared Bend unless the user allows named hosts for it;
-- run in Incognito unless that is turned on for that Bend (the incognito controller reads the main library and writes nothing);
+- run in Incognito unless that is turned on for that Bend (decided 2026-11-29; the incognito controller reads the main library and writes nothing);
 - arrive through an account, because there are none.
 
 **Sync** carries Bends inside the encrypted sidebar map. A script reaches another computer off.
@@ -206,11 +216,11 @@ A Bend can never:
 
 ## 7. Name
 
-YARC doesn't reuse Arc's product names.
+**Decided 2026-11-29: Bends.** YARC doesn't reuse Arc's product names. The name carries a hint of the sea without leaning on it: to a sailor a bend is the knot that ties two ropes together (a sheet bend, a carrick bend), which is what a Bend does to a site and your changes.
 
 | Name | For | Against |
 |---|---|---|
-| **Bends** | A bend is an arc; verb and noun ("Bend This Site"); B for Boost; nobody else uses it | Needs one sentence the first time |
+| **Bends** | A bend is an arc and a sailor's knot; verb and noun ("Bend This Site"); B for Boost; nobody else uses it | Needs one sentence the first time |
 | Remixes | Says "your version of someone else's work"; fits sharing and forking | A well-known web framework has the name |
 | Tweaks | Plain | A tweak is one small change, and a Bend holds many |
 | Layers | True to how they stack | Reads as a CSS or drawing term |
@@ -221,19 +231,14 @@ YARC doesn't reuse Arc's product names.
 
 Sizes are rough guesses.
 
-- **Phase 0, before 2026-12-22 (about a week).** The importer; the runtime for zaps, CSS, font, case, size and appearance; a list with switches in the Library. No editor. Measure Arc's wheel while Arc runs.
+- **Phase 0, before 2026-12-22 (about a week).** The importer; the runtime for zaps, CSS, font, case, size and appearance; a list with switches in the Library. No editor. It comes first because a copy that is missing a Boost can only be refreshed while Arc still runs.
 - **Phase 1 (two to three weeks).** The editor's Look, Zap and Code for styles; the address-field button and popover; command bar entries; the wash. Spotlight card and What's New board.
-- **Phase 2 (about two weeks).** Scripts, the console, self-pausing; When; sync.
-- **Phase 3 (about two weeks).** `.bend` files and links, the review sheet, the other formats, your own editor, history.
+- **Phase 2 (about two weeks).** Sandboxed scripts and the tests for their four walls, the console, self-pausing; When; sync.
+- **Phase 3 (about two weeks).** `.bend` files, the review sheet, the other formats, your own editor, history.
 - **Later.** Restyle a picked element without CSS; edit a site's own colour variables instead of washing over them; a community list kept as a public repository.
 
 ---
 
 ## 9. Open questions for the maintainer
 
-1. The name.
-2. Lifting "fixed scripts only" for the user's own script. Without it phases 0 and 1 still stand.
-3. Colour: is close enough, or should Arc's formula be measured or read out before 2026-12-22?
-4. Should YARC ever ask Arc's server for a shared Boost that was never installed? Not tried.
-5. Incognito: off for each Bend unless turned on?
-6. One library with a Space condition, or one per profile?
+None. The name, colour, Arc's server, Incognito, Spaces and scripts were decided on 2026-11-29 and are recorded in their sections.
