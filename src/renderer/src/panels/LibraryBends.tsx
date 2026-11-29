@@ -56,9 +56,14 @@ export function Bends({ state, close }: { state: AppState; close: () => void }) 
       summary={rows.length ? `${on} on` : undefined}
       close={close}
       actions={
-        <button className="btn" onClick={() => dispatch({ type: 'bend', op: 'importMenu' })}>
-          Import…
-        </button>
+        <>
+          <button className="btn" onClick={() => dispatch({ type: 'bend', op: 'importMenu' })}>
+            Import…
+          </button>
+          <button className="btn primary" onClick={() => dispatch({ type: 'bend', op: 'new' })}>
+            New Bend
+          </button>
+        </>
       }
       head={
         <ListHead>
@@ -84,7 +89,19 @@ export function Bends({ state, close }: { state: AppState; close: () => void }) 
       {shown.length > 0 && (
         <Rows>
           {shown.map((row) => (
-            <div key={row.id} className="lib-row tall bend-row" data-bend={row.id}>
+            <div
+              key={row.id}
+              className="lib-row tall click bend-row"
+              data-bend={row.id}
+              role="link"
+              tabIndex={0}
+              onClick={() => dispatch({ type: 'bend', op: 'edit', id: row.id })}
+              onKeyDown={(event) => event.key === 'Enter' && event.target === event.currentTarget && dispatch({ type: 'bend', op: 'edit', id: row.id })}
+              onContextMenu={(event) => {
+                event.preventDefault()
+                dispatch({ type: 'bend', op: 'menu', id: row.id })
+              }}
+            >
               <BendTile row={row} />
               <span className="lib-text">
                 <span className="lib-title">{row.name}</span>

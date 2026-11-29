@@ -14,7 +14,9 @@ import { Settings } from './panels/Settings'
 import { SharePicker } from './panels/SharePicker'
 import { SpaceEditor } from './panels/SpaceEditor'
 import { Sidebar } from './Sidebar'
+import { BendEditor } from './panels/BendEditor'
 import { BendImport } from './panels/BendImport'
+import { BendsPopover } from './panels/BendsPopover'
 import { Capture } from './panels/Capture'
 import { CommandBar } from './panels/CommandBar'
 import './styles.css'
@@ -94,6 +96,10 @@ function App() {
           <SharePicker key={mode.id} mode={mode} />
         </>
       )
+    case 'bends':
+      return <BendsPopover key={freshOnEachOpen} state={state} anchor={mode.anchor} close={close} />
+    case 'bend-editor':
+      return <BendEditor state={state} mode={mode} close={close} />
     case 'bend-import':
       return (
         <>

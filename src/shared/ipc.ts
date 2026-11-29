@@ -1,4 +1,5 @@
 import type { Action } from './actions'
+import type { ZapPick } from './bend-views'
 import type { CanvasFindOp } from './canvas-find'
 import type { CanvasImage, CanvasLoad, CanvasScene, InboxItem, LiveCard } from './canvas'
 import type { AppState, OverlayMode, Rect, SearchResult } from './types'
@@ -45,7 +46,8 @@ export const IPC = {
   canvasShown: 'arc:canvas-shown',
   capturePick: 'arc:capture-pick',
   downloadDrag: 'arc:download-drag',
-  swipe: 'arc:swipe'
+  swipe: 'arc:swipe',
+  bendPick: 'arc:bend-pick'
 } as const
 
 /** What web pages and extensions can send on (src/main/core/page-ipc.ts); Ghostery's preload fixes the names of its two. */
@@ -166,6 +168,8 @@ export interface ArcApi {
   onCanvasShown(cb: (shown: boolean) => void): () => void
   /** In overlay page coordinates; `depth` steps out to the element's ancestors. */
   capturePick(x: number, y: number, depth: number): Promise<Rect | undefined>
+  /** The element under a point of the page while the Bend editor picks; in the page view's points, `depth` steps out to its ancestors. */
+  bendPick(x: number, y: number, depth: number): Promise<ZapPick | undefined>
   /** From a row's cancelled dragstart: only main can start a drag of a file on disk. */
   dragDownload(id: string): void
 }

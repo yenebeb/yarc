@@ -43,6 +43,8 @@ export interface BendEditing {
   counts: Record<string, number>
   /** Selector → when it was first found missing, in ms since the epoch. */
   lost: Record<string, number>
+  /** Selector of a lost zap → where the element its anchors describe sits now, in the page view's points. */
+  found: Record<string, { x: number; y: number }>
   console: ConsoleLine[]
   lastRun?: { ok: boolean; ms: number; error?: string }
   /** Every Bend on the page in front, in the order they apply. */
@@ -105,7 +107,7 @@ export interface BendsPanel {
   /** The whole library, for the Library. */
   rows?: BendRow[]
   /** The Bends whose sites cover the page in front, for the address field's popover. */
-  page?: { site: string; rows: BendRow[] }
+  page?: { site: string; rows: BendRow[]; /** The page is shown as its site made it. */ original: boolean }
   editing?: BendEditing
   boosts?: { found: BoostRow[]; scanning: boolean; missing: boolean }
   review?: BendReview
@@ -114,6 +116,10 @@ export interface BendsPanel {
 export type BendOp =
   /** A Bend for the page in front, or for `site`. */
   | { op: 'new'; site?: string }
+  /** The editor's Zap tab, picking, on this site's newest Bend or a new one. */
+  | { op: 'zapSomething' }
+  /** How tall the editor's panel is, so the page beside and below it stays clickable. */
+  | { op: 'editorSize'; height: number }
   | { op: 'edit'; id: string; tab?: BendEditorTab }
   /** The editor's changes: the whole Bend, checked again in main. */
   | { op: 'save'; bend: unknown }

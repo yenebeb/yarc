@@ -1,13 +1,14 @@
 // The Bends library: which Bends a page gets, and what the Bends screens ask for (docs/bends.md).
-import { app, nativeTheme, type WebContents } from 'electron'
+import { app, dialog, Menu, nativeTheme, type WebContents } from 'electron'
 import { join } from 'node:path'
-import type { BendOp, BendRow, BendsPanel, BoostRow, ScriptState, SpaceChoice } from '../../shared/bend-views'
-import { appliesTo, bendParts, bendSites, EVERY_SITE, hostChain, inOrder, matchesSite, mergedLook, pageCss, siteHost, type Bend, type SpaceColors } from '../../shared/bends'
+import type { BendEditing, BendEditorTab, BendOp, BendRow, BendsPanel, BoostRow, ScriptState, SpaceChoice, ZapPick } from '../../shared/bend-views'
+import { appliesTo, bendParts, bendSites, cleanSite, EVERY_SITE, hostChain, inOrder, matchesSite, mergedLook, newBend, pageCss, siteHost, validBend, ZAP_MODES, type Bend, type SpaceColors } from '../../shared/bends'
 import { findItem } from '../../shared/tree'
 import type { OverlayMode } from '../../shared/types'
 import type { Browser } from '../browser'
 import { BendStore, scriptHash, type LocalBends } from '../core/bend-store'
-import { refreshBends, serveBends, type BendAsk, type BendHost, type ConsoleLine, type PageBends, type ScriptReport } from '../core/page-bends'
+import { bendable, probeZaps, refreshBends, serveBends, type BendAsk, type BendHost, type ConsoleLine, type PageBends, type ScriptReport } from '../core/page-bends'
+import { zapTargetAt } from '../core/page-scripts'
 import { newId } from '../core/store'
 import { boostsDir } from '../importers'
 import { readArcBoosts, type ArcBoost } from '../importers/arc-boosts'
@@ -16,6 +17,10 @@ import { boostParts, boostToBend } from '../importers/boost-to-bend'
 const MAX_FAILURES = 3
 const SAVE_DELAY_MS = 400
 const REMEMBERED_HOSTS = 2000
+const RECOUNT_MS = 2000
+const NOTHING_YET = 'nothing yet'
+/** What an incognito window may ask: it reads the library and writes nothing. */
+const READS: readonly BendOp['op'][] = ['popover', 'original', 'reloadWithout']
 
 interface PageContext {
   spaceId?: string
@@ -38,6 +43,14 @@ export class Bends implements BendHost {
   private readonly shown = new WeakMap<WebContents, string[]>()
   private readonly unsaved = new Map<string, NodeJS.Timeout>()
   private boosts: { found: ArcBoost[]; scanning: boolean } = { found: [], scanning: false }
+  /** Pages shown as their site made them while "Hold to See the Original" is held. */
+  private readonly original = new WeakSet<WebContents>()
+  /** "Reload Without Bends": `next` until the reload starts, `this` for the page it loads. */
+  private readonly unbent = new WeakMap<WebContents, 'next' | 'this'>()
+  /** Made a moment ago and still open in the editor, which asks which Spaces they are for. */
+  private readonly fresh = new Set<string>()
+  private counted: { key: string; at: number; counts: Record<string, number>; found: Record<string, { x: number; y: number }> } | undefined
+  private counting = ''
 
   constructor(private readonly browser: Browser) {
     this.store = new BendStore(join(app.getPath('userData'), 'Bends'))
@@ -94,13 +107,15 @@ export class Bends implements BendHost {
   bendsFor(ask: BendAsk): { bends?: PageBends; watchPaths: boolean } {
     const { page, url, topFrame } = ask
     this.watch(page)
+    if (ask.newPage) this.startPage(page)
     const candidates = this.candidatesFor(url)
     if (!candidates.length) {
       if (topFrame && this.shown.delete(page)) this.browser.emitAll()
       return { watchPaths: false }
     }
     const context = this.contextOf(page)
-    const applied = inOrder(candidates.filter((bend) => appliesTo(bend, { url, topFrame, ...context })))
+    const asMade = this.original.has(page) || this.unbent.has(page)
+    const applied = asMade ? [] : inOrder(candidates.filter((bend) => appliesTo(bend, { url, topFrame, ...context })))
     if (topFrame) {
       const ids = applied.map((bend) => bend.id)
       if (ids.join() !== (this.shown.get(page) ?? []).join()) this.browser.emitAll()
@@ -110,6 +125,12 @@ export class Bends implements BendHost {
     if (!applied.length) return { watchPaths }
     const look = mergedLook(applied)
     return { watchPaths, bends: { css: pageCss(applied, context.colors), scripts: [], zoom: look.zoom, scheme: look.appearance } }
+  }
+
+  private startPage(page: WebContents): void {
+    const reload = this.unbent.get(page)
+    if (reload === 'next') this.unbent.set(page, 'this')
+    else if (reload) this.unbent.delete(page)
   }
 
   scriptRan(_page: WebContents, _report: ScriptReport): void {}
@@ -216,11 +237,170 @@ export class Bends implements BendHost {
     return { id: boost.id, name: boost.title || boost.hostPattern, site: boost.hostPattern, by: boost.author, parts, onInArc: boost.isActive, hasScript: typeof data?.js === 'string' && !!data.js.trim(), empty: !parts }
   }
 
+  /** The Bends whose sites cover the page in front, on or not, in the order they apply. */
+  private forPage(browser: Browser): Bend[] {
+    const url = browser.activeTab()?.wc.getURL() ?? ''
+    return bendable(url) ? inOrder(this.candidatesFor(url).filter((bend) => matchesSite(bend.sites, url))) : []
+  }
+
+  /** How many elements each zap of `bends` finds on the page in front. Counted only while a Bends screen asks, and at most every two seconds. */
+  private countZaps(browser: Browser, bends: Bend[]): NonNullable<Bends['counted']> | undefined {
+    const tab = browser.activeTab()
+    const zaps = bends.flatMap((bend) => bend.zaps)
+    if (!tab || tab.wc.isLoading() || !zaps.length) return undefined
+    const key = [tab.wc.id, tab.wc.getURL(), ...zaps.map((zap) => zap.selector)].join('\n')
+    const known = this.counted?.key === key ? this.counted : undefined
+    if ((known && Date.now() - known.at < RECOUNT_MS) || this.counting === key) return known
+    this.counting = key
+    void probeZaps(tab.wc, { selectors: zaps.map((zap) => zap.selector), anchors: zaps.map((zap) => zap.anchors ?? null) }).then((probed) => {
+      this.counting = ''
+      if (!probed) return
+      const zoom = tab.wc.isDestroyed() ? 1 : tab.wc.getZoomFactor()
+      const counts = Object.fromEntries(zaps.map((zap, index) => [zap.selector, probed.counts[index] ?? 0]))
+      const found = Object.fromEntries(zaps.flatMap((zap, index) => (probed.found[index] ? [[zap.selector, { x: probed.found[index].x * zoom, y: probed.found[index].y * zoom }]] : [])))
+      this.counted = { key, at: Date.now(), counts, found }
+      this.noteLost(bends, counts)
+      browser.emitAll()
+    })
+    return known
+  }
+
+  private noteLost(bends: Bend[], counts: Record<string, number>): void {
+    const before = JSON.stringify(this.local.lost)
+    for (const bend of bends) {
+      const lost = { ...this.local.lost[bend.id] }
+      for (const zap of bend.zaps) {
+        if (counts[zap.selector] === 0) lost[zap.selector] ??= Date.now()
+        else delete lost[zap.selector]
+      }
+      for (const selector of Object.keys(lost)) if (!bend.zaps.some((zap) => zap.selector === selector)) delete lost[selector]
+      if (Object.keys(lost).length) this.local.lost[bend.id] = lost
+      else delete this.local.lost[bend.id]
+    }
+    if (JSON.stringify(this.local.lost) !== before) this.store.saveLocal(this.local)
+  }
+
+  private editing(browser: Browser, bend: Bend): BendEditing {
+    const onPage = this.forPage(browser)
+    const counted = onPage.includes(bend) ? this.countZaps(browser, [bend]) : undefined
+    return {
+      bend,
+      fresh: this.fresh.has(bend.id),
+      script: this.scriptState(bend),
+      counts: counted?.counts ?? {},
+      found: counted?.found ?? {},
+      lost: this.local.lost[bend.id] ?? {},
+      console: [],
+      order: onPage.map((other) => ({ id: other.id, name: other.name, sites: bendSites(other) })),
+      versions: [],
+      blockedHosts: [],
+      outside: false
+    }
+  }
+
   /** What the open Bends screen shows; undefined for every other screen, so most snapshots carry nothing. */
   panel(browser: Browser, mode: OverlayMode): BendsPanel | undefined {
     if (mode.kind === 'library') return { rows: this.all().sort((one, other) => one.name.localeCompare(other.name)).map((bend) => this.row(bend, browser)) }
     if (mode.kind === 'bend-import') return { boosts: { found: this.boosts.found.map((boost) => this.boostRow(boost)), scanning: this.boosts.scanning, missing: !this.boosts.scanning && !this.boosts.found.length } }
+    if (mode.kind === 'bends') {
+      const bends = this.forPage(browser)
+      this.countZaps(browser, bends.filter((bend) => bend.on))
+      return { page: { site: pageHost(browser.activeTab()?.wc.getURL() ?? ''), rows: bends.map((bend) => this.row(bend, browser)), original: !!browser.activeTab() && this.original.has(browser.activeTab()!.wc) } }
+    }
+    if (mode.kind === 'bend-editor') {
+      const bend = this.library.get(mode.bendId)
+      return bend ? { editing: this.editing(browser, bend) } : undefined
+    }
     return undefined
+  }
+
+  /** The element under a point of the picking editor, in the page view's own points. */
+  async pick(browser: Browser, x: number, y: number, depth: number): Promise<ZapPick | undefined> {
+    const tab = browser.activeTab()
+    const mode = browser.window.overlayMode
+    if (!tab || mode.kind !== 'bend-editor' || !mode.picking) return undefined
+    const zoom = tab.wc.getZoomFactor()
+    const target = await zapTargetAt(tab.wc, Number(x) / zoom, Number(y) / zoom, depth).catch(() => null)
+    if (!target) return undefined
+    const { box } = target
+    return { ...target, box: { x: box.x * zoom, y: box.y * zoom, width: box.width * zoom, height: box.height * zoom } }
+  }
+
+  private edit(browser: Browser, id: string, tab: BendEditorTab = 'look', picking = false): void {
+    if (this.library.has(id)) browser.setOverlay({ kind: 'bend-editor', bendId: id, tab, picking })
+  }
+
+  private create(browser: Browser, site?: string): Bend {
+    const url = browser.activeTab()?.wc.getURL() ?? ''
+    const first = site ? cleanSite(site) : bendable(url) ? pageHost(url) : ''
+    const bend = newBend(newId(), first, this.nextOrder())
+    bend.when.spaces = [browser.space.id]
+    this.fresh.add(bend.id)
+    this.put(bend)
+    return bend
+  }
+
+  /** The editor closed: a Bend made a moment ago and left empty was never wanted. */
+  editorClosed(id: string): void {
+    const bend = this.library.get(id)
+    const abandoned = this.fresh.delete(id) && bend && bendParts(bend) === NOTHING_YET
+    if (abandoned) return this.remove(id)
+    this.saveNow(id)
+    if (bend) this.store.keepVersion(bend)
+  }
+
+  private save(raw: unknown): void {
+    const edited = validBend(raw)
+    const before = edited && this.library.get(edited.id)
+    if (edited && before) this.put({ ...edited, from: before.from, order: before.order })
+  }
+
+  private zap(op: Extract<BendOp, { op: 'zap' }>): void {
+    const bend = this.library.get(String(op.id))
+    const mode = ZAP_MODES.find((known) => known === op.mode) ?? 'hide'
+    if (!bend) return
+    const zap = { selector: op.selector, mode, label: op.label, anchors: op.anchors }
+    const others = bend.zaps.filter((other) => other.selector !== op.selector && other.selector !== op.replaces)
+    const edited = validBend({ ...bend, zaps: [...others, zap] })
+    if (edited && edited.zaps.length > others.length) this.put(edited)
+  }
+
+  private showOriginal(browser: Browser, show: boolean): void {
+    const page = browser.activeTab()?.wc
+    if (!page || this.original.has(page) === show) return
+    if (show) this.original.add(page)
+    else this.original.delete(page)
+    refreshBends(page)
+    browser.emitSoon()
+  }
+
+  private reloadWithout(browser: Browser): void {
+    const page = browser.activeTab()?.wc
+    if (!page) return
+    browser.setOverlay({ kind: 'none' }, false)
+    this.unbent.set(page, 'next')
+    page.reload()
+    browser.toast('Reloaded without Bends, until this tab loads another page')
+  }
+
+  private zapSomething(browser: Browser): void {
+    const here = this.forPage(browser).filter((bend) => !bend.sites.includes(EVERY_SITE))
+    const url = browser.activeTab()?.wc.getURL() ?? ''
+    if (!bendable(url)) return browser.toast('Open a web page to zap part of it')
+    this.edit(browser, (here[here.length - 1] ?? this.create(browser)).id, 'zap', true)
+  }
+
+  private menu(browser: Browser, bend: Bend): void {
+    const remove = async () => {
+      const { response } = await dialog.showMessageBox(browser.window.win, { type: 'question', message: `Delete “${bend.name}”?`, detail: 'Its styles, zaps, script and earlier versions go with it.', buttons: ['Delete', 'Cancel'], defaultId: 1, cancelId: 1 })
+      if (response === 0) this.run(browser, { op: 'delete', id: bend.id })
+    }
+    Menu.buildFromTemplate([
+      { label: 'Edit…', click: () => this.edit(browser, bend.id) },
+      { label: bend.on ? 'Turn Off' : 'Turn On', click: () => this.run(browser, { op: 'toggle', id: bend.id, on: !bend.on }) },
+      { type: 'separator' },
+      { label: 'Delete…', click: () => void remove() }
+    ]).popup({ window: browser.window.win })
   }
 
   private async scanBoosts(): Promise<ArcBoost[]> {
@@ -260,14 +440,45 @@ export class Bends implements BendHost {
   }
 
   run(browser: Browser, op: BendOp): void {
+    if (browser.incognito && !READS.includes(op.op)) return browser.toast('Bends can’t be changed in an incognito window')
+    const bend = 'id' in op ? this.library.get(String(op.id)) : undefined
     switch (op.op) {
-      case 'toggle': {
-        const bend = this.library.get(String(op.id))
-        if (bend) this.put({ ...bend, on: op.on === true })
+      case 'new':
+        return this.edit(browser, this.create(browser, typeof op.site === 'string' ? op.site : undefined).id)
+      case 'zapSomething':
+        return this.zapSomething(browser)
+      case 'edit':
+        return this.edit(browser, String(op.id), op.tab)
+      case 'editorSize': {
+        const mode = browser.window.overlayMode
+        const height = Math.round(Number(op.height))
+        if (mode.kind === 'bend-editor' && height > 0 && height !== mode.height) browser.setOverlay({ ...mode, height }, false)
         return
       }
+      case 'save':
+        return this.save(op.bend)
+      case 'toggle':
+        if (bend) this.put({ ...bend, on: op.on === true })
+        return
+      case 'spaces':
+        if (bend) this.put({ ...bend, when: { ...bend.when, spaces: op.choice === 'all' ? [] : [browser.space.id] } })
+        return
+      case 'zap':
+        return this.zap(op)
       case 'delete':
+        if (browser.window.overlayMode.kind === 'bend-editor') browser.setOverlay({ kind: 'none' })
         return this.remove(String(op.id))
+      case 'menu':
+        return bend ? this.menu(browser, bend) : undefined
+      case 'popover': {
+        const origin = browser.sidebarOrigin(browser.window.win) ?? { x: 0, y: 0 }
+        const { x, y, width, height } = op.anchor
+        return browser.setOverlay({ kind: 'bends', anchor: { x: Number(x) + origin.x, y: Number(y) + origin.y, width: Number(width), height: Number(height) } })
+      }
+      case 'original':
+        return this.showOriginal(browser, op.show === true)
+      case 'reloadWithout':
+        return this.reloadWithout(browser)
       case 'importMenu':
       case 'scanBoosts':
         browser.setOverlay({ kind: 'bend-import' })

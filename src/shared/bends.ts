@@ -230,7 +230,7 @@ export function validBend(raw: unknown): Bend | undefined {
 }
 
 export function newBend(id: string, site: string, order: number): Bend {
-  return { bend: 1, id, name: site === EVERY_SITE ? 'Every site' : site, by: '', on: true, sites: [site], when: { spaces: [], appearance: 'any', frames: false, incognito: false }, look: {}, zaps: [], css: '', network: [ANY_HOST], order }
+  return { bend: 1, id, name: site === EVERY_SITE ? 'Every site' : site || 'New Bend', by: '', on: true, sites: site ? [site] : [], when: { spaces: [], appearance: 'any', frames: false, incognito: false }, look: {}, zaps: [], css: '', network: [ANY_HOST], order }
 }
 
 /** A host covers its subdomains, a host with a path the pages under it, `*` every web page. */

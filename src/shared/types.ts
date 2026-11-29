@@ -338,7 +338,7 @@ export type OverlayMode =
   /** `anchor`: the Bend button, in window coordinates. */
   | { kind: 'bends'; anchor: Rect }
   /** Floats over the page's right edge. While `picking` it covers the page to take the pointer, and `repick` names the lost zap being picked again. */
-  | { kind: 'bend-editor'; bendId: ID; tab: BendEditorTab; picking?: boolean; repick?: string }
+  | { kind: 'bend-editor'; bendId: ID; tab: BendEditorTab; picking?: boolean; repick?: string; /** The panel's own height, once the editor has measured it. */ height?: number }
   | { kind: 'bend-import' }
   | { kind: 'bend-review' }
   | { kind: 'space-editor'; spaceId?: ID }

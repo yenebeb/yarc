@@ -80,3 +80,108 @@ test('a Bend is kept as files and is back after a restart; importing again updat
   await expect.poll(async () => (await bends()).length).toBe(1)
   await dispatch({ type: 'overlay', mode: { kind: 'none' } })
 })
+
+const editor = () => pageWithUrl('overlay.html')
+const bendNamed = async (name: string) => (await bends()).find((bend) => bend.name === name)
+const styleOf = (selector: string, property: string) => inPage<string>(`getComputedStyle(document.querySelector(${JSON.stringify(selector)}))[${JSON.stringify(property)}]`)
+
+test('a Bend is made for the page in front and edited live: look, a zap picked on the page, and styles', async () => {
+  for (const bend of await bends()) await dispatch({ type: 'bend', op: 'delete', id: bend.id })
+  await open('made-here')
+  await inPage('window.stillTheSamePage = true')
+  await dispatch({ type: 'command', id: 'bendSite' })
+  const panel = await editor()
+  await expect(panel.locator('.bend-name')).toHaveValue(site())
+  await panel.locator('.bend-name').fill('Calm test site')
+
+  await panel.getByRole('radio', { name: 'UPPER' }).click()
+  await expect.poll(() => styleOf('p', 'textTransform')).toBe('uppercase')
+  await panel.getByLabel('Amount').fill('60')
+  await expect.poll(() => styleOf('html', 'filter')).toContain('#wash')
+  await panel.getByLabel('Font').selectOption('Georgia')
+  await expect.poll(() => styleOf('p', 'fontFamily')).toContain('Georgia')
+
+  await panel.getByRole('tab', { name: 'Zap' }).click()
+  await panel.getByRole('button', { name: 'Pick on the Page' }).click()
+  await expect(panel.locator('.bend-picker')).toBeVisible()
+  await panel.mouse.move(40, 44)
+  await expect(panel.locator('.bend-picked')).toBeVisible()
+  await panel.mouse.click(40, 44)
+  await expect(panel.locator('.bend-pick-chip code')).toHaveText('h1')
+  await panel.locator('.bend-pick-chip').getByRole('button', { name: 'Zap', exact: true }).click()
+  await expect.poll(() => displayOf('h1')).toBe('none')
+  await expect(panel.locator('.bend-zap')).toContainText('h1 · 1 here')
+  await panel.getByLabel('What happens to').selectOption('blur')
+  await expect.poll(() => styleOf('h1', 'filter')).toBe('blur(8px)')
+
+  await panel.getByRole('tab', { name: 'Code' }).click()
+  await panel.getByLabel('Styles').fill('p { letter-spacing: 3px }')
+  await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('3px')
+  expect(await inPage('window.stillTheSamePage')).toBe(true)
+
+  await panel.getByRole('button', { name: 'Done' }).click()
+  const made = await bendNamed('Calm test site')
+  expect(made).toMatchObject({ sites: [site()], look: { case: 'uppercase', font: { family: 'Georgia' } }, zaps: [{ selector: 'h1', mode: 'blur' }], css: 'p { letter-spacing: 3px }' })
+  expect(made.look.wash.amount).toBeCloseTo(0.6)
+  expect(made.when.spaces).toEqual([(await space()).id])
+})
+
+test('a Bend made and left empty is not kept', async () => {
+  const before = (await bends()).length
+  await dispatch({ type: 'bend', op: 'new', site: 'left-empty.test' })
+  expect(await bends()).toHaveLength(before + 1)
+  await dispatch({ type: 'overlay', mode: { kind: 'none' } })
+  expect(await bends()).toHaveLength(before)
+})
+
+test('the address field’s button lists the site’s Bends; holding shows the original, and the page can reload without them', async () => {
+  const sidebar = await pageWithUrl('index.html')
+  await expect(sidebar.locator('.urlbar .bend-button.on')).toBeVisible()
+  await sidebar.locator('.urlbar .bend-button').click()
+  const popover = await pageWithUrl('overlay.html')
+  await expect(popover.locator('.bends-item')).toHaveCount(1)
+  await expect(popover.locator('.bends-title')).toHaveText(`Bends on ${site()}`)
+
+  const hold = popover.getByRole('button', { name: 'Hold to See the Original' })
+  await hold.dispatchEvent('mousedown')
+  await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('normal')
+  await hold.dispatchEvent('mouseup')
+  await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('3px')
+
+  await popover.getByRole('button', { name: 'Reload Without Bends' }).click()
+  await loaded()
+  await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('normal')
+  await expect(sidebar.locator('.urlbar .bend-button.on')).toHaveCount(0)
+  await dispatch({ type: 'reload' })
+  await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('3px')
+})
+
+test('a zap that finds nothing says so, and Pick Again replaces it', async () => {
+  const bend = await bendNamed('Calm test site')
+  await dispatch({ type: 'bend', op: 'zap', id: bend.id, selector: 'aside.gone', mode: 'hide', label: 'Promo', anchors: {} })
+  await dispatch({ type: 'bend', op: 'edit', id: bend.id, tab: 'zap' })
+  const panel = await editor()
+  const lost = panel.locator('.bend-zap.lost')
+  await expect(lost).toContainText('Not found here')
+  await lost.getByRole('button', { name: 'Pick again' }).click()
+  await expect(panel.locator('.bend-picker')).toBeVisible()
+  const paragraph = JSON.parse(await inPage<string>('JSON.stringify(document.querySelector("p").getBoundingClientRect())'))
+  await panel.mouse.click(paragraph.x + 10, paragraph.y + paragraph.height / 2)
+  await panel.locator('.bend-pick-chip').getByRole('button', { name: 'Zap', exact: true }).click()
+  await expect(panel.locator('.bend-zap.lost')).toHaveCount(0)
+  expect((await bendNamed('Calm test site')).zaps.map((zap: { selector: string }) => zap.selector)).not.toContain('aside.gone')
+  await dispatch({ type: 'overlay', mode: { kind: 'none' } })
+})
+
+test('the command bar finds the Bend commands, also by the word boost', async () => {
+  const results = (query: string): Promise<string[]> =>
+    app.evaluate(async (_electron, typed) => {
+      const browser = (globalThis as any).arcBrowser
+      const overlay = browser.window.overlay.webContents
+      return (await overlay.executeJavaScript(`window.arc.search(${JSON.stringify(typed)})`)).map((result: { title: string }) => result.title)
+    }, query)
+  await dispatch({ type: 'overlay', mode: { kind: 'command', target: 'tab' } })
+  expect(await results('boost')).toEqual(expect.arrayContaining(['Bend This Site', 'All Bends', 'Zap Something', 'Reload Without Bends']))
+  expect(await results('bend this')).toContain('Bend This Site')
+  await dispatch({ type: 'overlay', mode: { kind: 'none' } })
+})
