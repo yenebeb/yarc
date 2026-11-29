@@ -10,6 +10,7 @@ import { BendStore, scriptHash, type LocalBends } from '../core/bend-store'
 import { bendable, probeZaps, refreshBends, serveBends, type BendAsk, type BendHost, type ConsoleLine, type PageBends, type ScriptReport } from '../core/page-bends'
 import { zapTargetAt } from '../core/page-scripts'
 import { newId } from '../core/store'
+import { syncedBends, type SidebarMap } from '../sync/sidebar-map'
 import { boostsDir } from '../importers'
 import { readArcBoosts, type ArcBoost } from '../importers/arc-boosts'
 import { boostParts, boostToBend } from '../importers/boost-to-bend'
@@ -19,6 +20,7 @@ const SAVE_DELAY_MS = 400
 const REMEMBERED_HOSTS = 2000
 const RECOUNT_MS = 2000
 const NOTHING_YET = 'nothing yet'
+const CONSOLE_LINES = 50
 /** What an incognito window may ask: it reads the library and writes nothing. */
 const READS: readonly BendOp['op'][] = ['popover', 'original', 'reloadWithout']
 
@@ -51,6 +53,8 @@ export class Bends implements BendHost {
   private readonly fresh = new Set<string>()
   private counted: { key: string; at: number; counts: Record<string, number>; found: Record<string, { x: number; y: number }> } | undefined
   private counting = ''
+  private readonly consoles = new Map<string, ConsoleLine[]>()
+  private readonly lastRuns = new Map<string, { ok: boolean; ms: number; error?: string }>()
 
   constructor(private readonly browser: Browser) {
     this.store = new BendStore(join(app.getPath('userData'), 'Bends'))
@@ -124,7 +128,8 @@ export class Bends implements BendHost {
     const watchPaths = candidates.some((bend) => bend.sites.some((site) => site.includes('/')))
     if (!applied.length) return { watchPaths }
     const look = mergedLook(applied)
-    return { watchPaths, bends: { css: pageCss(applied, context.colors), scripts: [], zoom: look.zoom, scheme: look.appearance } }
+    const scripts = applied.flatMap((bend) => (bend.script && this.scriptState(bend) === 'on' ? [{ id: bend.id, code: bend.script.code, runAt: bend.script.runAt }] : []))
+    return { watchPaths, bends: { css: pageCss(applied, context.colors), scripts, zoom: look.zoom, scheme: look.appearance } }
   }
 
   private startPage(page: WebContents): void {
@@ -133,9 +138,33 @@ export class Bends implements BendHost {
     else if (reload) this.unbent.delete(page)
   }
 
-  scriptRan(_page: WebContents, _report: ScriptReport): void {}
+  /** A script that fails three loads running pauses itself; one load that works starts the count again. */
+  scriptRan(_page: WebContents, report: ScriptReport): void {
+    this.lastRuns.set(report.id, { ok: report.ok, ms: report.ms, error: report.error })
+    const failures = report.ok ? 0 : (this.local.failures[report.id] ?? 0) + 1
+    if (failures !== (this.local.failures[report.id] ?? 0)) {
+      if (failures) this.local.failures[report.id] = failures
+      else delete this.local.failures[report.id]
+      this.store.saveLocal(this.local)
+    }
+    if (report.error) this.scriptSaid(_page, report.id, { level: 'error', text: report.error })
+    this.browser.emitAll()
+  }
 
-  scriptSaid(_page: WebContents, _bendId: string, _line: ConsoleLine): void {}
+  scriptSaid(_page: WebContents, bendId: string, line: ConsoleLine): void {
+    const lines = [...(this.consoles.get(bendId) ?? []), line].slice(-CONSOLE_LINES)
+    this.consoles.set(bendId, lines)
+    if (this.browser.window?.overlayMode.kind === 'bend-editor') this.browser.emitAll()
+  }
+
+  /** On this computer only, and only for the script as it reads now: a script that changes anywhere else is off again. */
+  private runScriptHere(bend: Bend, on: boolean): void {
+    if (on && bend.script) this.local.scripts[bend.id] = scriptHash(bend.script.code)
+    else delete this.local.scripts[bend.id]
+    delete this.local.failures[bend.id]
+    this.store.saveLocal(this.local)
+    this.changed()
+  }
 
   /** For the address field: how many Bends change `page`, and whether one of them needs a look. */
   summaryOf(page: WebContents): { bends: number; bendsAttention: boolean } {
@@ -185,7 +214,10 @@ export class Bends implements BendHost {
     this.browser.emitAll()
   }
 
-  private put(bend: Bend): void {
+  /** Every Bend goes in through the format's own check, so the same Bend always reads the same to the sync. */
+  private put(changed: Bend): void {
+    const bend = validBend(changed)
+    if (!bend) return
     const before = this.library.get(bend.id)
     this.library.set(bend.id, bend)
     this.saveSoon(bend.id)
@@ -290,7 +322,8 @@ export class Bends implements BendHost {
       counts: counted?.counts ?? {},
       found: counted?.found ?? {},
       lost: this.local.lost[bend.id] ?? {},
-      console: [],
+      console: this.consoles.get(bend.id) ?? [],
+      lastRun: this.lastRuns.get(bend.id),
       order: onPage.map((other) => ({ id: other.id, name: other.name, sites: bendSites(other) })),
       versions: [],
       blockedHosts: [],
@@ -352,7 +385,34 @@ export class Bends implements BendHost {
   private save(raw: unknown): void {
     const edited = validBend(raw)
     const before = edited && this.library.get(edited.id)
-    if (edited && before) this.put({ ...edited, from: before.from, order: before.order })
+    if (!edited || !before) return
+    const ranHere = this.scriptState(before) !== 'off'
+    this.put({ ...edited, from: before.from, order: before.order })
+    if (edited.script?.code !== before.script?.code && before.script && ranHere) this.runScriptHere(edited, !!edited.script)
+  }
+
+  /** `ids`: Bends of one page in the order they should apply; they keep the places they had among all Bends. */
+  private reorder(ids: string[]): void {
+    const moved = ids.flatMap((id) => this.library.get(id) ?? [])
+    const places = moved.map((bend) => bend.order).sort((one, other) => one - other)
+    const distinct = places.map((place, index) => (index && place <= places[index - 1] ? places[index - 1] + 0.001 * index : place))
+    moved.forEach((bend, index) => bend.order !== distinct[index] && this.put({ ...bend, order: distinct[index] }))
+  }
+
+  /** What another computer says the Bends are. A script it brings stays off here until it is turned on here. */
+  takeSynced(map: SidebarMap, links: Record<string, string>): void {
+    const { bends, deleted } = syncedBends(map)
+    for (const id of deleted) this.remove(id)
+    for (const bend of bends) {
+      const mine = this.library.get(bend.id)
+      if (mine && JSON.stringify(mine) === JSON.stringify(bend)) continue
+      if (mine) this.store.keepVersion(mine)
+      this.put(bend)
+    }
+    for (const bend of this.all()) {
+      const spaces = [...new Set(bend.when.spaces.map((id) => links[id] ?? id))]
+      if (spaces.join() !== bend.when.spaces.join()) this.put({ ...bend, when: { ...bend.when, spaces } })
+    }
   }
 
   private zap(op: Extract<BendOp, { op: 'zap' }>): void {
@@ -465,6 +525,10 @@ export class Bends implements BendHost {
         return
       case 'zap':
         return this.zap(op)
+      case 'scriptHere':
+        return bend ? this.runScriptHere(bend, op.on === true) : undefined
+      case 'order':
+        return this.reorder(Array.isArray(op.ids) ? op.ids.map(String) : [])
       case 'delete':
         if (browser.window.overlayMode.kind === 'bend-editor') browser.setOverlay({ kind: 'none' })
         return this.remove(String(op.id))

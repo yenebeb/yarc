@@ -172,7 +172,11 @@ export class Browser implements TabHost {
         return store.state
       },
       mac: process.platform === 'darwin',
-      applySidebar: (map, links) => this.spaces.takeSynced(map, links),
+      applySidebar: (map, links) => {
+        this.spaces.takeSynced(map, links)
+        this.bends.takeSynced(map, links)
+      },
+      bends: () => this.bends.all(),
       saveState: () => this.store.save(),
       emitSoon: () => this.emitSoon(),
       window: () => (this.window?.win.isDestroyed() === false ? this.window.win : undefined),

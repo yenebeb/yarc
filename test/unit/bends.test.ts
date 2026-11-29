@@ -67,6 +67,7 @@ test('a Bend applies when it is on and its site, Space, appearance, frame and In
   assert.equal(appliesTo(when({ frames: true }), { ...page, topFrame: false }), true)
   assert.equal(appliesTo(calm, { ...page, incognito: true }), false)
   assert.equal(appliesTo(when({ incognito: true }), { ...page, incognito: true }), true)
+  assert.equal(appliesTo(when({ incognito: true, spaces: ['work'] }), { ...page, spaceId: undefined, incognito: true }), true)
 })
 
 test('a zap hides, blurs until hovered, or dims', () => {

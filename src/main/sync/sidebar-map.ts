@@ -1,3 +1,4 @@
+import { validBend, type Bend } from '../../shared/bends.ts'
 import { validSettingsPatch } from '../../shared/settings.ts'
 import { walkPinned } from '../../shared/tree.ts'
 import type { ID, PersistedState, PinnedFolder, PinnedNode, Profile, Settings, Space, TabItem } from '../../shared/types'
@@ -28,6 +29,17 @@ export const SYNCED_SETTINGS = [
 ] as const satisfies (keyof Settings)[]
 
 const MAX_CLOCK_SKEW = 24 * 3600_000
+const BEND = 'bend/'
+
+/** The Bends `map` holds, checked like any Bend from outside, and the ones another computer deleted. Whether a script runs on a computer is never in the map. */
+export function syncedBends(map: SidebarMap): { bends: Bend[]; deleted: string[] } {
+  const keys = Object.keys(map).filter((key) => key.startsWith(BEND))
+  const id = (key: string) => key.slice(BEND.length)
+  return {
+    bends: keys.flatMap((key) => (alive(map, key) ? (validBend({ ...(map[key].value as object), id: id(key) }) ?? []) : [])),
+    deleted: keys.filter((key) => map[key].value === null).map(id)
+  }
+}
 
 /** Profiles another computer deleted: their last space went there. */
 export function deletedProfileKeys(map: SidebarMap): Set<string> {
@@ -73,9 +85,10 @@ export function settleSavedUrls(state: PersistedState): boolean {
   return unsettled.length > 0
 }
 
-/** What this computer's sidebar and settings say, as the flat values the sync compares. Canvases and Today tabs stay on this computer. */
-export function sidebarValues(state: PersistedState, mac: boolean): Values {
+/** What this computer's sidebar, settings and Bends say, as the flat values the sync compares. Canvases and Today tabs stay on this computer. */
+export function sidebarValues(state: PersistedState, mac: boolean, bends: readonly Bend[] = []): Values {
   const values: Values = new Map()
+  for (const bend of bends) values.set(`${BEND}${bend.id}`, bend)
   const keyOf = new Map(state.profiles.map((profile) => [profile.id, profile.syncKey]))
   for (const profile of state.profiles) {
     if (!profile.syncKey) continue

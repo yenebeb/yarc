@@ -7,6 +7,7 @@ import { Icon } from '../icons'
 import { BendCode } from './BendCode'
 import { SpaceChoiceRow } from './BendImport'
 import { BendLook } from './BendLook'
+import { BendWhen } from './BendWhen'
 import { BendZap, ZapPicker } from './BendZap'
 import './bends.css'
 
@@ -15,17 +16,19 @@ type EditorMode = Extract<OverlayMode, { kind: 'bend-editor' }>
 const TABS: { id: BendEditorTab; label: string }[] = [
   { id: 'look', label: 'Look' },
   { id: 'zap', label: 'Zap' },
-  { id: 'code', label: 'Code' }
+  { id: 'code', label: 'Code' },
+  { id: 'when', label: 'When' }
 ]
 
 const FOOT_NOTE: Record<BendEditorTab, string> = {
   look: 'Saved as you go',
   zap: 'Saved as you go',
-  code: 'Styles apply as you type.',
+  code: 'Styles apply as you type. A script runs again when the page reloads.',
   when: 'Saved as you go'
 }
 
 export interface BendEdit {
+  state: AppState
   bend: Bend
   editing: BendEditing
   change: (changes: Partial<Bend>) => void
@@ -78,7 +81,7 @@ function Editor({ state, editing, mode, close }: { state: AppState; editing: Ben
   const [bend, change] = useDraft(editing.bend)
   const panel = useRef<HTMLDivElement>(null)
   const show = (changes: Partial<EditorMode>) => dispatch({ type: 'overlay', mode: { ...mode, ...changes } })
-  const edit: BendEdit = { bend, editing, change, mode, show }
+  const edit: BendEdit = { state, bend, editing, change, mode, show }
   const space = activeSpace(state)
 
   useEffect(() => {
@@ -134,6 +137,7 @@ function Editor({ state, editing, mode, close }: { state: AppState; editing: Ben
           {mode.tab === 'look' && <BendLook edit={edit} />}
           {mode.tab === 'zap' && <BendZap edit={edit} />}
           {mode.tab === 'code' && <BendCode edit={edit} />}
+          {mode.tab === 'when' && <BendWhen edit={edit} />}
         </div>
         <div className="bend-foot">
           <span className="bend-sub">{FOOT_NOTE[mode.tab]}</span>

@@ -185,3 +185,74 @@ test('the command bar finds the Bend commands, also by the word boost', async ()
   expect(await results('bend this')).toContain('Bend This Site')
   await dispatch({ type: 'overlay', mode: { kind: 'none' } })
 })
+
+const scriptState = (id: string): Promise<string> => app.evaluate((_electron, bendId) => { const bends = (globalThis as any).arcBrowser.bends; return bends.scriptState(bends.get(bendId)) }, id)
+const marked = (name: string) => inPage<string | null>(`document.documentElement.getAttribute(${JSON.stringify(name)})`)
+
+test('a script arrives off, is read in the editor before it is turned on, then runs on the next load and reports to its console', async () => {
+  const bend = await bendNamed('Calm test site')
+  await dispatch({ type: 'bend', op: 'edit', id: bend.id, tab: 'code' })
+  const panel = await editor()
+  await panel.getByRole('tab', { name: 'Script' }).click()
+  await panel.getByLabel('Script', { exact: true }).fill('document.documentElement.setAttribute("data-script-ran", "yes"); console.log("hello from the Bend")')
+  await expect(panel.getByRole('switch', { name: /Run this script on/ })).not.toBeChecked()
+  await expect(panel.locator('.bend-console-status')).toContainText('Off on')
+  await dispatch({ type: 'reload' })
+  await loaded()
+  expect(await marked('data-script-ran')).toBeNull()
+
+  await panel.getByRole('switch', { name: /Run this script on/ }).click()
+  await expect.poll(() => scriptState(bend.id)).toBe('on')
+  await dispatch({ type: 'reload' })
+  await expect.poll(() => marked('data-script-ran')).toBe('yes')
+  await expect(panel.locator('.bend-console-status')).toContainText('Ran on this page in')
+  await expect(panel.locator('.bend-console')).toContainText('hello from the Bend')
+  await dispatch({ type: 'overlay', mode: { kind: 'none' } })
+})
+
+test('a script that changes outside this computer’s editor is off again, and one that fails three loads running pauses itself', async () => {
+  const bend = await bendNamed('Calm test site')
+  await app.evaluate((_electron, id) => {
+    const bends = (globalThis as any).arcBrowser.bends
+    bends.takeSynced({ [`bend/${id}`]: { time: Date.now(), device: 'another-computer', value: { ...bends.get(id), script: { code: 'throw new Error("changed elsewhere")', runAt: 'ready', on: true } } } }, {})
+  }, bend.id)
+  expect(await scriptState(bend.id)).toBe('off')
+
+  await dispatch({ type: 'bend', op: 'scriptHere', id: bend.id, on: true })
+  for (const load of [1, 2, 3]) {
+    await dispatch({ type: 'reload' })
+    await expect.poll(() => app.evaluate((_electron, id) => (globalThis as any).arcBrowser.bends.local.failures[id] ?? 0, bend.id), { message: `load ${load}` }).toBe(load)
+  }
+  expect(await scriptState(bend.id)).toBe('paused')
+  await expect.poll(async () => (await state()).live[(await space()).activeItemId!].bendsAttention).toBe(true)
+  await dispatch({ type: 'bend', op: 'save', bend: { ...(await bendNamed('Calm test site')), script: undefined } })
+})
+
+test('When: a Bend can be kept to some sites, Spaces and YARC’s appearance, and put in order among the Bends of a page', async () => {
+  const bend = await bendNamed('Calm test site')
+  await dispatch({ type: 'bend', op: 'edit', id: bend.id, tab: 'when' })
+  const panel = await editor()
+  await panel.getByRole('button', { name: 'Add a site' }).click()
+  await panel.getByLabel('Site to add').fill('https://www.Trailhead.test/stories/')
+  await panel.getByLabel('Site to add').press('Enter')
+  await expect(panel.locator('.bend-site code')).toHaveText([site(), 'trailhead.test/stories'])
+  await panel.getByRole('switch', { name: 'In Incognito windows' }).click()
+  await panel.getByRole('radio', { name: 'Dark', exact: true }).click()
+  await expect.poll(async () => (await bendNamed('Calm test site')).when).toMatchObject({ appearance: 'dark', incognito: true })
+  await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('normal')
+  await panel.getByRole('radio', { name: 'Light or dark' }).click()
+  await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('3px')
+
+  await panel.locator('.bend-pills').getByRole('button', { name: 'All' }).click()
+  await expect.poll(async () => (await bendNamed('Calm test site')).when.spaces).toEqual([])
+
+  await app.evaluate((_electron, host) => {
+    (globalThis as any).arcBrowser.bends.put({ bend: 1, id: 'wider', name: 'Wider letters', by: '', on: true, sites: [host], when: { spaces: [], appearance: 'any', frames: false, incognito: false }, look: {}, zaps: [], css: 'p { letter-spacing: 9px }', network: ['*'], order: 999 })
+  }, site())
+  await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('9px')
+  await expect(panel.locator('.bend-order')).toHaveCount(2)
+  await dispatch({ type: 'bend', op: 'order', ids: ['wider', bend.id] })
+  await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('3px')
+  await expect(panel.locator('.bend-order.chosen .bend-order-place')).toHaveText('2')
+  await dispatch({ type: 'bend', op: 'delete', id: 'wider' })
+})

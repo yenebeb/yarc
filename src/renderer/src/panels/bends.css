@@ -718,3 +718,164 @@
   white-space: pre;
   tab-size: 2;
 }
+
+.bend-group.tight {
+  gap: 6px;
+}
+
+.bend-code-tools > span {
+  flex: 1;
+}
+
+.bend-code-tools .bend-seg {
+  flex: none;
+}
+
+.bend-code-tools .bend-seg button {
+  padding: 0 12px;
+}
+
+.bend-fact > span:first-child {
+  flex: none;
+  width: 64px;
+  font-size: var(--type-sm);
+  color: var(--text-2);
+}
+
+.bend-fact.top {
+  align-items: flex-start;
+}
+
+.bend-fact > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bend-fact strong {
+  font-weight: 500;
+}
+
+.bend-console {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--text) 5%, transparent);
+  font-size: var(--type-sm);
+}
+
+.bend-console-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font);
+  font-size: var(--type-md);
+  font-weight: 500;
+}
+
+.bend-console-status.good .icon {
+  color: var(--success);
+}
+
+.bend-console-status.warn .icon {
+  color: var(--warning);
+}
+
+.bend-console-status.quiet {
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.bend-console code {
+  color: var(--text-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.bend-console code.error {
+  color: var(--danger);
+}
+
+.bend-console .bend-sub {
+  font-family: var(--font);
+}
+
+.bend-site {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 4px 0 10px;
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--text) 5%, transparent);
+  border: 1px solid var(--panel-line);
+}
+
+.bend-site code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--type-sm);
+}
+
+.bend-site-input {
+  height: 34px;
+}
+
+.bend-panel .btn.grow {
+  flex: 1;
+  justify-content: center;
+}
+
+.bend-panel .btn:disabled {
+  opacity: var(--disabled-opacity);
+}
+
+.bend-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bend-pills button {
+  height: 26px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--panel-line);
+  font-size: var(--type-sm);
+  color: var(--text-2);
+}
+
+.bend-pills button[aria-pressed='true'],
+.bend-order.chosen {
+  background: color-mix(in oklab, var(--space) 22%, transparent);
+  border-color: transparent;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.bend-order {
+  background: none;
+  padding-right: 10px;
+  cursor: grab;
+}
+
+.bend-order-place {
+  width: 16px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.bend-order-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

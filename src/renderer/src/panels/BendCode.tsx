@@ -1,8 +1,16 @@
-import { useRef } from 'react'
-import { lineCount } from '../../../shared/bends'
+import { useRef, useState } from 'react'
+import type { BendEditing } from '../../../shared/bend-views'
+import { lineCount, RUN_AT, type BendScript, type RunAt } from '../../../shared/bends'
+import { cx, dispatch, isMac } from '../api'
 import { Icon } from '../icons'
 import type { BendEdit } from './BendEditor'
+import { Switch } from './BendLook'
 import { PICK_FOR_STYLES } from './BendZap'
+
+type Part = 'styles' | 'script'
+
+const RUNS: Record<RunAt, string> = { start: 'Before the page’s own scripts', ready: 'When the page is ready', idle: 'When the page has finished loading' }
+const HERE = isMac ? 'this Mac' : 'this computer'
 
 /** A plain text field with line numbers beside it; Tab types two spaces instead of leaving the field. */
 export function CodeField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
@@ -34,18 +42,92 @@ export function CodeField({ label, value, onChange }: { label: string; value: st
   )
 }
 
+function ScriptConsole({ editing }: { editing: BendEditing }) {
+  const run = editing.lastRun
+  const status =
+    editing.script === 'paused'
+      ? { icon: 'warning' as const, tone: 'warn', text: 'Paused: it failed three loads in a row. Turn it on again once it’s fixed.' }
+      : editing.script !== 'on'
+        ? { icon: 'info' as const, tone: 'quiet', text: `Off on ${HERE}. Read it, then turn it on above.` }
+        : !run
+          ? { icon: 'info' as const, tone: 'quiet', text: 'It runs the next time the page loads.' }
+          : run.ok
+            ? { icon: 'check' as const, tone: 'good', text: `Ran on this page in ${run.ms} ms` }
+            : { icon: 'warning' as const, tone: 'warn', text: 'It stopped with an error on this page' }
+  return (
+    <div className="bend-console" role="log" aria-label="Script console">
+      <div className={cx('bend-console-status', status.tone)}>
+        <Icon name={status.icon} />
+        <span>{status.text}</span>
+      </div>
+      {editing.console.slice(-8).map((line, index) => (
+        <code key={index} className={line.level}>
+          {line.text}
+        </code>
+      ))}
+      <span className="bend-sub">A script that fails three loads in a row pauses itself and says so here.</span>
+    </div>
+  )
+}
+
+function Script({ edit }: { edit: BendEdit }) {
+  const { bend, editing, change } = edit
+  const script = bend.script
+  const set = (changes: Partial<BendScript>) => {
+    const next = { code: '', runAt: 'ready' as RunAt, on: true, ...script, ...changes }
+    change({ script: next.code.trim() ? next : undefined })
+  }
+  return (
+    <>
+      <CodeField label="Script" value={script?.code ?? ''} onChange={(code) => set({ code })} />
+      <div className="bend-row bend-fact">
+        <span>Runs</span>
+        <span className="bend-select">
+          <select aria-label="When the script runs" value={script?.runAt ?? 'ready'} onChange={(event) => set({ runAt: event.target.value as RunAt })}>
+            {RUN_AT.map((when) => (
+              <option key={when} value={when}>
+                {RUNS[when]}
+              </option>
+            ))}
+          </select>
+          <Icon name="down" size={13} stroke={2.2} />
+        </span>
+      </div>
+      <div className="bend-row bend-fact top">
+        <span>Lives in</span>
+        <div>
+          <strong>Its own sandbox, always</strong>
+          <span className="bend-sub">It can read and change this page. It can’t reach YARC, your files, your extensions or the site’s own scripts.</span>
+        </div>
+      </div>
+      {script && <Switch label={`Run this script on ${HERE}`} on={editing.script === 'on'} onChange={(on) => dispatch({ type: 'bend', op: 'scriptHere', id: bend.id, on })} />}
+      {script && <ScriptConsole editing={editing} />}
+    </>
+  )
+}
+
 export function BendCode({ edit }: { edit: BendEdit }) {
   const { bend, change, mode, show } = edit
+  const [part, setPart] = useState<Part>(!bend.css.trim() && bend.script ? 'script' : 'styles')
   return (
     <>
       <div className="bend-row bend-code-tools">
-        <span className="bend-label">Styles</span>
-        <button className="btn" aria-pressed={!!mode.picking} onClick={() => show({ picking: !mode.picking, repick: PICK_FOR_STYLES })}>
-          <Icon name="target" />
-          Pick a selector
-        </button>
+        <div className="bend-seg small" role="tablist" aria-label="Code">
+          {(['styles', 'script'] as const).map((name) => (
+            <button key={name} role="tab" aria-selected={part === name} className={cx(part === name && 'on')} onClick={() => setPart(name)}>
+              {name === 'styles' ? 'Styles' : 'Script'}
+            </button>
+          ))}
+        </div>
+        <span />
+        {part === 'styles' && (
+          <button className="btn" aria-pressed={!!mode.picking} onClick={() => show({ picking: !mode.picking, repick: PICK_FOR_STYLES })}>
+            <Icon name="target" />
+            Pick a selector
+          </button>
+        )}
       </div>
-      <CodeField label="Styles" value={bend.css} onChange={(css) => change({ css })} />
+      {part === 'styles' ? <CodeField label="Styles" value={bend.css} onChange={(css) => change({ css })} /> : <Script edit={edit} />}
     </>
   )
 }

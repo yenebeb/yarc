@@ -250,7 +250,7 @@ export function hostChain(host: string): string[] {
 
 export interface PageContext {
   url: string
-  /** Undefined for a page outside every Space; a Bend for some Spaces then doesn't apply. */
+  /** Undefined for a page outside every Space; a Bend for some Spaces then doesn't apply. An incognito window has no Spaces of its own, so there only `when.incognito` counts. */
   spaceId?: string
   dark: boolean
   incognito: boolean
@@ -260,7 +260,7 @@ export interface PageContext {
 export function appliesTo(bend: Bend, page: PageContext): boolean {
   const { when } = bend
   if (!bend.on || (page.incognito && !when.incognito) || (!page.topFrame && !when.frames)) return false
-  if (when.spaces.length && !(page.spaceId && when.spaces.includes(page.spaceId))) return false
+  if (when.spaces.length && !page.incognito && !(page.spaceId && when.spaces.includes(page.spaceId))) return false
   if (when.appearance !== 'any' && (when.appearance === 'dark') !== page.dark) return false
   return matchesSite(bend.sites, page.url)
 }
