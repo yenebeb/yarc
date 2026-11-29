@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
@@ -480,6 +480,19 @@ describe('which computer a visit came from', () => {
     await new SyncEngine({ root, deviceId: pc.engine.deviceId, keyring }).labelReceived(PROFILE, pc.history)
     assert.equal(deviceOf(pc.history, 'https://example.com/1'), mac.engine.deviceId)
     assert.equal(pc.history.meta('labelled'), '1')
+  })
+
+  test('labelling isn’t done while another computer’s log can’t be listed', async () => {
+    const { root, mac, pc } = await twoComputers()
+    mac.history.visit('https://example.com/1', 'One')
+    await mac.sync()
+    await pc.sync()
+    forgetDevices(pc.history)
+    const log = join(root, 'history', PROFILE, mac.engine.deviceId)
+    rmSync(log, { recursive: true })
+    writeFileSync(log, 'not a folder')
+    await pc.engine.labelReceived(PROFILE, pc.history)
+    assert.equal(pc.history.meta('labelled'), undefined)
   })
 
   test('a computer that never received anything has nothing to label', async () => {

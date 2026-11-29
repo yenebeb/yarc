@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { AppState, DownloadItemInfo } from '../../../shared/types'
 import { arc, cx, dispatch, displayHost } from '../api'
 import { Favicon, Icon, type IconName } from '../icons'
@@ -24,13 +24,19 @@ export function Library({ state, close, initialTab }: { state: AppState; close: 
     if (initialTab) setTab(initialTab)
   }, [initialTab])
   const counts: Partial<Record<Tab, number>> = { archive: state.archive.length, downloads: state.downloads.length, spaces: state.spaces.length }
+  const arrowed = useRef(false)
   const onNavKey = (event: KeyboardEvent) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
     const next = TABS[(TABS.findIndex((entry) => entry.id === tab) + (event.key === 'ArrowDown' ? 1 : TABS.length - 1)) % TABS.length]
+    arrowed.current = true
     setTab(next.id)
-    document.getElementById(`lib-tab-${next.id}`)?.focus()
   }
+  // After the list's search field took the keyboard as it mounted, so the next arrow key still moves between lists.
+  useEffect(() => {
+    if (arrowed.current) document.getElementById(`lib-tab-${tab}`)?.focus()
+    arrowed.current = false
+  }, [tab])
   return (
     <div className="panel sheet settings library">
       <nav className="set-nav" role="tablist" aria-orientation="vertical" aria-label="Library" onKeyDown={onNavKey}>

@@ -148,14 +148,15 @@ export class SyncEngine {
     // A chunk that never becomes readable would have every log read again on every pass: one try per launch.
     if (history.meta(LABELLED) || this.labelTried.has(profileKey)) return
     this.labelTried.add(profileKey)
-    const devices = (await listNames(join(this.root, 'history', profileKey))).ready.filter((device) => device !== this.deviceId && history.cursor(device) > 0)
+    const received = history.receivedFrom().filter((device) => device !== this.deviceId)
     let complete = true
-    if (devices.length) {
+    if (received.length) {
+      const logs = await namesIn(join(this.root, 'history', profileKey))
       const own = await this.visitsIn(profileKey, this.deviceId)
       // Both computers may have imported the same browser's history: a visit in this one's log was made here.
       const madeHere = new Set(own.visits.map(visitKey))
-      complete = own.complete
-      for (const device of own.complete ? devices : []) {
+      complete = !!logs && own.complete
+      for (const device of complete ? received.filter((known) => logs!.ready.includes(known)) : []) {
         const theirs = await this.visitsIn(profileKey, device)
         history.labelVisits(device, theirs.visits.filter((visit) => !madeHere.has(visitKey(visit))))
         complete &&= theirs.complete
@@ -166,9 +167,11 @@ export class SyncEngine {
 
   private async visitsIn(profileKey: string, device: string): Promise<{ visits: { url: string; time: number }[]; complete: boolean }> {
     const dir = this.logDir(profileKey, device)
-    const { ready, evicted } = await listNames(dir)
-    requestDownload(evicted.map((name) => join(dir, name)))
     const visits: { url: string; time: number }[] = []
+    const names = await namesIn(dir)
+    if (!names) return { visits, complete: false }
+    const { ready, evicted } = names
+    requestDownload(evicted.map((name) => join(dir, name)))
     let complete = evicted.length === 0
     for (const name of ready) {
       try {
@@ -337,11 +340,16 @@ async function exists(path: string): Promise<boolean> {
 }
 
 export async function listNames(dir: string): Promise<{ ready: string[]; evicted: string[] }> {
+  return (await namesIn(dir)) ?? { ready: [], evicted: [] }
+}
+
+/** Undefined when the folder is there but can't be read; one that doesn't exist is empty. */
+async function namesIn(dir: string): Promise<{ ready: string[]; evicted: string[] } | undefined> {
   let names: string[]
   try {
     names = await readdir(dir)
-  } catch {
-    return { ready: [], evicted: [] }
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { ready: [], evicted: [] } : undefined
   }
   const ready = names.filter((name) => ID.test(name))
   const evicted = names.flatMap((name) => ICLOUD_PLACEHOLDER.exec(name)?.[1] ?? []).filter((name) => !ready.includes(name))

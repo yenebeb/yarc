@@ -50,14 +50,17 @@ export function History({ state, close }: { state: AppState; close: () => void }
   const device = several && devices.some((candidate) => candidate.id === scope) ? scope : EVERY_DEVICE
   const appliedSync = useRef(lastSync)
   shown.current = rows.length
+  const asked = useRef({ query, device })
+  asked.current = { query, device }
 
   const load = async (from: number, atLeast: number) => {
     const id = ++request.current
     setLoading(true)
     const loaded: HistoryRow[] = []
     let last = PAGE
+    const now = asked.current
     while (loaded.length < atLeast && last === PAGE) {
-      const page = await arc.history(query, from + loaded.length, device)
+      const page = await arc.history(now.query, from + loaded.length, now.device)
       if (id !== request.current) return
       loaded.push(...page)
       last = page.length

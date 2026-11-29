@@ -298,6 +298,12 @@ export class History {
     return row?.seq ?? 0
   }
 
+  /** The devices whose records were applied here. */
+  receivedFrom(): string[] {
+    const rows = this.db.prepare('SELECT device FROM sync_cursors WHERE seq > 0').all() as { device: string }[]
+    return rows.map((row) => row.device)
+  }
+
   readFiles(): Map<string, number> {
     const rows = this.db.prepare('SELECT name, last FROM sync_files').all() as { name: string; last: number }[]
     return new Map(rows.map((row) => [row.name, row.last]))

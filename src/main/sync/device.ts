@@ -1,7 +1,8 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import type { HistoryDevice } from '../../shared/ipc-types'
+import { writeAtomic } from './engine.ts'
 
 /** What a device says about itself in `devices/<device>`. */
 export interface DeviceInfo {
@@ -51,7 +52,6 @@ export function deviceName(dir: string): string {
 /** An empty name goes back to the network name. Returns the name now in use. */
 export function saveDeviceName(dir: string, name: string): string {
   const cleaned = cleanDeviceName(name)
-  mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, 'device.json'), JSON.stringify({ ...saved(dir), name: cleaned || undefined }))
+  writeAtomic(join(dir, 'device.json'), Buffer.from(JSON.stringify({ ...saved(dir), name: cleaned || undefined })))
   return cleaned || defaultDeviceName()
 }

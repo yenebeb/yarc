@@ -39,8 +39,8 @@ export function groupByDay<T>(items: T[], time: (x: T) => number): { label: stri
 /** What a page without a title is called: its address without the scheme, query and fragment. */
 export function plainAddress(url: string): string {
   const parsed = URL.parse(url)
-  if (!parsed?.hostname) return url
-  return `${parsed.hostname.replace(/^www\./, '')}${parsed.pathname.replace(/\/$/, '')}`
+  if (!parsed?.host) return url
+  return `${parsed.host.replace(/^www\./, '')}${parsed.pathname.replace(/\/$/, '')}`
 }
 
 export function formatBytes(n: number): string {
