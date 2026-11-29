@@ -14,6 +14,7 @@ import { Settings } from './panels/Settings'
 import { SharePicker } from './panels/SharePicker'
 import { SpaceEditor } from './panels/SpaceEditor'
 import { Sidebar } from './Sidebar'
+import { BendImport } from './panels/BendImport'
 import { Capture } from './panels/Capture'
 import { CommandBar } from './panels/CommandBar'
 import './styles.css'
@@ -91,6 +92,13 @@ function App() {
         <>
           <div className="scrim" onMouseDown={close} />
           <SharePicker key={mode.id} mode={mode} />
+        </>
+      )
+    case 'bend-import':
+      return (
+        <>
+          <div className="scrim" onMouseDown={close} />
+          <BendImport key={freshOnEachOpen} state={state} close={close} />
         </>
       )
     case 'peek':

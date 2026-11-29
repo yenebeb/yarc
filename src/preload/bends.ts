@@ -1,0 +1,78 @@
+// Runs in every frame of a web page before the page's own code: asks main for the frame's Bends once, inserts their stylesheet and, as the one exception to "fixed scripts only" (docs/architecture.md), runs each Bend's own script in an isolated world of its own.
+import { ipcRenderer, webFrame } from 'electron'
+import type { ZapAnchors } from '../shared/bends'
+import { PAGE_IPC } from '../shared/ipc'
+
+interface FrameBends {
+  css: string
+  scripts: { id: string; world: number; code: string; runAt: 'start' | 'ready' | 'idle'; source: string }[]
+}
+
+let insertedStyle: string | undefined
+
+function restyle(css: string): void {
+  const next = css ? webFrame.insertCSS(css, { cssOrigin: 'user' }) : undefined
+  if (insertedStyle) webFrame.removeInsertedCSS(insertedStyle)
+  insertedStyle = next
+}
+
+function run(script: FrameBends['scripts'][number]): void {
+  const started = performance.now()
+  const report = (ok: boolean, error?: unknown) => ipcRenderer.send(PAGE_IPC.bendRan, { id: script.id, ok, ms: performance.now() - started, error: error === undefined ? undefined : String(error) })
+  webFrame.setIsolatedWorldInfo(script.world, { name: `Bend ${script.id}` })
+  webFrame.executeJavaScriptInIsolatedWorld(script.world, [{ code: script.code, url: script.source }]).then(() => report(true), (error) => report(false, error))
+}
+
+function schedule(script: FrameBends['scripts'][number]): void {
+  const whenIdle = () => (window.requestIdleCallback ?? setTimeout)(() => run(script))
+  if (script.runAt === 'start') run(script)
+  else if (script.runAt === 'ready') document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', () => run(script), { once: true }) : run(script)
+  else document.readyState === 'complete' ? whenIdle() : window.addEventListener('load', whenIdle, { once: true })
+}
+
+const ask = (): Promise<FrameBends | null> => ipcRenderer.invoke(PAGE_IPC.bends, location.href)
+
+function take(bends: FrameBends | null, firstAnswer: boolean): void {
+  restyle(bends?.css ?? '')
+  if (firstAnswer) for (const script of bends?.scripts ?? []) schedule(script)
+}
+
+const visible = (element: Element): boolean => {
+  const box = element.getBoundingClientRect()
+  return box.width > 0 && box.height > 0
+}
+
+/** The element a lost zap's anchors describe: its tag or role, and the start of its text. */
+function anchored(anchors: ZapAnchors | null): { x: number; y: number } | null {
+  if (!anchors || (!anchors.role && !anchors.tag)) return null
+  const wanted = anchors.text?.trim().toLowerCase()
+  const candidates = document.querySelectorAll(anchors.role ? `[role="${CSS.escape(anchors.role)}"]` : CSS.escape(anchors.tag ?? ''))
+  for (const element of candidates) {
+    if (!visible(element) || (wanted && !(element.textContent ?? '').trim().toLowerCase().startsWith(wanted))) continue
+    const box = element.getBoundingClientRect()
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+  }
+  return null
+}
+
+function countOf(selector: unknown): number {
+  try {
+    return document.querySelectorAll(String(selector)).length
+  } catch {
+    return 0
+  }
+}
+
+function probe(asked: { selectors?: unknown; anchors?: unknown }): { counts: number[]; found: ({ x: number; y: number } | null)[] } {
+  const selectors = Array.isArray(asked?.selectors) ? asked.selectors : []
+  const anchors = Array.isArray(asked?.anchors) ? asked.anchors : []
+  const counts = selectors.map(countOf)
+  return { counts, found: counts.map((count, index) => (count ? null : anchored(anchors[index] ?? null))) }
+}
+
+if (location.protocol === 'https:' || location.protocol === 'http:') {
+  if (window === window.top) take(ipcRenderer.sendSync(PAGE_IPC.bends, location.href), true)
+  else void ask().then((bends) => take(bends, true))
+  ipcRenderer.on(PAGE_IPC.bendsChanged, () => void ask().then((bends) => take(bends, false)))
+  ipcRenderer.on(PAGE_IPC.bendsProbe, (_event, request, asked) => ipcRenderer.send(PAGE_IPC.bendsProbed, request, probe(asked)))
+}

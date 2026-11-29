@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { remoteHost, withoutNetwork } from '../../src/shared/bend-network.ts'
+
+const cleaned = (css: string, hosts: string[] = []) => withoutNetwork(css, hosts).css
+
+test('what loads from another site is pointed at nothing, and its host is named', () => {
+  assert.deepEqual(withoutNetwork('a { background: url(https://spy.test/p.gif) } @font-face { src: url("//fonts.cdn.test/a.woff2") }', []), {
+    css: 'a { background: url(data:,) } @font-face { src: url(data:,) }',
+    removed: ['fonts.cdn.test', 'spy.test']
+  })
+})
+
+test('the page’s own site, data: URLs and fragments stay', () => {
+  const css = 'a { background: url(/img/a.png), url("data:image/png;base64,AAAA"); filter: url(#blur); mask: url(icons/x.svg) }'
+  assert.equal(cleaned(css), css)
+})
+
+test('an allowed host and its subdomains load', () => {
+  const css = '@import url(https://fonts.cdn.test/a.css); a { cursor: url(https://static.fonts.cdn.test/c.cur), auto }'
+  assert.equal(cleaned(css, ['fonts.cdn.test']), css)
+  assert.equal(cleaned(css, ['cdn.test']), css)
+  assert.equal(cleaned(css, ['other.test']), '@import url(data:,); a { cursor: url(data:,), auto }')
+})
+
+test('an @import of a plain string is caught, and text that only looks like an address is left alone', () => {
+  assert.equal(cleaned('@import "https://spy.test/a.css" screen; a::after { content: "https://spy.test" }'), '@import "data:," screen; a::after { content: "https://spy.test" }')
+})
+
+test('strings inside functions that take addresses are caught', () => {
+  assert.equal(cleaned('a { background: image-set("https://spy.test/a.png" 1x, "/b.png" 2x) }'), 'a { background: image-set("data:," 1x, "/b.png" 2x) }')
+})
+
+test('escapes, capitals, backslashes and line breaks don’t hide an address', () => {
+  for (const hidden of ['u\\72l(https://spy.test/a)', 'URL( "https://spy.test/a" )', 'url(\\68ttps://spy.test/a)', 'url("/\\\\spy.test/a")', 'url("ht\\\ntps://spy.test/a")', 'url(ftp://spy.test/a)'])
+    assert.equal(cleaned(`a { background: ${hidden} }`), 'a { background: url(data:,) }', hidden)
+  assert.equal(cleaned('@\\69mport "//spy.test/a.css";'), '@\\69mport "data:,";')
+})
+
+test('a comment hides nothing and is kept as written', () => {
+  assert.equal(cleaned('/* url(https://spy.test/a) */ a { color: red } /* unclosed'), '/* url(https://spy.test/a) */ a { color: red } /* unclosed')
+  const pathOnThePagesOwnSite = 'a { background: url(/**/https://spy.test/a) }'
+  assert.equal(cleaned(pathOnThePagesOwnSite), pathOnThePagesOwnSite)
+})
+
+test('an address is another site’s when it names a host', () => {
+  assert.equal(remoteHost('https://Spy.test:8080/a'), 'spy.test')
+  assert.equal(remoteHost('  //spy.test/a'), 'spy.test')
+  assert.equal(remoteHost('img/a.png'), undefined)
+  assert.equal(remoteHost('data:text/css,a{}'), undefined)
+  assert.equal(remoteHost('blob:whatever'), '')
+})

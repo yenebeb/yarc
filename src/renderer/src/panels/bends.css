@@ -1,0 +1,154 @@
+.library .bend-tile {
+  font-size: var(--type-lg);
+  font-weight: 700;
+}
+
+.library .bend-row.click {
+  cursor: default;
+}
+
+.library .lib-chip.bend-warn .icon {
+  color: var(--warning);
+}
+
+.bend-mark,
+.bend-letter {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: color-mix(in oklab, var(--space) 16%, transparent);
+  font-size: var(--type-md);
+  font-weight: 700;
+}
+
+.bend-chip {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--panel-line);
+  font-size: var(--type-xs);
+  font-weight: 600;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.sheet.bend-sheet {
+  width: min(760px, calc(100vw - 48px));
+}
+
+.sheet.bend-sheet.narrow {
+  width: min(520px, calc(100vw - 48px));
+}
+
+.bend-sheet .bend-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bend-sheet .note {
+  margin: 0;
+}
+
+.bend-sheet .note b {
+  color: var(--text);
+}
+
+.bend-list {
+  border: 1px solid var(--panel-line);
+  border-radius: var(--radius-lg);
+  background: var(--field);
+}
+
+.bend-pick,
+.bend-does {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--panel-line);
+}
+
+.bend-does {
+  min-height: 40px;
+}
+
+.bend-pick:first-child,
+.bend-does:first-child {
+  border-top: 0;
+}
+
+.bend-pick.empty {
+  opacity: 0.55;
+}
+
+.bend-pick input,
+.bend-keep input,
+.bend-choice input {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.bend-pick-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-weight: 500;
+}
+
+.bend-pick-text small,
+.bend-sub {
+  font-size: var(--type-sm);
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.bend-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bend-note {
+  display: flex;
+  gap: 8px;
+  font-size: var(--type-sm);
+  color: var(--text-2);
+}
+
+.bend-note .icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.bend-note b {
+  color: var(--text);
+}
+
+.bend-choice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.bend-choice label,
+.bend-keep {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bend-sheet .bend-actions {
+  padding-top: 2px;
+}

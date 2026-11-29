@@ -38,6 +38,7 @@ import { isFloating, stepAfter, type TourEvent, type TourStep } from '../shared/
 import { routeFor } from '../shared/link-routes'
 import { hostOf } from '../shared/url'
 import { AdBlock } from './net/adblock'
+import { Bends } from './features/bends'
 import { Canvases } from './features/canvas'
 import { DownloadList } from './core/download-list'
 import { Extensions } from './net/extensions'
@@ -103,6 +104,7 @@ export class Browser implements TabHost {
   /** History sync; only the main controller has it, so incognito windows never sync. */
   readonly historySync: HistorySync | undefined
   readonly main: Browser | undefined
+  private ownBends: Bends | undefined
   wins: WindowSession[] = []
   /** The window commands act on; after the last window closes on macOS it stays, closed. */
   cur!: WindowSession
@@ -188,6 +190,12 @@ export class Browser implements TabHost {
     this.adblock.sync(this.state.settings)
     void this.adblock.load()
     nativeTheme.themeSource = this.store.state.settings.theme
+    this.ownBends = new Bends(this)
+  }
+
+  /** One library for every window; an incognito window reads the main one and writes nothing. */
+  get bends(): Bends {
+    return (this.main ?? this).ownBends!
   }
 
   get incognito(): boolean {
@@ -516,6 +524,8 @@ export class Browser implements TabHost {
   }
 
   private withPanelData(snap: AppState, mode: OverlayMode): AppState {
+    const bends = this.bends.panel(this, mode)
+    if (bends) snap = { ...snap, bends }
     if (mode.kind === 'library') return { ...snap, archive: this.state.archive }
     if (mode.kind === 'settings') return { ...snap, sitePermissions: Object.fromEntries(this.state.profiles.map((profile) => [profile.id, this.profiles.decisions(profile.id).list()])) }
     if (mode.kind === 'tour' && mode.step === 'import') return { ...snap, importChoices: this.imports.rows() }
@@ -529,6 +539,7 @@ export class Browser implements TabHost {
       const info = tab.info()
       info.blocked = this.adblock.count(tab.wc)
       info.shielded = this.adblock.enabled && !this.adblock.isAllowed(info.url)
+      Object.assign(info, this.bends.summaryOf(tab.wc))
       live[id] = info
     }
     return live
@@ -1246,6 +1257,7 @@ export class Browser implements TabHost {
   shutdown(): void {
     this.quitting = true
     this.historySync?.shutdown()
+    this.ownBends?.flush()
     this.store.flush()
     this.profiles.closeAll()
   }

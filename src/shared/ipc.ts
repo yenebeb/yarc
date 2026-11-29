@@ -55,7 +55,13 @@ export const PAGE_IPC = {
   adblockScriptlets: 'yarc:adblock-scriptlets',
   cosmeticFilters: '@ghostery/adblocker/inject-cosmetic-filters',
   mutationObserverEnabled: '@ghostery/adblocker/is-mutation-observer-enabled',
-  netRules: 'yarc-dnr'
+  netRules: 'yarc-dnr',
+  /** A frame asks which Bends are its own (src/main/core/page-bends.ts); the rest are main telling it to ask again or to count, and its answers. */
+  bends: 'yarc:bends',
+  bendsChanged: 'yarc:bends-changed',
+  bendsProbe: 'yarc:bends-probe',
+  bendsProbed: 'yarc:bends-probed',
+  bendRan: 'yarc:bend-ran'
 } as const
 
 export interface EditRequest {

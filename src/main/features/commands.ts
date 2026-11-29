@@ -482,6 +482,8 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
       return
     case 'removeExtension':
       return browser.extensions.remove(action.profileId, action.id)
+    case 'bend':
+      return browser.bends.run(browser, action)
   }
 }
 
