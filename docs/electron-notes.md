@@ -1016,7 +1016,9 @@ web store library logs *"Failed to start worker for extension …"*: `loadExtens
 **1Password desktop app:** with the host running, it answers `BrowserVerificationFailed` /
 `BrowserSignatureInvalid`: it checks the calling browser's code signature against browsers it knows.
 On Windows it lets users add other browsers only when they are code-signed and installed in Program Files
-(1Password Community, 2026), which YARC's per-user, unsigned install isn't. On macOS the link works (the
+(1Password Community, 2026), which YARC's per-user, unsigned install isn't. Confirmed 2026-11-29: *Add Browser*
+with the installed `%LOCALAPPDATA%ProgramsyarcYARC.exe` (0.1.29) says the selected application isn't signed.
+Windows code signing (Authenticode) would be the way in; YARC has none. On macOS the link works (the
 owner's report; the manifest there is an absolute path and the app is signed with YARC's self-signed
 certificate, section 9). Linux (`custom_allowed_browsers`) is untested. The extension works on its own after
 signing in to it with the account password and Secret Key.
