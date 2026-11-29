@@ -210,7 +210,15 @@ A Bend can never:
 - run in Incognito unless that is turned on for that Bend (decided 2026-11-29; the incognito controller reads the main library and writes nothing);
 - arrive through an account, because there are none.
 
-**Sync** carries Bends inside the encrypted sidebar map. A script reaches another computer off.
+**Decided 2026-11-29: Bends sync, like spaces, pinned tabs, favorites and history.** They ride in the encrypted sidebar map (`src/main/sync/sidebar-map.ts`, `docs/history-sync.md`), so every way of syncing YARC has carries them, with no YARC server.
+
+- **One record per Bend,** `bend/<id>`, holding the whole Bend: sites, conditions, look, zaps, styles, script. Last writer wins per Bend; a deleted Bend leaves a tombstone so it doesn't come back from another computer.
+- **Under the setting that syncs spaces** (`syncSpaces`). No separate switch.
+- **Spaces follow their link.** `when.spaces` names spaces by their sync key, so "This Space" means the linked space on the other computer. A Bend for a space that isn't linked there waits until it is.
+- **What stays on each computer:** whether a script runs here (a script arrives off, section 4), version history, and zap counts.
+- **Fonts** arrive by name with their fallbacks, so a Bend made on a Mac shows its nearest font on Windows or Linux.
+- **Incognito never syncs,** as today.
+- `EXPOSURE.sidebar` in `src/shared/sync.ts` gains a line saying what this exposes: the sites a user has Bends for, and their styles and scripts.
 
 ---
 
