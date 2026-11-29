@@ -985,7 +985,7 @@ Installed from the Chrome Web Store inside a dev build, on a fresh profile.
 | uBlock Origin Lite 2026.1124 | Blocks (YARC's own DNR, section 1) | — | — |
 | Dark Reader 4.9.135 | Darkens pages | — | — |
 | Bitwarden 2026.11.0 | Installs, worker runs, popup opens | — | Filling a login not checked (no account signed in) |
-| 1Password 8.12.46.29 | Installs, worker runs, popup opens; desktop app never reached | Native messaging host now starts and answers | Windows: desktop app refuses YARC (below); filling not checked |
+| 1Password 8.12.46.29, Windows | Fills logins when signed in to the extension itself, in released YARC (the owner's report, 2026-11-29); desktop app never reached | Native messaging host now starts and answers | Desktop app refuses YARC (below), so no unlocking through it |
 | 1Password on macOS | Fills logins, unlocked through the desktop app, in released YARC before these fixes (the owner's daily use, reported 2026-11-29) | — | — |
 
 How each was seen working:
