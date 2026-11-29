@@ -3,6 +3,7 @@ import type { HistoryDevice, HistoryRow } from '../../../shared/ipc'
 import type { AppState } from '../../../shared/types'
 import { activeSpace, arc, dispatch, displayHost } from '../api'
 import { Favicon, Icon } from '../icons'
+import { Empty, ListHead, Pane, Rows, SearchField } from './library-controls'
 import { groupByDay, plainAddress, timeLabel } from './util'
 
 const PAGE = 200
@@ -102,92 +103,91 @@ export function History({ state, close }: { state: AppState; close: () => void }
   const scopeName = device === EVERY_DEVICE ? undefined : device === '' ? 'this computer' : deviceNames.get(device)
 
   return (
-    <>
-      <div className="history-head">
-        <label className="search-field">
-          <Icon name="search" />
-          <input className="text-input" placeholder="Search history" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
-        </label>
-        {(several || state.profiles.length > 1) && (
-          <div className="history-scope">
-            {several && (
-              <div className="scope-pills" role="radiogroup" aria-label="Device">
-                <button role="radio" aria-checked={device === EVERY_DEVICE} onClick={() => setScope(EVERY_DEVICE)}>
-                  All devices
+    <Pane
+      title="History"
+      summary={state.profiles.length > 1 ? `${profile?.name ?? 'Current'} profile` : undefined}
+      close={close}
+      head={
+        <ListHead>
+          <SearchField placeholder="Search history" value={query} onChange={setQuery} />
+          {several && (
+            <div className="lib-pills" role="radiogroup" aria-label="Device">
+              <button role="radio" aria-checked={device === EVERY_DEVICE} onClick={() => setScope(EVERY_DEVICE)}>
+                All devices
+              </button>
+              {devices.map((candidate) => (
+                <button key={candidate.id} role="radio" aria-checked={device === candidate.id} title={candidate.name} onClick={() => setScope(candidate.id)}>
+                  <Icon name="screen" size={13} />
+                  {candidate.id === '' ? thisComputer(candidate) : candidate.name}
                 </button>
-                {devices.map((candidate) => (
-                  <button key={candidate.id} role="radio" aria-checked={device === candidate.id} title={candidate.name} onClick={() => setScope(candidate.id)}>
-                    <Icon name="screen" size={13} />
-                    {candidate.id === '' ? thisComputer(candidate) : candidate.name}
-                  </button>
-                ))}
-              </div>
-            )}
-            <span className="spacer" />
-            {state.profiles.length > 1 && <span className="history-profile">{profile?.name ?? 'Current'} profile</span>}
-          </div>
-        )}
-      </div>
-      <div className="body history-list">
-        {!loading && rows.length === 0 && (
-          <div className="empty-state">
-            <Icon name="clock" size={22} stroke={1.5} />
-            {query ? 'Nothing in history matches.' : scopeName ? `Nothing visited on ${scopeName} yet.` : 'Pages you visit show up here.'}
-          </div>
-        )}
-        {days.map((day) => (
-          <section key={day.key}>
-            <div className="day-label">{day.label}</div>
-            {day.entries.map((entry) => {
-              const { url, time, title, favicon } = entry.newest
-              const from = entry.newest.device
-              return (
-                <div
-                  key={`${url}-${time}`}
-                  className="list-row click history-row"
-                  role="link"
-                  tabIndex={0}
-                  title={url}
-                  onClick={() => open(url)}
-                  onKeyDown={(event) => event.key === 'Enter' && event.target === event.currentTarget && open(url)}
-                >
-                  <time>{timeLabel(time)}</time>
-                  <Favicon url={url} favicon={favicon} />
-                  <span className="t">
-                    {entry.label}
-                    {title && <small>{displayHost(url)}</small>}
-                    {entry.visits > 1 && <small>{entry.visits} visits</small>}
-                  </span>
-                  {several && device === EVERY_DEVICE && from !== '' && (
-                    <button
-                      className="device-chip"
-                      title={`Show only ${deviceNames.get(from) ?? 'this device'}`}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        setScope(from)
-                      }}
-                    >
-                      <Icon name="screen" size={12} />
-                      <span>{deviceNames.get(from) ?? 'Another computer'}</span>
-                    </button>
-                  )}
+              ))}
+            </div>
+          )}
+        </ListHead>
+      }
+    >
+      {!loading &&
+        rows.length === 0 &&
+        (query ? (
+          <Empty icon="search" title="Nothing in history matches" />
+        ) : scopeName ? (
+          <Empty icon="screen" title={`Nothing visited on ${scopeName} yet`} />
+        ) : (
+          <Empty icon="clock" title="No history yet">
+            Pages you visit show up here.
+          </Empty>
+        ))}
+      {days.map((day) => (
+        <Rows key={day.key} title={day.label}>
+          {day.entries.map((entry) => {
+            const { url, time, title, favicon } = entry.newest
+            const from = entry.newest.device
+            return (
+              <div
+                key={`${url}-${time}`}
+                className="lib-row click"
+                role="link"
+                tabIndex={0}
+                title={url}
+                onClick={() => open(url)}
+                onKeyDown={(event) => event.key === 'Enter' && event.target === event.currentTarget && open(url)}
+              >
+                <time>{timeLabel(time)}</time>
+                <Favicon url={url} favicon={favicon} />
+                <span className="lib-title">
+                  {entry.label}
+                  {title && <small>{displayHost(url)}</small>}
+                  {entry.visits > 1 && <small>{entry.visits} visits</small>}
+                </span>
+                {several && device === EVERY_DEVICE && from !== '' && (
                   <button
-                    className="icon-btn hover-x"
-                    title="Remove from history"
+                    className="lib-chip"
+                    title={`Show only ${deviceNames.get(from) ?? 'this device'}`}
                     onClick={(event) => {
                       event.stopPropagation()
-                      void remove(entry)
+                      setScope(from)
                     }}
                   >
-                    <Icon name="x" size={14} />
+                    <Icon name="screen" size={12} />
+                    <span>{deviceNames.get(from) ?? 'Another computer'}</span>
                   </button>
-                </div>
-              )
-            })}
-          </section>
-        ))}
-        {more && <div ref={end} className="history-more" />}
-      </div>
-    </>
+                )}
+                <button
+                  className="icon-btn lib-hover"
+                  title="Remove from history"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    void remove(entry)
+                  }}
+                >
+                  <Icon name="x" size={14} />
+                </button>
+              </div>
+            )
+          })}
+        </Rows>
+      ))}
+      {more && <div ref={end} className="lib-more" />}
+    </Pane>
   )
 }
