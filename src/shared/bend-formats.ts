@@ -134,6 +134,15 @@ function jsonObject(text: string | undefined): Record<string, unknown> {
   }
 }
 
+function pathInside(folder: string, path: string): string | undefined {
+  const parts: string[] = []
+  for (const part of path.replaceAll('\\', '/').split('/')) {
+    if (part === '..' && !parts.pop()) return undefined
+    if (part && part !== '.' && part !== '..') parts.push(part)
+  }
+  return folder + parts.join('/')
+}
+
 // Arc's Boosts before 2023, still passed around as zips: a small extension of a manifest, `content.js`, `styles.css` and `boost.config.json`.
 export function fromArcExtension(files: ReadonlyMap<string, string>, id: string, fallbackName: string): Bend | undefined {
   const manifestPath = [...files.keys()]
@@ -149,7 +158,7 @@ export function fromArcExtension(files: ReadonlyMap<string, string>, id: string,
   if (patterns.size !== 1 || leavesPagesOut) return undefined
   const sites = listOf(scripts[0].matches).map(siteOfMatch)
   if (!sites.length || sites.includes('')) return undefined
-  const contents = (kind: 'css' | 'js') => scripts.flatMap((entry) => listOf(entry[kind]).map((path) => files.get(folder + path.replace(/^\.?\//, '')) ?? '')).filter((text) => text.trim()).join('\n\n')
+  const contents = (kind: 'css' | 'js') => scripts.flatMap((entry) => listOf(entry[kind]).map((path) => files.get(pathInside(folder, path) ?? '') ?? '')).filter((text) => text.trim()).join('\n\n')
   const code = contents('js')
   const runAt = EXTENSION_RUN_AT[String(scripts[0].run_at)] ?? 'idle'
   const name = [config.name, manifest.name].find((value): value is string => typeof value === 'string' && !!value.trim() && !value.startsWith('__MSG_')) ?? fallbackName

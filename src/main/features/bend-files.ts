@@ -1,5 +1,5 @@
 import { app, dialog } from 'electron'
-import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { lstat, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative } from 'node:path'
 import { parse as parseHost } from 'tldts-experimental'
 import { bendFromFile, bendToFile, FILE_KINDS, fileKind, fromArcExtension, fromHidingRules, fromUserCss, fromUserJs, toHidingRules, toUserCss, toUserJs } from '../../shared/bend-formats'
@@ -41,11 +41,16 @@ function bendsIn(file: string, text: string): (Bend | undefined)[] {
 
 async function filesOfFolder(folder: string): Promise<Map<string, string>> {
   const files = new Map<string, string>()
-  const paths = (await readdir(folder, { recursive: true }).catch(() => [])).slice(0, 100)
+  const depth = (path: string) => path.split(/[\\/]/).length
+  const paths = (await readdir(folder, { recursive: true }).catch(() => []))
+    .filter((path) => /\.(json|css|js)$/i.test(path))
+    .sort((one, other) => depth(one) - depth(other))
+    .slice(0, 100)
   let total = 0
   for (const path of paths) {
     const full = join(folder, path)
-    const bytes = await stat(full).then((found) => (found.isFile() ? found.size : -1), () => -1)
+    // lstat, so a link inside the folder can't bring in a file from outside it.
+    const bytes = await lstat(full).then((found) => (found.isFile() ? found.size : -1), () => -1)
     if (bytes < 0 || (total += bytes) > LARGEST_FILE_BYTES) continue
     files.set(relative(folder, full).replaceAll('\\', '/'), await readFile(full, 'utf8').catch(() => ''))
   }
