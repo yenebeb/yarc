@@ -29,9 +29,8 @@ export interface PageBends {
 
 export interface BendAsk {
   page: WebContents
-  /** The asking frame's own address. */
+  /** The page's own address: its top frame's. */
   url: string
-  topFrame: boolean
   /** The first question of a newly loaded page, not one asked again after a change. */
   newPage: boolean
 }
@@ -68,6 +67,8 @@ export interface ZapProbed {
 
 let host: BendHost | undefined
 const worlds = new Map<string, number>()
+const freedWorlds: number[] = []
+let worldsMade = 0
 const served = new WeakMap<WebContents, Set<string>>()
 const watched = new WeakSet<WebContents>()
 const listening = new WeakSet<WebContents>()
@@ -83,13 +84,21 @@ export function bendable(url: string): boolean {
 
 const withoutFragment = (url: string): string => url.split('#')[0]
 
-/** Undefined once every world kept for Bends has an owner: a script then doesn't run, because no two Bends ever share a world. */
+/** Undefined while every world kept for Bends has an owner: a script then doesn't run, because no two Bends ever share a world. */
 function worldOf(bendId: string): number | undefined {
   const owned = worlds.get(bendId)
-  if (owned !== undefined || worlds.size >= WORLDS.count) return owned
-  const world = WORLDS.first + worlds.size
-  worlds.set(bendId, world)
+  if (owned !== undefined) return owned
+  const world = freedWorlds.pop() ?? (worldsMade < WORLDS.count ? WORLDS.first + worldsMade++ : undefined)
+  if (world !== undefined) worlds.set(bendId, world)
   return world
+}
+
+/** A removed Bend's world goes to the next Bend that needs one. A script only starts in a new document, where that world is new too. */
+export function releaseWorld(bendId: string): void {
+  const world = worlds.get(bendId)
+  if (world === undefined) return
+  worlds.delete(bendId)
+  freedWorlds.push(world)
 }
 
 export const scriptSource = (bendId: string): string => `${SOURCE}${bendId}/script.js`
@@ -123,23 +132,21 @@ function watchPaths(page: WebContents): void {
   })
 }
 
+/** Only a page's top frame is answered: no preload of YARC's runs in a frame inside it, so nothing honest asks from there. */
 function answer(event: IpcMainEvent | IpcMainInvokeEvent, claimed: unknown, firstOfPage: boolean): { css: string; scripts: (BendScriptRun & { world: number; source: string })[] } | null {
   const frame = event.senderFrame
   const page = event.sender
-  if (!host || !frame || typeof claimed !== 'string' || withoutFragment(frame.url) !== withoutFragment(claimed)) return null
-  const topFrame = frame === page.mainFrame
-  const url = page.mainFrame.url
-  if (!bendable(frame.url) || !bendable(url)) {
-    if (topFrame) emulateColorScheme(page, undefined)
+  if (!host || !frame || frame !== page.mainFrame || typeof claimed !== 'string' || withoutFragment(frame.url) !== withoutFragment(claimed)) return null
+  const url = frame.url
+  if (!bendable(url)) {
+    emulateColorScheme(page, undefined)
     return null
   }
-  const { bends, watchPaths: partOfSite } = host.bendsFor({ page, url: frame.url, topFrame, newPage: firstOfPage && topFrame })
+  const { bends, watchPaths: partOfSite } = host.bendsFor({ page, url, newPage: firstOfPage })
   if (partOfSite) watchPaths(page)
-  if (topFrame) {
-    setZoom(page, url, bends?.zoom)
-    emulateColorScheme(page, bends?.scheme)
-    served.set(page, new Set(bends?.scripts.map((script) => script.id)))
-  } else for (const script of bends?.scripts ?? []) served.get(page)?.add(script.id)
+  setZoom(page, url, bends?.zoom)
+  emulateColorScheme(page, bends?.scheme)
+  served.set(page, new Set(bends?.scripts.map((script) => script.id)))
   if (!bends) return null
   if (bends.scripts.length) listenToScripts(page)
   const scripts = bends.scripts.flatMap((script) => {
@@ -185,19 +192,17 @@ export function serveBends(bendHost: BendHost): void {
   })
 }
 
-/** Every frame of a profile's pages asks for its Bends before it first paints. */
+/** Every page of a profile asks for its Bends before it first paints. */
 export function bendPages(session: Session): void {
   session.registerPreloadScript({ type: 'frame', filePath: PRELOAD })
 }
 
-/** Has every frame of `page` ask again, so a changed Bend shows without a reload. */
+/** Has `page` ask again, so a changed Bend shows without a reload. */
 export function refreshBends(page: WebContents): void {
   if (page.isDestroyed()) return
-  for (const frame of page.mainFrame.framesInSubtree) {
-    try {
-      frame.send(PAGE_IPC.bendsChanged)
-    } catch {}
-  }
+  try {
+    page.mainFrame.send(PAGE_IPC.bendsChanged)
+  } catch {}
 }
 
 /** How many elements each selector finds in the page's top frame. Undefined when the page doesn't answer. */

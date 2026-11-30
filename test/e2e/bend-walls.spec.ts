@@ -13,14 +13,14 @@ const inPage = <T>(code: string): Promise<T> => app.evaluate((_electron, source)
 const reported = (name: string) => inPage<string | null>(`document.documentElement.getAttribute(${JSON.stringify(name)})`).then((written) => (written ? JSON.parse(written) : undefined))
 
 /** A Bend with a script, turned on on this computer as its editor's switch does. */
-async function bendWithScript(id: string, sites: string[], code: string, css = ''): Promise<void> {
+async function bendWithScript(id: string, sites: string[], code: string, css = '', frames = false): Promise<void> {
   await app.evaluate(
     (_electron, bend) => {
       const browser = (globalThis as any).arcBrowser
       browser.bends.put(bend)
       browser.bends.run(browser, { op: 'scriptHere', id: bend.id, on: true })
     },
-    { bend: 1, id, name: id, by: '', on: true, sites, when: { spaces: [], appearance: 'any', frames: false, incognito: false }, look: {}, zaps: [], css, script: { code, runAt: 'ready', on: true }, network: ['*'], order: 1 }
+    { bend: 1, id, name: id, by: '', on: true, sites, when: { spaces: [], appearance: 'any', frames, incognito: false }, look: {}, zaps: [], css, script: { code, runAt: 'ready', on: true }, network: ['*'], order: 1 }
   )
 }
 
@@ -107,4 +107,42 @@ test('wall 4, never where YARC lives: a Bend for every site does nothing on yarc
     )
   for (const address of ['yarc://ui/overlay.html', 'chrome-extension://abcdefghijklmnop/popup.html', 'devtools://devtools/bundled/inspector.html', 'https://chromewebstore.google.com/category/extensions', 'chrome://settings/', 'file:///etc/hosts'])
     expect(await refusedFor(address), address).toBeNull()
+})
+
+test('frames: nothing of a Bend reaches a frame inside a page, whatever the Bend says, and main answers no frame that asks', async () => {
+  const otherSite = site().replace('127.0.0.1', 'localhost')
+  const marks = (name: string) => `document.documentElement.setAttribute("data-${name}", "ran")`
+  await bendWithScript('this-site-with-frames', [site()], marks('this-site'), 'h1 { outline: 3px solid red !important }', true)
+  await bendWithScript('other-site-with-frames', [otherSite], marks('other-site'), 'h1 { outline: 3px dashed blue !important }', true)
+  await open('with-frames')
+
+  const WHAT_REACHED_IT = `(() => {
+    const ran = (name) => document.documentElement.getAttribute('data-' + name)
+    return { thisSite: ran('this-site'), otherSite: ran('other-site'), outline: getComputedStyle(document.querySelector('h1')).outlineStyle }
+  })()`
+  const inFrameOf = (host: string) =>
+    app.evaluate(
+      async (_electron, [wanted, code]) => {
+        const frame = (globalThis as any).arcBrowser.activeTab().wc.mainFrame.frames.find((child: { url: string }) => new URL(child.url).host === wanted)
+        return frame ? Promise.race([frame.executeJavaScript(code), new Promise((resolve) => setTimeout(resolve, 1500))]) : 'no such frame'
+      },
+      [host, WHAT_REACHED_IT] as const
+    )
+  const untouched = { thisSite: null, otherSite: null, outline: 'none' }
+
+  await expect.poll(() => inPage(WHAT_REACHED_IT)).toEqual({ thisSite: 'ran', otherSite: null, outline: 'solid' })
+  await expect.poll(() => inFrameOf(site()), { message: 'a frame of the page’s own site' }).toEqual(untouched)
+  await expect.poll(() => inFrameOf(otherSite), { message: 'a frame from another site, which has a Bend of its own' }).toEqual(untouched)
+
+  const answerToAFrame = await app.evaluate(
+    ({ ipcMain }, [channel, wanted]) => {
+      const page = (globalThis as any).arcBrowser.activeTab().wc
+      const frame = page.mainFrame.frames.find((child: { url: string }) => new URL(child.url).host === wanted)
+      const event = { sender: page, senderFrame: frame, returnValue: 'unanswered' as unknown }
+      ipcMain.emit(channel, event, frame.url)
+      return event.returnValue
+    },
+    [PAGE_IPC.bends, otherSite] as const
+  )
+  expect(answerToAFrame).toBeNull()
 })

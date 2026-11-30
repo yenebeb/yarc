@@ -112,8 +112,13 @@ export function toUserJs(bend: Bend): string {
   return `${header.join('\n')}\n\n${bend.script?.code ?? ''}\n`
 }
 
+const EVERY_PAGE = /^(\*|<all_urls>|(\*|https?|http\*):\/\/\*\/\*)$/
+
+// Undefined for a script a Bend can't keep to its own pages: one with a pattern that isn't a site (a wildcard in the middle of a
+// host, a regular expression) or with pages it must stay off (`@exclude`). Only a script that names no page, or all of them, is for every site.
 export function fromUserJs(text: string, id: string, fallbackName: string): Bend | undefined {
-  const sites = [...metadata(text, 'match'), ...metadata(text, 'include')].map(siteOfPattern).filter(Boolean)
+  const sites = [...metadata(text, 'match'), ...metadata(text, 'include')].map((pattern) => (EVERY_PAGE.test(pattern) ? EVERY_SITE : siteOfPattern(pattern)))
+  if (sites.includes('') || metadata(text, 'exclude').length) return undefined
   const named = metadata(text, 'run-at')[0]
   const runAt = (Object.keys(RUN_AT_NAMES) as RunAt[]).find((when) => RUN_AT_NAMES[when] === named) ?? 'ready'
   return shared(id, metadata(text, 'name')[0] ?? fallbackName, metadata(text, 'author')[0] ?? '', [...new Set(sites)], { script: { code: text, runAt, on: true } })

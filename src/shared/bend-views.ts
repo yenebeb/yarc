@@ -75,7 +75,9 @@ export interface BendReview {
   id: string
   name: string
   by: string
+  /** "trailhead.test and 1 more"; `sites` is every one of them. */
   site: string
+  sites: string[]
   file: string
   /** "Changes colours and the font". */
   does: string[]
@@ -110,7 +112,7 @@ export interface BendsPanel {
   /** The whole library, for the Library. */
   rows?: BendRow[]
   /** The Bends whose sites cover the page in front, for the address field's popover. */
-  page?: { site: string; rows: BendRow[]; /** The page is shown as its site made it. */ original: boolean }
+  page?: { site: string; rows: BendRow[] }
   editing?: BendEditing
   boosts?: { found: BoostRow[]; scanning: boolean; missing: boolean }
   review?: BendReview

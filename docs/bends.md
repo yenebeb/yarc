@@ -166,13 +166,13 @@ Arc did this inside its engine. YARC does it from outside with what Electron giv
 5. **When something breaks.** Reload Without Bends. A script that fails three loads running pauses itself. A zap that finds nothing says so.
 
 **Decided by the build: how the steps above came out.**
-- **Who asks, and when.** A page's top frame asks synchronously, so its stylesheet is in before the first paint. A frame inside it asks without blocking, so it may paint once before it is bent: frames are off unless a Bend turns them on, and a blocking question per frame would cost every page with twenty ad frames. Every http(s) frame still sends its one question, also when there are no Bends.
-- **A frame gets the Bends for its own address**, as the third wall says, and only from Bends with "Inside embedded frames too" on. The first build matched a frame by the address of the page around it, so a Bend for one site would have reached, with its script, into a payment or sign-in frame from another; review caught it (2026-11-30). The Space and light-or-dark conditions still come from the tab the frame is in.
+- **Who asks, and when.** A page asks once, synchronously, from its top frame, so its stylesheet is in before the first paint.
+- **Frames are left out (2026-11-30).** Electron runs a preload in a frame inside a page only with `nodeIntegrationInSubFrames`, which YARC's own lint rule forbids as a weakened web preference, so nothing of a Bend reaches a frame and main answers only a page's top frame. `when.frames` stays in the format and does nothing; the When tab doesn't offer it. `test/e2e/bend-walls.spec.ts` checks that no frame is reached. A page's wash still covers its frames, because it is a filter on the page itself.
 - **The asking frame names its address and main compares** it with what Chromium says the frame is showing (the part after `#` aside); a difference is refused. Main never takes the address on trust and never answers for another one.
 - **Zoom is the site's zoom**, as Chromium keeps it per host. A Bend's size is set each time a page of the site loads and taken back when the Bend no longer applies; ⌘+ and ⌘− on a bent site last until its next load.
 - **Forced light or dark** is the DevTools protocol's emulated `prefers-color-scheme` on the tab. Opening DevTools takes the debugger away, so the scheme is lost while it is open and set again when it closes.
 - **Counting zaps and finding a lost one** is done by the frame preload when main asks, with the selectors sent as data; nothing made from a selector is ever run as code. The picker is a fixed script (`zapTargetAt` in `core/page-scripts.ts`) that gets three numbers.
-- **No two Bends ever share a world.** A thousand world ids are kept for Bends, one per Bend for as long as YARC runs; a script that would need the thousand-and-first doesn't run.
+- **No two Bends ever share a world.** A thousand world ids are kept for Bends, one per Bend. A deleted Bend's id goes to the next Bend that needs one: a script only starts in a new document, where that world is new too. With a thousand scripted Bends at once, the next one's script doesn't run.
 - **A script taken back before its moment never starts.** One waiting for the page to be ready or idle is called off when its Bend is switched off, deleted or no longer allowed to run on this computer.
 - **A script failed a load** when it threw while it ran; the preload reports that and how long it took (`PAGE_IPC.bendRan`, accepted only for a Bend that page was given). Console lines are read from the tab's console by source name, as designed. `runAt` is `start` (before the page's own scripts, when there is no document yet), `ready` or `idle`.
 - **Reload Without Bends** lasts for the one load it starts; the next load of that tab is bent again.
@@ -189,11 +189,11 @@ Arc did this inside its engine. YARC does it from outside with what Electron giv
 | File | Tier | Does |
 |---|---|---|
 | `src/shared/bends.ts` | shared | types, checking a file, site matching, a Bend to CSS; unit-tested |
-| `src/main/features/bends.ts` | open | the library, the index, what the editor and commands do |
+| `src/main/features/bends.ts` | open | the library, the index, what the editor and commands do; `bend-screens.ts` (what the screens show), `bend-files.ts` (files in and out), `bend-boosts.ts` (Arc's Boosts) |
 | `src/renderer/src/panels/BendEditor.tsx`, `BendsPopover.tsx`, Library tab | renderer | the screens |
 | `src/main/core/bend-store.ts` | sensitive | the files, atomic writes, watching for outside edits |
 | `src/main/core/page-bends.ts` | sensitive | the one place a Bend's CSS and script reach a page; checks the asking frame and its address |
-| `src/preload/bends.ts`, `PAGE_IPC.bends` | sensitive | one question per frame, insert, run |
+| `src/preload/bends.ts`, `PAGE_IPC.bends` | sensitive | one question per page, insert, run |
 | `src/main/core/page-scripts.ts` | sensitive | a fixed picker script returning selector candidates and anchors |
 | `src/main/importers/arc-boosts.ts` | sensitive | the reader in section 3 |
 | `src/main/sync/sidebar-map.ts` | sensitive | `bend/<id>` records, last writer wins; a line in `EXPOSURE.sidebar` |
@@ -211,7 +211,7 @@ What a script can do is what any content script can: read and change the page it
 
 **Proven by the build:** Chromium 156 accepts the filter as a `data:` URL on the root element, and fixed-position elements stay where they were. The four walls hold (`test/e2e/bend-walls.spec.ts`), so scripts run.
 
-**Still to prove:** how many Boost scripts need the site's own variables (none of the Boosts on the Mac this was built on has a script); what a world per Bend costs when several Bends have scripts; what a full-page filter costs on long pages; that the forced colour scheme comes back after DevTools closes (written, not tried); what one question per frame costs on pages with many frames.
+**Still to prove:** how many Boost scripts need the site's own variables (none of the Boosts on the Mac this was built on has a script); what a world per Bend costs when several Bends have scripts; what a full-page filter costs on long pages; that the forced colour scheme comes back after DevTools closes (written, not tried).
 
 ---
 
@@ -224,7 +224,7 @@ Drawn on the design canvas; tokens from `src/renderer/src/tokens.css`, nothing n
   - **Look:** appearance (the site's own, light, dark); two colours and an amount; Leave photos and video alone; Flip light and dark; brightness; contrast; font, size, case.
   - **Zap:** pick on the page (scroll takes in more or less, as Capture does); the chip at the element offers Zap, Zap all like this, Blur, Restyle…; the list shows each zap's count here and its mode, and Pick Again for one that is lost.
   - **Code:** Styles and Script, Pick a Selector, Open in Your Editor; for a script, when it runs, that it lives in its own sandbox, the switch for this computer, and its console. The panel widens to 560 and can move into its own split pane. (**Decided by the build:** it widens; moving it into a split pane is left out, see section 10.)
-  - **When:** sites, Spaces, light or dark, frames, Incognito, order on this page.
+  - **When:** sites, Spaces, light or dark, frames, Incognito, order on this page. (**Decided by the build:** frames are left out, see section 4.)
 - **Library › Bends.** Search, pills (All, This Space, Runs code, From Arc, Needs attention), tall rows with a switch each, Import… and New Bend.
 - **Bring Boosts from Arc.** What was found, what each holds, three plain notes (colours are close, fonts fall back, the copy can be incomplete), and All Spaces or This Space.
 - **Add this Bend?** What it does in plain words, that its styles load nothing from the network, that a script arrives off, and This Space or All Spaces.
@@ -235,6 +235,7 @@ Drawn on the design canvas; tokens from `src/renderer/src/tokens.css`, nothing n
 - **The editor's own view is only as big as its panel**, so the page beside and below it stays clickable; it covers the page only while picking.
 - **A script is turned on in one place**, the Script view of the editor, where it is shown in full above the switch. The Library, the popover and the review sheet say that it is off; none of them can turn it on.
 - **More (…)** in the editor and a right-click in the Library open a menu: turn on or off, export, open in your editor, go back to an earlier version, delete.
+- **The editor sends what is typed at most every 40 ms**, and sends it first before anything else it asks about the Bend (turning its script on, a zap, its order, opening its files), so main never acts on a Bend older than the one on screen. Styles or a script longer than a Bend holds (512,000 characters) are refused whole with a line saying so, not cut short.
 - **An incognito window can't change Bends**: it lists them, shows the original and reloads without them. In Incognito a Bend's Spaces don't count, because an incognito window has none; only "In Incognito windows" does.
 
 ---
@@ -247,11 +248,13 @@ Drawn on the design canvas; tokens from `src/renderer/src/tokens.css`, nothing n
 
 **Decided by the build: files** (`src/shared/bend-formats.ts`).
 - A `.bend` file carries name, author, sites, look, zaps, styles, script, and of the conditions only light-or-dark and frames. The id in a file is ignored: a Bend added from a file is always a new one, so a file can't replace a Bend the user already has.
-- Every format comes in through the same review sheet, one Bend at a time, and the answer names the Bend it is for, so a second file arriving meanwhile can't be what gets added. A user style becomes one Bend per set of sites its `@-moz-document` blocks name, so a block's rules stay on its own sites; a block for sites a Bend can't say (`regexp()`) is left out, never widened to every site. A hiding rule that leaves a site out (`~site`) is skipped whole. Further: a userscript keeps its `@match` sites and `@run-at`, arrives off like any script, and runs without `GM_` functions (a Bend's script gets the page and nothing more). Hiding rules become one Bend per site they name, fifty at most; rules that aren't plain CSS selectors (`:has-text()`, scriptlets, exceptions) are skipped.
+- Every format comes in through the same review sheet, one Bend at a time, and the answer names the Bend it is for, so a second file arriving meanwhile can't be what gets added. A user style becomes one Bend per set of sites its `@-moz-document` blocks name, so a block's rules stay on its own sites; a block for sites a Bend can't say (`regexp()`) is left out, never widened to every site. A hiding rule that leaves a site out (`~site`) is skipped whole. Further: a userscript keeps its `@match` and `@include` sites and `@run-at`, arrives off like any script, and runs without `GM_` functions (a Bend's script gets the page and nothing more). One with a pattern a Bend's sites can't say, or with an `@exclude`, isn't added at all: as a Bend it would run on pages its author left out. Hiding rules become one Bend per site they name, fifty at most, each with up to 500 zaps; rules that aren't plain CSS selectors (`:has-text()`, scriptlets, exceptions) are skipped.
 - Going out, a user style carries the zaps, font, letter case and styles; colours are a filter and text size is a zoom, and neither fits in a stylesheet.
 - **Open in Your Editor never uses the system's default action for the script.** On Windows that action is Windows Script Host, which would run `script.js` with the user's whole account, switch or no switch. On macOS the script opens in the default text editor; on Windows and Linux it is shown in its folder for the user to open with an editor. Styles open with the default action.
 - Styles or a script that another editor made larger than a Bend may hold are not taken, and the file is left as it is.
-- Only a `.bend` file opens the sheet by itself, when it is opened with YARC or downloaded in it. The other formats are ordinary files a browser shows; they come in through Library › Bends › Import….
+- Only a `.bend` file opens the sheet by itself, when it is opened with YARC or when the user downloads it. One a page downloads by itself, with no click, only gets a line saying where to add it: a page may start as many downloads as it likes. The other formats are ordinary files a browser shows; they come in through Library › Bends › Import….
+- **The sheet names every site** the Bend is for, not only the first. A file for a whole suffix (`com`, `co.uk`) is refused: it would cover every site under it. At most twenty Bends wait for an answer, the same one never twice, and closing the sheet without answering drops all of them: nothing it held is added later.
+- **Open in Your Editor takes saves for half an hour after the last one.** A file left alone that long is no longer being edited; a later change to it is not taken, so it can't carry the yes for a script along.
 - macOS knows `.bend` as YARC's (`electron-builder.yml`). Windows doesn't yet: its file types go through the installer script, which wasn't touched.
 
 A Bend can never:
@@ -259,7 +262,7 @@ A Bend can never:
 - run on `yarc://` pages, extension pages, DevTools or the extension store;
 - switch its own script on: not from a file, a link, an import or sync;
 - reach YARC or extension APIs: a script gets the page and nothing more;
-- load from the network through its CSS: remote `url()` and `@import` are taken out of a shared Bend unless the user allows named hosts for it (**decided by the build:** an address on the page's own site stays, since that site already knows what the user sees there; the editor's Styles view lists the hosts a shared Bend asks for, each with Allow);
+- load from the network through its CSS: remote `url()` and `@import` are taken out of a shared Bend unless the user allows named hosts for it (**decided by the build:** an address on the page's own site stays, since that site already knows what the user sees there; the editor's Styles view lists the hosts a shared Bend asks for, each with Allow. Every string that names another host is taken out too, wherever it stands: one kept in a custom property becomes an address the moment `image-set(var(--x))` uses it, and following every way a string can travel would be a CSS engine of its own. A shared Bend that shows such an address as text, in `content`, shows nothing there until the host is allowed);
 - run in Incognito unless that is turned on for that Bend (decided 2026-11-29; the incognito controller reads the main library and writes nothing);
 - arrive through an account, because there are none.
 
@@ -320,14 +323,14 @@ All four phases of section 8, in one pull request.
 | Arc's Boosts | `src/main/importers/arc-boosts.ts` (the reader), `boost-to-bend.ts` (the mapping) |
 | The files | `src/main/core/bend-store.ts` |
 | Reaching a page | `src/main/core/page-bends.ts`, `src/preload/bends.ts`, `PAGE_IPC.bends…`, `emulateColorScheme` in `core/page-devtools.ts`, `zapTargetAt` in `core/page-scripts.ts` |
-| The library | `src/main/features/bends.ts` |
+| The library | `src/main/features/bends.ts`, with `bend-screens.ts`, `bend-files.ts` and `bend-boosts.ts` |
 | Sync | `bend/<id>` in `src/main/sync/sidebar-map.ts`, taken in by `Bends.takeSynced` |
-| The screens | `src/renderer/src/panels/Bend*.tsx`, `BendsPopover.tsx`, `LibraryBends.tsx`, `bends.css`; the button in `Sidebar.tsx` |
+| The screens | `src/renderer/src/panels/Bend*.tsx`, `bend-controls.tsx`, `BendsPopover.tsx`, `LibraryBends.tsx`, `bends.css` and `bend-*.css`; the button in `Sidebar.tsx` |
 | What's New | spotlight `bends`, board `src/main/features/boards/bends.json` |
 
 **Tested by `pnpm test`:** the format and its check, selectors that can't break out of a rule, matching, the stylesheet, the wash and its inverse, remote loads hidden behind escapes, capitals and backslashes, the file formats, the store (files, versions, what stays local), the reader on synthetic LevelDB bytes (damaged files, deletions, newest write wins), the Boost mapping, sync of Bends (newest writer, tombstones), and the architecture rule that only YARC's fixed scripts, ad blocking's scriptlets and a Bend's own script reach a page.
 
-**Tested in the built app by `pnpm test:e2e`** (`bends.spec.ts`, `bend-walls.spec.ts`, `bends-sync.spec.ts`): Boosts read from a synthetic copy of Arc's cache through the sheet; a page bent before it paints (zap, styles, font, case, size, forced dark, colours); switching a Bend off and on without a reload; making a Bend from the command, editing its look, picking a zap on the page, typing styles; the popover, holding to see the original, reloading without Bends; a lost zap and Pick Again; the command bar by the word "boost"; a script that arrives off, is turned on in the editor, runs and reports to its console; a script that changed elsewhere being off again; a script pausing after three failed loads; the When tab; the four walls; two profile folders syncing a Bend with its script off on the second, and its deletion; sharing as a file, the review sheet, a downloaded `.bend` file, allowing a host, the other three formats, a save from another editor, versions, and removal.
+**Tested in the built app by `pnpm test:e2e`** (`bends.spec.ts`, `bend-walls.spec.ts`, `bends-sync.spec.ts`): Boosts read from a synthetic copy of Arc's cache through the sheet; a page bent before it paints (zap, styles, font, case, size, forced dark, colours); switching a Bend off and on without a reload; making a Bend from the command, editing its look, picking a zap on the page, typing styles; the popover, holding to see the original, reloading without Bends; a lost zap and Pick Again; the command bar by the word "boost"; a script that arrives off, is turned on in the editor, runs and reports to its console; a script that changed elsewhere being off again; a script pausing after three failed loads; the When tab; the four walls, and that nothing of a Bend reaches a frame inside a page; two profile folders syncing a Bend with its script off on the second, and its deletion; sharing as a file, the review sheet with every site it names, a `.bend` file the user downloads and one a page downloads by itself, a file for a whole top-level domain being refused, allowing a host, the other three formats, a save from another editor, versions, and removal.
 
 **Looked at:** each screen once, in the built app on macOS, light appearance, with made-up data; and the What's New board.
 
@@ -338,11 +341,12 @@ All four phases of section 8, in one pull request.
 - A `.bend` file double-clicked in Finder (needs a packaged build), and the forced appearance coming back after DevTools closes.
 - How close imported colours are to Arc's: nothing compared them side by side.
 - Dark appearance of the screens, and the editor with a real mouse (dragging the order, the colour wells).
-- What a page full of frames, a very long washed page or many scripted Bends cost.
+- What a very long washed page or many scripted Bends cost.
 - The `--arc-palette-…` names: written from what Arc's themes were known to expose, never checked against a Boost that uses them.
 
 **Left out:**
 - Moving the editor into its own split pane. The panel floats and widens for code; a pane of its own needs a kind of pane that isn't a tab, which split view doesn't have.
+- "Inside embedded frames too": see section 4. It needs a way to reach a frame that doesn't turn on preloads in every frame.
 - `.bend` as a registered file type on Windows (see section 6).
 - Reading Boosts that Arc has written but its server hasn't confirmed yet: the cache seen had none, and the reader ignores those tables.
 - Restyling a picked element without CSS, editing a site's own colour variables, and a community list: the plan's "Later".

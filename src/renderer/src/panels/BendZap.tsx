@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { ZapPick } from '../../../shared/bend-views'
 import { ZAP_MODES, type BendZap as Zap, type ZapMode } from '../../../shared/bends'
 import type { Rect } from '../../../shared/types'
-import { arc, dispatch } from '../api'
+import { arc } from '../api'
 import { Icon } from '../icons'
 import type { BendEdit } from './BendEditor'
+import './bend-zap.css'
 
 const MODE_LABELS: Record<ZapMode, string> = { hide: 'Hide', blur: 'Blur', dim: 'Dim' }
 const RESTYLE = 'restyle'
@@ -84,9 +85,8 @@ export function BendZap({ edit }: { edit: BendEdit }) {
   )
 }
 
-/** Covers the page while picking: the element under the pointer is outlined, and a click offers what to do with it. */
 export function ZapPicker({ edit, page }: { edit: BendEdit; page: Rect }) {
-  const { bend, editing, mode, show, change } = edit
+  const { bend, editing, mode, show, change, tell } = edit
   const [hovered, setHovered] = useState<ZapPick>()
   const [chosen, setChosen] = useState<ZapPick>()
   const depth = useRef(0)
@@ -106,10 +106,9 @@ export function ZapPicker({ edit, page }: { edit: BendEdit; page: Rect }) {
     })
   }
 
-  // A lost zap's element was found by what it was: start with it chosen.
   useEffect(() => {
-    const found = mode.repick ? editing.found[mode.repick] : undefined
-    if (found) void arc.bendPick(found.x, found.y, 0).then(setChosen)
+    const whereTheLostZapsElementIsNow = mode.repick ? editing.found[mode.repick] : undefined
+    if (whereTheLostZapsElementIsNow) void arc.bendPick(whereTheLostZapsElementIsNow.x, whereTheLostZapsElementIsNow.y, 0).then(setChosen)
   }, [])
 
   const restyle = (pick: ZapPick) => {
@@ -117,7 +116,7 @@ export function ZapPicker({ edit, page }: { edit: BendEdit; page: Rect }) {
     show({ tab: 'code', picking: false, repick: undefined })
   }
   const zap = (pick: ZapPick, selector: string, zapMode: ZapMode) => {
-    dispatch({ type: 'bend', op: 'zap', id: bend.id, selector, mode: zapMode, label: pick.label, anchors: pick.anchors, replaces: mode.repick })
+    tell({ op: 'zap', id: bend.id, selector, mode: zapMode, label: pick.label, anchors: pick.anchors, replaces: mode.repick })
     setChosen(undefined)
     setHovered(undefined)
     if (mode.repick) show({ picking: false, repick: undefined })

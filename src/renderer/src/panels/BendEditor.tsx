@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import type { BendEditing, BendEditorTab } from '../../../shared/bend-views'
-import { bendSites, type Bend } from '../../../shared/bends'
+import type { BendEditing, BendEditorTab, BendOp } from '../../../shared/bend-views'
+import { bendSites, validBend, type Bend } from '../../../shared/bends'
 import type { AppState, OverlayMode, Rect } from '../../../shared/types'
 import { activeSpace, arc, cx, dispatch } from '../api'
 import { Icon } from '../icons'
 import { BendCode } from './BendCode'
-import { SpaceChoiceRow } from './BendImport'
+import { holdToSeeOriginal, SpaceChoiceRow } from './bend-controls'
 import { BendLook } from './BendLook'
 import { BendWhen } from './BendWhen'
-import { holdToSeeOriginal } from './BendsPopover'
 import { BendZap, ZapPicker } from './BendZap'
 import './bends.css'
+import './bend-editor.css'
 
 type EditorMode = Extract<OverlayMode, { kind: 'bend-editor' }>
 
@@ -33,30 +33,39 @@ export interface BendEdit {
   bend: Bend
   editing: BendEditing
   change: (changes: Partial<Bend>) => void
+  /** Tells main something about this Bend as it reads now: what was just typed goes first. */
+  tell: (op: BendOp) => void
   mode: EditorMode
   show: (changes: Partial<EditorMode>) => void
 }
 
-/**
- * The Bend as the editor shows it: the user's own changes at once, main's (a zap picked on the page, a file saved by another editor)
- * once none of the editor's own are still on their way.
- */
-function useDraft(saved: Bend): [Bend, (changes: Partial<Bend>) => void] {
+const SEND_EVERY_MS = 40
+
+function useDraft(saved: Bend): { bend: Bend; change: (changes: Partial<Bend>) => void; sendNow: () => void } {
   const [draft, setDraft] = useState(saved)
-  const onTheirWay = useRef(0)
   const latest = useRef(draft)
+  const unsent = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const onTheirWay = useRef(0)
   latest.current = draft
-  useEffect(() => {
-    if (onTheirWay.current === 0 && JSON.stringify(saved) !== JSON.stringify(latest.current)) setDraft(saved)
-  }, [saved])
-  const change = (changes: Partial<Bend>) => {
-    const next = { ...latest.current, ...changes }
-    latest.current = next
-    setDraft(next)
+  const sendNow = () => {
+    if (unsent.current === undefined) return
+    clearTimeout(unsent.current)
+    unsent.current = undefined
     onTheirWay.current++
-    void arc.dispatch({ type: 'bend', op: 'save', bend: next }).finally(() => onTheirWay.current--)
+    void arc.dispatch({ type: 'bend', op: 'save', bend: latest.current }).finally(() => onTheirWay.current--)
   }
-  return [draft, change]
+  // Main trims a Bend, so its copy must not replace a name whose last space is still waiting for the next letter.
+  useEffect(() => {
+    const allSent = unsent.current === undefined && onTheirWay.current === 0
+    if (allSent && JSON.stringify(saved) !== JSON.stringify(validBend(latest.current))) setDraft(saved)
+  }, [saved])
+  useEffect(() => sendNow, [])
+  const change = (changes: Partial<Bend>) => {
+    latest.current = { ...latest.current, ...changes }
+    setDraft(latest.current)
+    unsent.current ??= setTimeout(sendNow, SEND_EVERY_MS)
+  }
+  return { bend: draft, change, sendNow }
 }
 
 function whereItApplies(bend: Bend, state: AppState): string {
@@ -79,11 +88,15 @@ export function BendEditor({ state, mode, close }: { state: AppState; mode: Edit
 }
 
 function Editor({ state, editing, mode, close }: { state: AppState; editing: BendEditing; mode: EditorMode; close: () => void }) {
-  const [bend, change] = useDraft(editing.bend)
+  const { bend, change, sendNow } = useDraft(editing.bend)
   const panel = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const show = (changes: Partial<EditorMode>) => dispatch({ type: 'overlay', mode: { ...mode, ...changes } })
-  const edit: BendEdit = { state, bend, editing, change, mode, show }
+  const tell = (op: BendOp) => {
+    sendNow()
+    dispatch({ type: 'bend', ...op })
+  }
+  const edit: BendEdit = { state, bend, editing, change, tell, mode, show }
   const space = activeSpace(state)
 
   useEffect(() => {
@@ -115,7 +128,7 @@ function Editor({ state, editing, mode, close }: { state: AppState; editing: Ben
           <button className="icon-btn" title="Hold to see the original page" {...holdToSeeOriginal()}>
             <Icon name="eye" />
           </button>
-          <button className="icon-btn" title="More" onClick={() => dispatch({ type: 'bend', op: 'menu', id: bend.id })}>
+          <button className="icon-btn" title="More" onClick={() => tell({ op: 'menu', id: bend.id })}>
             <Icon name="more" />
           </button>
         </div>
@@ -159,7 +172,13 @@ function Editor({ state, editing, mode, close }: { state: AppState; editing: Ben
               Reload
             </button>
           )}
-          <button className="btn primary" onClick={close}>
+          <button
+            className="btn primary"
+            onClick={() => {
+              sendNow()
+              close()
+            }}
+          >
             Done
           </button>
         </div>

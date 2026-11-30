@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { cleanSite, EVERY_SITE, type BendWhen as When } from '../../../shared/bends'
-import { cx, dispatch } from '../api'
+import { cx } from '../api'
 import { Icon } from '../icons'
 import type { BendEdit } from './BendEditor'
-import { Switch } from './BendLook'
+import './bend-when.css'
+import { Switch } from './bend-controls'
 
 const APPEARANCES: { value: When['appearance']; label: string }[] = [
   { value: 'any', label: 'Light or dark' },
@@ -43,13 +44,7 @@ function Sites({ edit }: { edit: BendEdit }) {
           value={adding}
           onChange={(event) => setAdding(event.target.value)}
           onBlur={add}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') add()
-            if (event.key === 'Escape') {
-              event.stopPropagation()
-              setAdding(undefined)
-            }
-          }}
+          onKeyDown={(event) => event.key === 'Enter' && add()}
         />
       )}
       <div className="bend-line">
@@ -66,15 +61,16 @@ function Sites({ edit }: { edit: BendEdit }) {
 }
 
 function Order({ edit }: { edit: BendEdit }) {
-  const { bend, editing } = edit
+  const { bend, editing, tell } = edit
   const [dragged, setDragged] = useState<string>()
   if (editing.order.length < 2) return null
   const ids = editing.order.map((other) => other.id)
-  const moveBefore = (target: string) => {
+  const dropOn = (target: string) => {
     if (!dragged || dragged === target) return
+    const takesItsPlace = ids.indexOf(target)
     const others = ids.filter((id) => id !== dragged)
-    others.splice(others.indexOf(target), 0, dragged)
-    dispatch({ type: 'bend', op: 'order', ids: others })
+    others.splice(takesItsPlace, 0, dragged)
+    tell({ op: 'order', ids: others })
   }
   const moveBy = (id: string, steps: -1 | 1) => {
     const from = ids.indexOf(id)
@@ -82,35 +78,37 @@ function Order({ edit }: { edit: BendEdit }) {
     if (to < 0 || to >= ids.length) return
     const moved = [...ids]
     moved.splice(to, 0, ...moved.splice(from, 1))
-    dispatch({ type: 'bend', op: 'order', ids: moved })
+    tell({ op: 'order', ids: moved })
   }
   return (
     <section className="bend-group tight">
       <span className="bend-label">Order on this page</span>
-      {editing.order.map((other, index) => (
-        <div
-          key={other.id}
-          className={cx('bend-site bend-order', other.id === bend.id && 'chosen')}
-          data-bend={other.id}
-          tabIndex={0}
-          role="listitem"
-          aria-label={`${other.name}, ${index + 1} of ${ids.length}. Alt and the arrow keys move it.`}
-          onKeyDown={(event) => {
-            if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
-            event.preventDefault()
-            moveBy(other.id, event.key === 'ArrowUp' ? -1 : 1)
-          }}
-          draggable
-          onDragStart={() => setDragged(other.id)}
-          onDragEnd={() => setDragged(undefined)}
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={() => moveBefore(other.id)}
-        >
-          <span className="bend-order-place">{index + 1}</span>
-          <span className="bend-order-name">{other.name}</span>
-          <span className="bend-sub">{other.id === bend.id ? 'This Bend' : other.sites}</span>
-        </div>
-      ))}
+      <div className="bend-group tight" role="list">
+        {editing.order.map((other, index) => (
+          <div
+            key={other.id}
+            className={cx('bend-site bend-order', other.id === bend.id && 'chosen')}
+            data-bend={other.id}
+            tabIndex={0}
+            role="listitem"
+            aria-label={`${other.name}, ${index + 1} of ${ids.length}. Alt and the arrow keys move it.`}
+            onKeyDown={(event) => {
+              if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
+              event.preventDefault()
+              moveBy(other.id, event.key === 'ArrowUp' ? -1 : 1)
+            }}
+            draggable
+            onDragStart={() => setDragged(other.id)}
+            onDragEnd={() => setDragged(undefined)}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={() => dropOn(other.id)}
+          >
+            <span className="bend-order-place">{index + 1}</span>
+            <span className="bend-order-name">{other.name}</span>
+            <span className="bend-sub">{other.id === bend.id ? 'This Bend' : other.sites}</span>
+          </div>
+        ))}
+      </div>
       <span className="bend-sub">Where two Bends disagree, the lower one wins. Drag to reorder, or press Alt with ↑ or ↓.</span>
     </section>
   )
@@ -148,7 +146,6 @@ export function BendWhen({ edit }: { edit: BendEdit }) {
         </div>
       </section>
       <section className="bend-group">
-        <Switch label="Inside embedded frames too" on={when.frames} onChange={(frames) => set({ frames })} />
         <Switch label="In Incognito windows" on={when.incognito} onChange={(incognito) => set({ incognito })} />
       </section>
       <Order edit={edit} />

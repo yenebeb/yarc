@@ -68,6 +68,7 @@ export interface BendWhen {
   /** Space ids; none is every Space. */
   spaces: string[]
   appearance: 'any' | 'light' | 'dark'
+  /** Kept in the format; no Bend reaches a frame inside a page yet (docs/bends.md section 10). */
   frames: boolean
   incognito: boolean
 }
@@ -346,13 +347,15 @@ export function pageCss(bends: readonly Bend[], space?: SpaceColors): string {
   return [zapCss(bends.flatMap((bend) => bend.zaps)), lookCss(mergedLook(bends), space), ...palette, ...styles].filter(Boolean).join('\n')
 }
 
+export const NOTHING_YET = 'nothing yet'
+
 const count = (amount: number, one: string): string => `${amount} ${one}${amount === 1 ? '' : 's'}`
 const hasLook = (look: BendLook): boolean => Object.keys(look).length > 0
 
 /** "look, 4 zaps, styles, script". */
 export function bendParts(bend: Bend): string {
   const parts = [hasLook(bend.look) && 'look', bend.zaps.length > 0 && count(bend.zaps.length, 'zap'), bend.css.trim() && 'styles', bend.script && 'script'].filter(Boolean)
-  return parts.join(', ') || 'nothing yet'
+  return parts.join(', ') || NOTHING_YET
 }
 
 /** "trailhead.test and 1 more", "Every site". */

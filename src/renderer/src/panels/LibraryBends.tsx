@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { BendRow } from '../../../shared/bend-views'
 import type { AppState } from '../../../shared/types'
-import { dispatch } from '../api'
+import { cx, dispatch } from '../api'
 import { Icon } from '../icons'
 import { Empty, ListHead, Pane, Rows, SearchField } from './library-controls'
 import './bends.css'
@@ -26,7 +26,7 @@ export function BendTile({ row }: { row: Pick<BendRow, 'everySite' | 'sites'> })
   return <span className="lib-tile bend-tile">{row.everySite ? <Icon name="globe" size={15} stroke={2} /> : (row.sites.replace(/^[^a-z0-9]+/i, '')[0] ?? '•').toUpperCase()}</span>
 }
 
-export function BendSwitch({ row }: { row: Pick<BendRow, 'id' | 'name' | 'on'> }) {
+export function BendSwitch({ row, disabled }: { row: Pick<BendRow, 'id' | 'name' | 'on'>; disabled?: boolean }) {
   return (
     <input
       type="checkbox"
@@ -34,11 +34,23 @@ export function BendSwitch({ row }: { row: Pick<BendRow, 'id' | 'name' | 'on'> }
       className="switch"
       aria-label={row.name}
       checked={row.on}
+      disabled={disabled}
       onClick={(event) => event.stopPropagation()}
       onChange={(event) => dispatch({ type: 'bend', op: 'toggle', id: row.id, on: event.target.checked })}
     />
   )
 }
+
+const opens = (id: string) => ({
+  role: 'link',
+  tabIndex: 0,
+  onClick: () => dispatch({ type: 'bend', op: 'edit', id }),
+  onKeyDown: (event: KeyboardEvent) => event.key === 'Enter' && event.target === event.currentTarget && dispatch({ type: 'bend', op: 'edit', id }),
+  onContextMenu: (event: MouseEvent) => {
+    event.preventDefault()
+    dispatch({ type: 'bend', op: 'menu', id })
+  }
+})
 
 export function Bends({ state, close }: { state: AppState; close: () => void }) {
   const [query, setQuery] = useState('')
@@ -57,10 +69,10 @@ export function Bends({ state, close }: { state: AppState; close: () => void }) 
       close={close}
       actions={
         <>
-          <button className="btn" onClick={() => dispatch({ type: 'bend', op: 'importMenu' })}>
+          <button className="btn" disabled={state.incognito} onClick={() => dispatch({ type: 'bend', op: 'importMenu' })}>
             Import…
           </button>
-          <button className="btn primary" onClick={() => dispatch({ type: 'bend', op: 'new' })}>
+          <button className="btn primary" disabled={state.incognito} onClick={() => dispatch({ type: 'bend', op: 'new' })}>
             New Bend
           </button>
         </>
@@ -89,19 +101,7 @@ export function Bends({ state, close }: { state: AppState; close: () => void }) 
       {shown.length > 0 && (
         <Rows>
           {shown.map((row) => (
-            <div
-              key={row.id}
-              className="lib-row tall click bend-row"
-              data-bend={row.id}
-              role="link"
-              tabIndex={0}
-              onClick={() => dispatch({ type: 'bend', op: 'edit', id: row.id })}
-              onKeyDown={(event) => event.key === 'Enter' && event.target === event.currentTarget && dispatch({ type: 'bend', op: 'edit', id: row.id })}
-              onContextMenu={(event) => {
-                event.preventDefault()
-                dispatch({ type: 'bend', op: 'menu', id: row.id })
-              }}
-            >
+            <div key={row.id} className={cx('lib-row tall bend-row', !state.incognito && 'click')} data-bend={row.id} {...(state.incognito ? {} : opens(row.id))}>
               <BendTile row={row} />
               <span className="lib-text">
                 <span className="lib-title">{row.name}</span>
@@ -115,7 +115,7 @@ export function Bends({ state, close }: { state: AppState; close: () => void }) 
               )}
               {row.fromArc && <span className="lib-chip">From Arc</span>}
               {SCRIPT_CHIP[row.script] && <span className="lib-chip">{SCRIPT_CHIP[row.script]}</span>}
-              <BendSwitch row={row} />
+              <BendSwitch row={row} disabled={state.incognito} />
             </div>
           ))}
         </Rows>

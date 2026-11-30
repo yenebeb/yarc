@@ -23,8 +23,15 @@ test('an allowed host and its subdomains load', () => {
   assert.equal(cleaned(css, ['other.test']), '@import url(data:,); a { cursor: url(data:,), auto }')
 })
 
-test('an @import of a plain string is caught, and text that only looks like an address is left alone', () => {
-  assert.equal(cleaned('@import "https://spy.test/a.css" screen; a::after { content: "https://spy.test" }'), '@import "data:," screen; a::after { content: "https://spy.test" }')
+test('an @import of a plain string is caught', () => {
+  assert.equal(cleaned('@import "https://spy.test/a.css" screen;'), '@import "data:," screen;')
+})
+
+test('a string that names another site is taken out wherever it stands: kept in a custom property it becomes an address when image-set() uses it', () => {
+  assert.deepEqual(withoutNetwork(':root { --x: "https://spy.test/a.png" } a { background: image-set(var(--x) 1x) }', []), { css: ':root { --x: "data:," } a { background: image-set(var(--x) 1x) }', removed: ['spy.test'] })
+  assert.equal(cleaned('a::after { content: "//spy.test/a" }'), 'a::after { content: "data:," }')
+  assert.equal(cleaned('a::after { content: "read more at /stories" }'), 'a::after { content: "read more at /stories" }')
+  assert.equal(cleaned(':root { --x: "https://fonts.cdn.test/a.png" }', ['cdn.test']), ':root { --x: "https://fonts.cdn.test/a.png" }')
 })
 
 test('strings inside functions that take addresses are caught', () => {

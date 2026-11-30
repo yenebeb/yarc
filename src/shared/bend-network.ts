@@ -79,7 +79,10 @@ export function remoteHost(target: string): string | undefined {
 
 const allowed = (host: string, hosts: readonly string[]): boolean => !!host && hosts.some((known) => host === known || host.endsWith(`.${known}`))
 
-/** `css` with every `url()`, `@import` and URL string that loads from a host outside `hosts` pointed at nothing. `removed`: those hosts. */
+/**
+ * `css` with every `url()` and every string that names a host outside `hosts` pointed at nothing. `removed`: those hosts.
+ * A string counts wherever it stands: one kept in a custom property becomes an address the moment `image-set(var(--x))` uses it.
+ */
 export function withoutNetwork(styles: string, hosts: readonly string[]): { css: string; removed: string[] } {
   // As a browser reads a stylesheet: every kind of line break is a line feed, which is also what ends an unclosed string.
   const css = styles.replace(/\r\n?|\f/g, '\n')
@@ -92,49 +95,31 @@ export function withoutNetwork(styles: string, hosts: readonly string[]): { css:
   }
   let out = ''
   let at = 0
-  let depth = 0
-  let importing = false
   while (at < css.length) {
     const character = css[at]
+    let end = at + 1
+    let kept: string | undefined
     if (css.startsWith('/*', at)) {
       const close = css.indexOf('*/', at + 2)
-      const end = close < 0 ? css.length : close + 2
-      out += css.slice(at, end)
-      at = end
+      end = close < 0 ? css.length : close + 2
     } else if (character === '"' || character === "'") {
       const string = readString(css, at)
-      out += (depth > 0 || importing) && blocked(string.value) ? `"${NOTHING}"` : css.slice(at, string.end)
-      at = string.end
-    } else if (character === '@') {
-      const name = readName(css, at + 1)
-      importing = name.value === 'import'
-      out += css.slice(at, name.end)
-      at = name.end
+      end = string.end
+      if (blocked(string.value)) kept = `"${NOTHING}"`
     } else if (character === '\\' || NAME_CHARACTER.test(character)) {
       const name = readName(css, at)
-      if (css[name.end] !== '(') {
-        out += css.slice(at, name.end)
-        at = name.end
-      } else if (name.value !== 'url') {
-        depth++
-        out += css.slice(at, name.end + 1)
-        at = name.end + 1
-      } else {
+      end = name.end
+      if (name.value === 'url' && css[name.end] === '(') {
         const start = skipSpace(css, name.end + 1)
         const quoted = css[start] === '"' || css[start] === "'"
         const target = quoted ? readString(css, start) : readUnquoted(css, start)
         const close = css.indexOf(')', target.end)
-        const end = close < 0 ? css.length : close + 1
-        out += blocked(target.value) ? `url(${NOTHING})` : css.slice(at, end)
-        at = end
+        end = close < 0 ? css.length : close + 1
+        if (blocked(target.value)) kept = `url(${NOTHING})`
       }
-    } else {
-      if (character === '(') depth++
-      if (character === ')') depth = Math.max(0, depth - 1)
-      if ((character === ';' && depth === 0) || character === '{' || character === '}') importing = false
-      out += character
-      at++
     }
+    out += kept ?? css.slice(at, end)
+    at = end
   }
   return { css: out, removed: [...removed].sort() }
 }

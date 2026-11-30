@@ -110,7 +110,10 @@ test('a Bend is made for the page in front and edited live: look, a zap picked o
   await dispatch({ type: 'command', id: 'bendSite' })
   const panel = await editor()
   await expect(panel.locator('.bend-name')).toHaveValue(site())
-  await panel.locator('.bend-name').fill('Calm test site')
+  await panel.locator('.bend-name').fill('')
+  // Slowly enough for main's trimmed copy to come back between keys: the space after a word must still be there for the next one.
+  await panel.locator('.bend-name').pressSequentially('Calm test site', { delay: 120 })
+  await expect(panel.locator('.bend-name')).toHaveValue('Calm test site')
 
   await panel.getByRole('radio', { name: 'UPPER' }).click()
   await expect.poll(() => styleOf('p', 'textTransform')).toBe('uppercase')
@@ -292,12 +295,12 @@ test('When: a Bend can be kept to some sites, Spaces and YARC’s appearance, an
 })
 
 const scratchFolder = mkdtempSync(join(tmpdir(), 'yarc-bend-files-'))
-const exportTo = (file: string, id: string, format: string) => app.evaluate((_electron, [path, bendId, kind]) => (globalThis as any).arcBrowser.bends.exportTo(path, bendId, kind), [join(scratchFolder, file), id, format] as const)
-const reviewFile = (file: string) => app.evaluate((_electron, path) => { const browser = (globalThis as any).arcBrowser; return browser.bends.reviewFile(browser, path) }, join(scratchFolder, file))
+const exportTo = (file: string, id: string, format: string) => app.evaluate((_electron, [path, bendId, kind]) => (globalThis as any).arcBrowser.bends.files.exportTo(path, bendId, kind), [join(scratchFolder, file), id, format] as const)
+const reviewFile = (file: string) => app.evaluate((_electron, path) => { const browser = (globalThis as any).arcBrowser; return browser.bends.files.reviewFile(browser, path) }, join(scratchFolder, file))
 
 test('a Bend is shared as a file without what belongs to this computer, and added from a file only after the review sheet, with its script off and its styles loading nothing', async () => {
   const bend = await bendNamed('Calm test site')
-  await dispatch({ type: 'bend', op: 'save', bend: { ...bend, by: 'mossy', css: 'p { letter-spacing: 3px; background: url(https://spy.test/pixel.gif) }', script: { code: 'document.documentElement.setAttribute("data-shared-script", "ran")', runAt: 'ready', on: true } } })
+  await dispatch({ type: 'bend', op: 'save', bend: { ...bend, by: 'mossy', css: 'p { letter-spacing: 3px; background: url(https://spy.test/pixel.gif) } :root { --kept-for-later: "https://spy.test/a.png" } h1 { background-image: image-set(var(--kept-for-later) 1x) }', script: { code: 'document.documentElement.setAttribute("data-shared-script", "ran")', runAt: 'ready', on: true } } })
   await dispatch({ type: 'bend', op: 'scriptHere', id: bend.id, on: true })
   await exportTo('calm.bend', bend.id, 'bend')
   const file = JSON.parse(readFileSync(join(scratchFolder, 'calm.bend'), 'utf8'))
@@ -308,6 +311,7 @@ test('a Bend is shared as a file without what belongs to this computer, and adde
   await reviewFile('calm.bend')
   const sheet = await pageWithUrl('overlay.html')
   await expect(sheet.getByRole('dialog', { name: 'Add this Bend?' })).toContainText('It says it was made by “mossy”. YARC can’t check who that is.')
+  await expect(sheet.locator('.bend-review-sites li')).toHaveText([new RegExp(`^${site().replaceAll('.', '\\.')}`), /^trailhead\.test\/stories/])
   await expect(sheet.locator('.bend-does')).toContainText(['Changes colours, the font and letter case', 'Hides, blurs or dims', 'Adds 1 line of styles', 'Loads nothing from the network'])
   await expect(sheet.locator('.bend-does-text')).toContainText('spy.test')
   await expect(sheet.locator('.bend-caution')).toContainText('It also has a script, 1 line. It arrives off.')
@@ -325,6 +329,7 @@ test('a Bend is shared as a file without what belongs to this computer, and adde
   await reload()
   await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('3px')
   expect(await styleOf('p', 'backgroundImage')).toBe('url("data:,")')
+  expect(await styleOf('h1', 'backgroundImage'), 'an address kept in a custom property').not.toContain('spy.test')
   expect(await marked('data-shared-script')).toBeNull()
 })
 
@@ -339,19 +344,44 @@ test('a host a shared Bend’s styles ask for loads only once it is allowed by n
   await dispatch({ type: 'overlay', mode: { kind: 'none' } })
 })
 
-test('a .bend file downloaded from a page brings up the review sheet instead of being added', async () => {
+test('a .bend file the user downloads brings up the review sheet; one a page downloads by itself only says where to add it; closing the sheet adds nothing later', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'yarc-downloads-'))
   await app.evaluate(({ app }, dir) => app.setPath('downloads', dir), folder)
   serveDownload('tally-wide-tables.bend', JSON.stringify({ bend: 1, id: 'from-the-web', name: 'Tally wide tables', by: 'someone', sites: ['tally.test'], css: 'table { width: 100% }' }))
   const before = (await bends()).length
-  await app.evaluate((_electron, url) => (globalThis as any).arcBrowser.activeTab().wc.downloadURL(url), `${base}/tally-wide-tables.bend`)
+  const download = () => app.evaluate((_electron, url) => (globalThis as any).arcBrowser.activeTab().wc.downloadURL(url), `${base}/tally-wide-tables.bend`)
+  const downloaded = () => app.evaluate(() => (globalThis as any).arcBrowser.downloads.items.filter((item: { state: string }) => item.state === 'completed').length)
+
+  await reload()
+  await download()
+  await expect.poll(downloaded).toBe(1)
+  expect(await overlayKind(), 'a download no click asked for').toBe('none')
+
+  await app.evaluate(() => {
+    const page = (globalThis as any).arcBrowser.activeTab().wc
+    for (const type of ['mouseDown', 'mouseUp'] as const) page.sendInputEvent({ type, x: 5, y: 5, button: 'left', clickCount: 1 })
+  })
+  await expect.poll(() => app.evaluate(() => (globalThis as any).arcBrowser.live.get((globalThis as any).arcBrowser.space.activeItemId).userActivated)).toBe(true)
+  await download()
   const sheet = await pageWithUrl('overlay.html')
   await expect(sheet.getByRole('dialog', { name: 'Add this Bend?' })).toContainText('Tally wide tables')
-  await expect(sheet.getByRole('dialog', { name: 'Add this Bend?' })).toContainText('from the file tally-wide-tables.bend')
+  await expect(sheet.getByRole('dialog', { name: 'Add this Bend?' })).toContainText('From the file tally-wide-tables')
   expect(await bends()).toHaveLength(before)
+
+  await dispatch({ type: 'overlay', mode: { kind: 'none' } })
+  serveDownload('other.bend', JSON.stringify({ bend: 1, id: 'other', name: 'Another Bend', sites: ['other.test'], css: 'p { margin: 0 }' }))
+  writeFileSync(join(scratchFolder, 'other.bend'), JSON.stringify({ bend: 1, id: 'other', name: 'Another Bend', sites: ['other.test'], css: 'p { margin: 0 }' }))
+  await reviewFile('other.bend')
+  await expect(sheet.getByRole('dialog', { name: 'Add this Bend?' }), 'the sheet that was closed is not what the next file shows').toContainText('Another Bend')
   await sheet.locator('.bend-actions').getByRole('button', { name: 'Cancel' }).click()
   await expect.poll(overlayKind).toBe('none')
   expect(await bends()).toHaveLength(before)
+})
+
+test('a shared file can’t be for a whole top-level domain', async () => {
+  writeFileSync(join(scratchFolder, 'wide.bend'), JSON.stringify({ bend: 1, id: 'wide', name: 'Wide', sites: ['com'], css: 'p { margin: 0 }' }))
+  await reviewFile('wide.bend')
+  expect(await overlayKind()).toBe('none')
 })
 
 test('a Bend goes out and comes back as a user style, a userscript and hiding rules', async () => {

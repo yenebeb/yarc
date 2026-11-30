@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import type { SpaceChoice } from '../../../shared/bend-views'
-import { lineCount } from '../../../shared/bends'
+import { EVERY_SITE, lineCount } from '../../../shared/bends'
 import type { AppState } from '../../../shared/types'
 import { activeSpace, dispatch } from '../api'
 import { Icon } from '../icons'
-import { SpaceChoiceRow } from './BendImport'
+import { SpaceChoiceRow } from './bend-controls'
 import './panels.css'
 import './bends.css'
 
@@ -42,15 +42,24 @@ export function BendReview({ state }: { state: AppState }) {
           <span className="bend-letter big">{(review.name.replace(/^[^a-z0-9]+/i, '')[0] ?? '•').toUpperCase()}</span>
           <div>
             <strong>{review.name}</strong>
-            <span className="bend-sub">
-              For {review.site} · from the file {review.file}
-            </span>
+            <span className="bend-sub">From the file {review.file}</span>
           </div>
         </div>
         <p className="note">
           {review.by ? `It says it was made by “${review.by}”. YARC can’t check who that is. ` : 'It doesn’t say who made it. '}
-          {!review.site.includes(' ') && lastOpened(review.site, review.lastVisit)}
+          {review.sites.length === 1 && review.sites[0] !== EVERY_SITE && lastOpened(review.sites[0], review.lastVisit)}
         </p>
+        <div className="bend-review-sites">
+          <span className="bend-sub">It changes {review.sites.length === 1 ? 'this site' : `these ${review.sites.length} sites`}, and nothing else:</span>
+          <ul>
+            {review.sites.map((site) => (
+              <li key={site}>
+                <code>{site === EVERY_SITE ? 'Every site you visit' : site}</code>
+                {site !== EVERY_SITE && <span className="bend-sub">{site.includes('/') ? 'the pages under this address' : 'and every address under it'}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
         <div className="bend-list">
           {review.does.map((line) => {
             const part: Shown | undefined = line.startsWith('Adds') ? 'styles' : line.startsWith('Hides') ? 'zaps' : undefined

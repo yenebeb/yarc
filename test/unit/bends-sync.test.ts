@@ -94,6 +94,26 @@ test('a computer whose YARC is from before Bends can’t delete them: what it wr
   assert.deepEqual(second['bend/calm'], { time: 20.5, device: 'laptop', value: calm })
 })
 
+test('a Bend record this version can’t read is another computer’s to keep: not applied, not deleted, not written over', () => {
+  const fromANewerYarc = { time: 5, device: 'newer-yarc', value: { bend: 2, id: 'future', shape: 'not known yet' } }
+  const laptop = computer('laptop', [calm])
+  const first = sync(laptop, [{ 'bend/future': fromANewerYarc }], 10)
+  const second = sync(laptop, [], 20)
+  assert.deepEqual(names(laptop), ['Calm Trailhead'])
+  assert.deepEqual([first['bend/future'], second['bend/future']], [fromANewerYarc, fromANewerYarc])
+})
+
+test('a field a newer version added to a Bend stays in its record while the Bend isn’t changed here', () => {
+  const withMore = { time: 5, device: 'newer-yarc', value: { ...calm, somethingNewer: { kept: true } } }
+  const laptop = computer('laptop')
+  const taken = sync(laptop, [{ 'bend/calm': withMore }], 10)
+  assert.deepEqual(laptop.bends, [calm])
+  assert.deepEqual(taken['bend/calm'], withMore)
+  laptop.bends = [{ ...calm, name: 'Renamed here' }]
+  const edited = sync(laptop, [], 20)
+  assert.deepEqual(edited['bend/calm'], { time: 20, device: 'laptop', value: { ...calm, name: 'Renamed here' } })
+})
+
 test('what arrives is checked like any Bend from outside: unknown keys go, and what is no Bend is left out', () => {
   const entry = (value: unknown) => ({ time: 1, device: 'elsewhere', value })
   const { bends, deleted } = syncedBends({

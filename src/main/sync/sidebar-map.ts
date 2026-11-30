@@ -38,6 +38,8 @@ const BEND_GONE = { gone: true }
 const isBendGone = (value: unknown): boolean => !!value && typeof value === 'object' && (value as { gone?: unknown }).gone === true
 const isBend = (key: string): boolean => key.startsWith(BEND)
 /** Nothing is there to keep: deleted, or for a Bend also overwritten by a computer that doesn't know Bends. */
+/** A Bend record that is there but that this version can't read: a newer format, or anything else the check refuses. It is another computer's to keep. */
+const isUnreadableBend = (key: string, value: unknown): boolean => isBend(key) && value !== null && !isBendGone(value) && !validBend({ ...(value as object), id: key.slice(BEND.length) })
 const isEmpty = (key: string, value: unknown): boolean => value === null || (isBend(key) && isBendGone(value))
 
 /** The Bends `map` holds, checked like any Bend from outside, and the ones another computer deleted. Whether a script runs on a computer is never in the map. */
@@ -144,13 +146,18 @@ export function stampChanges(base: SidebarMap, values: Values, device: string, t
   for (const [key, value] of values) {
     const before = base[key]
     const known = before && !isEmpty(key, before.value)
-    if (known && (sentOnce(key) || same(before.value, value))) continue
+    if (known && (sentOnce(key) || same(before.value, value) || sameBend(key, before.value, value))) continue
     out[key] = { time, device, value }
   }
   // A setting is never deleted, and each kind of computer only has its own shortcuts.
-  const deleted = Object.keys(base).filter((key) => !isEmpty(key, base[key].value) && !values.has(key) && !key.startsWith('setting/'))
+  const deleted = Object.keys(base).filter((key) => !isEmpty(key, base[key].value) && !values.has(key) && !key.startsWith('setting/') && !isUnreadableBend(key, base[key].value))
   for (const key of deleted) out[key] = { time, device, value: isBend(key) ? BEND_GONE : null }
   return out
+}
+
+/** A record a newer version wrote may hold fields this one doesn't know; while the Bend it reads from it is unchanged here, the record stays theirs. */
+function sameBend(key: string, recorded: unknown, mine: unknown): boolean {
+  return isBend(key) && !!recorded && typeof recorded === 'object' && same(validBend({ ...recorded, id: key.slice(BEND.length) }), mine)
 }
 
 function same(one: unknown, other: unknown): boolean {

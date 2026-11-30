@@ -11,8 +11,8 @@ export interface DownloadHost {
   startedByPage(page: WebContents): boolean
   changed(): void
   progressed(): void
-  /** A download is complete at `path`. */
-  finished?(path: string): void
+  /** A download is complete at `path`. `unasked`: a page started it by itself, with no click from the user. */
+  finished?(path: string, unasked: boolean): void
 }
 
 export class DownloadList {
@@ -25,7 +25,8 @@ export class DownloadList {
   watch(session: Session, profileId: ID): void {
     session.on('will-download', (e, item, wc) => {
       const site = hostOf(wc && !wc.isDestroyed() ? wc.getURL() : item.getURL())
-      if (wc && this.host.startedByPage(wc) && !this.burst.allow(`${profileId}|${site}`)) {
+      const unasked = !!wc && this.host.startedByPage(wc)
+      if (unasked && !this.burst.allow(`${profileId}|${site}`)) {
         e.preventDefault()
         this.host.toast(`Blocked more downloads from ${site || 'this page'}`)
         return
@@ -56,7 +57,7 @@ export class DownloadList {
         if (state === 'completed') {
           markFromInternet(info.path, info.url)
           this.host.toast(`Downloaded ${info.filename}`)
-          this.host.finished?.(info.path)
+          this.host.finished?.(info.path, unasked)
           void app.getFileIcon(info.path).then((icon) => this.icons.set(info.id, icon), () => undefined)
         }
         this.host.changed()

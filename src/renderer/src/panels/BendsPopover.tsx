@@ -1,28 +1,14 @@
-import type { KeyboardEvent } from 'react'
 import type { BendRow } from '../../../shared/bend-views'
 import type { AppState, Rect } from '../../../shared/types'
 import { dispatch } from '../api'
 import { Icon, type IconName } from '../icons'
+import { holdToSeeOriginal } from './bend-controls'
 import { needsAttention } from './LibraryBends'
 import './bends.css'
 
 const WIDTH = 340
 const GAP = 6
 const EDGE = 8
-
-/** Shows the page as its site made it for as long as the button is held: with the pointer, or with Space or Enter. */
-export function holdToSeeOriginal() {
-  const show = (shown: boolean) => () => dispatch({ type: 'bend', op: 'original', show: shown })
-  const held = (event: KeyboardEvent<HTMLButtonElement>) => event.key === ' ' || event.key === 'Enter'
-  return {
-    onMouseDown: show(true),
-    onMouseUp: show(false),
-    onMouseLeave: show(false),
-    onBlur: show(false),
-    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => held(event) && !event.repeat && show(true)(),
-    onKeyUp: (event: KeyboardEvent<HTMLButtonElement>) => held(event) && show(false)()
-  }
-}
 
 const rowIcon = (row: BendRow): IconName => (row.script !== 'none' ? 'code' : row.everySite ? 'text' : 'bend')
 
@@ -49,13 +35,13 @@ export function BendsPopover({ state, anchor, close }: { state: AppState; anchor
               <span className="bend-mark">
                 <Icon name={rowIcon(row)} />
               </span>
-              <button className="bends-name" onClick={() => dispatch({ type: 'bend', op: 'edit', id: row.id })}>
+              <button className="bends-name" disabled={state.incognito} onClick={() => dispatch({ type: 'bend', op: 'edit', id: row.id })}>
                 <span>{row.name}</span>
                 <span className="bend-sub">{rowNote(row)}</span>
               </button>
-              <input type="checkbox" role="switch" className="bend-switch" aria-label={row.name} checked={row.on} onChange={(event) => dispatch({ type: 'bend', op: 'toggle', id: row.id, on: event.target.checked })} />
+              <input type="checkbox" role="switch" className="bend-switch" aria-label={row.name} checked={row.on} disabled={state.incognito} onChange={(event) => dispatch({ type: 'bend', op: 'toggle', id: row.id, on: event.target.checked })} />
             </div>
-            {row.on && needsAttention(row) && (
+            {row.on && needsAttention(row) && !state.incognito && (
               <div className="bends-attention">
                 <span className="bend-warning" role="img" aria-label="Needs attention">
                   <Icon name="warning" size={14} />
@@ -76,7 +62,7 @@ export function BendsPopover({ state, anchor, close }: { state: AppState; anchor
           <span>Reload Without Bends</span>
         </button>
         <div className="bends-line" />
-        <button className="bends-action" onClick={() => dispatch({ type: 'bend', op: 'new' })}>
+        <button className="bends-action" disabled={state.incognito} onClick={() => dispatch({ type: 'bend', op: 'new' })}>
           <Icon name="plus" />
           <span>New Bend for This Site</span>
         </button>

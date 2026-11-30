@@ -84,9 +84,9 @@ function probe(asked: { selectors?: unknown; anchors?: unknown }): { counts: num
   return { counts, found: counts.map((count, index) => (count ? null : anchored(anchors[index] ?? null))) }
 }
 
-if (location.protocol === 'https:' || location.protocol === 'http:') {
-  if (window === window.top) take(ipcRenderer.sendSync(PAGE_IPC.bends, location.href), true)
-  else void ask().then((bends) => take(bends, true))
+// Electron runs a preload in a page's top frame only (frames would need nodeIntegrationInSubFrames); main refuses any other frame too.
+if (window === window.top && (location.protocol === 'https:' || location.protocol === 'http:')) {
+  take(ipcRenderer.sendSync(PAGE_IPC.bends, location.href), true)
   ipcRenderer.on(PAGE_IPC.bendsChanged, () => void ask().then((bends) => take(bends, false)))
   ipcRenderer.on(PAGE_IPC.bendsProbe, (_event, request, asked) => ipcRenderer.send(PAGE_IPC.bendsProbed, request, probe(asked)))
 }

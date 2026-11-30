@@ -95,6 +95,19 @@ test('a userscript says where and when it runs, and comes back as a Bend with th
   assert.ok(back.script?.code.includes('console.log("next story")'))
 })
 
+test('a userscript for pages a Bend can’t name, or with pages it must stay off, is left out and never widened to every site', () => {
+  const script = (lines: string[]) => `// ==UserScript==\n// @name Wide\n${lines.map((line) => `// ${line}`).join('\n')}\n// ==/UserScript==\nrun()`
+  assert.equal(fromUserJs(script(['@match *://*.google.*/*']), 'wide', 'wide'), undefined)
+  assert.equal(fromUserJs(script(['@match https://one.test/*', '@include /^https?://two\\.test/.*$/']), 'wide', 'wide'), undefined)
+  assert.equal(fromUserJs(script(['@match https://one.test/*', '@exclude https://one.test/login*']), 'wide', 'wide'), undefined)
+  assert.deepEqual(fromUserJs(script(['@match https://one.test/*', '@match *://*.two.test/app/*']), 'kept', 'kept')?.sites, ['one.test', 'two.test/app'])
+})
+
+test('only a userscript that names no page, or all of them, is for every site', () => {
+  const script = (lines: string[]) => `// ==UserScript==\n${lines.map((line) => `// ${line}`).join('\n')}\n// ==/UserScript==\nrun()`
+  for (const everywhere of [[], ['@match *://*/*'], ['@include *'], ['@match <all_urls>'], ['@match https://*/*']]) assert.deepEqual(fromUserJs(script(everywhere), 'all', 'all')?.sites, ['*'], everywhere.join())
+})
+
 test('hiding rules give one line per zap and site, and come back as one Bend per site', () => {
   assert.equal(toHidingRules(calm), '! Calm Trailhead\ntrailhead.test##aside.trending\ntrailhead.blog##aside.trending\ntrailhead.test##.count\ntrailhead.blog##.count\n')
   const { bends, skipped } = fromHidingRules('! a comment\n[Adblock Plus 2.0]\ntrailhead.test,skyline.test##.promo\ntrailhead.test##aside.trending\n##.cookie-bar\nskyline.test#@#.kept\nexample.com##div:has-text(Sponsored)\n||ads.test^\n', newId)

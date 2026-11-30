@@ -95,7 +95,7 @@ So a feature that needs a new privilege has to add that function, and the pull r
 | A call the UI makes and waits for | `src/main/ipc.ts`, channel in `src/shared/ipc.ts`, exposed in `src/preload/ui.ts`, typed in `src/renderer/src/api.ts` |
 | A message a web page sends | `PAGE_IPC` in `src/shared/ipc.ts`, handler through `core/page-ipc.ts`, sender in `src/preload/` |
 | A script YARC runs in a page | `core/page-scripts.ts` (isolated worlds), `core/page-devtools.ts` (DevTools protocol) |
-| Bends: what a page gets, the library, the screens | `features/bends.ts`, format in `src/shared/bends.ts`; files in `core/bend-store.ts`; reaching a page in `core/page-bends.ts` and `src/preload/bends.ts` (`docs/bends.md`) |
+| Bends: what a page gets, the library, the screens | `features/bends.ts` (with `bend-screens.ts`, `bend-files.ts`, `bend-boosts.ts`), format in `src/shared/bends.ts`; files in `core/bend-store.ts`; reaching a page in `core/page-bends.ts` and `src/preload/bends.ts` (`docs/bends.md`) |
 | A request YARC makes itself | `net/outbound.ts`; updates in `update/`, sync in `sync/` |
 | A view or window of YARC's own | `uiView` / `uiWindow` in `core/ui-view.ts`; a tab's view in `core/tab.ts` |
 | Sessions, permissions, downloads, cookies | `core/profiles.ts`, `core/site-permissions.ts`, `core/permission-queue.ts`, `core/download-list.ts`, `core/session-cookies.ts` |

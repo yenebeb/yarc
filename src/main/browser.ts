@@ -41,7 +41,7 @@ import { isFloating, stepAfter, type TourEvent, type TourStep } from '../shared/
 import { routeFor } from '../shared/link-routes'
 import { hostOf } from '../shared/url'
 import { AdBlock } from './net/adblock'
-import { Bends } from './features/bends'
+import { BEND_SCREENS, Bends } from './features/bends'
 import { Canvases } from './features/canvas'
 import { DownloadList } from './core/download-list'
 import { Extensions } from './net/extensions'
@@ -75,7 +75,6 @@ import { applyView, captureView, cascade, newView, stateForView, viewFromState }
 
 
 const HOUSEKEEPING_EVERY = 5 * 60_000
-const BEND_SCREENS: OverlayMode['kind'][] = ['library', 'bends', 'bend-editor', 'bend-import', 'bend-review']
 // Slack past the revealed sidebar's edge: room to grab it to resize, and no enter/leave flicker at the screen's edge.
 const SIDEBAR_REVEAL_GRACE_PX = 32
 const SIDEBAR_REVEAL_HIDE_DELAY_MS = 300
@@ -131,7 +130,7 @@ export class Browser implements TabHost {
     startedByPage: (page) => [...this.live.values()].some((tab) => tab.wc === page && !tab.userActivated),
     changed: () => this.emitSoon(),
     progressed: () => this.emitSlowly(),
-    finished: (path) => this.reviewBendFile(path)
+    finished: (path, unasked) => this.reviewBendFile(path, unasked)
   })
   extensionList: Record<ID, ExtensionInfo[]> = {}
   private emitTimer: NodeJS.Timeout | undefined
@@ -545,7 +544,7 @@ export class Browser implements TabHost {
   private bendsPanel(window: WindowSession, mode: OverlayMode): BendsPanel | undefined {
     if (!BEND_SCREENS.includes(mode.kind)) return undefined
     let panel: BendsPanel | undefined
-    this.inWin(window, () => (panel = this.bends.panel(this, mode)))
+    this.inWin(window, () => (panel = this.bends.screens.panel(this, mode)))
     return panel
   }
 
@@ -616,6 +615,16 @@ export class Browser implements TabHost {
 
   private emitSlowly(): void {
     this.slowEmitTimer ??= setTimeout(() => this.emit(), 1000)
+  }
+
+  /** For sources that fire as often as a page likes: every window hears within a second. */
+  emitAllSlowly(): void {
+    for (const browser of Browser.all) browser.emitSlowly()
+  }
+
+  /** Whether any window, incognito ones included, has one of these screens open. */
+  showsAny(kinds: OverlayMode['kind'][]): boolean {
+    return [...Browser.all].some((browser) => browser.wins.some((window) => window.open && kinds.includes(window.main.overlayMode.kind)))
   }
 
   emitAll(): void {
@@ -912,7 +921,7 @@ export class Browser implements TabHost {
     if (current.kind === 'share-picker' && mode.kind !== 'share-picker') this.sharePicker.answer(current.id)
     if (mode.kind !== 'settings') this.recordingShortcut = false
     if (mode.kind !== 'peek') this.dropPeek()
-    if (current.kind === 'bend-editor' && !(mode.kind === 'bend-editor' && mode.bendId === current.bendId)) this.bends.editorClosed(current.bendId)
+    this.bends.screenLeft(this, current, mode)
     if (current.kind === 'find' && mode.kind !== 'find') this.activeTab()?.wc.stopFindInPage('keepSelection')
     if (mode.kind !== 'sidebar') this.cur.sidebarReveal = false
     if (mode.kind !== 'sidebar' && mode.kind !== 'split-drop') this.cur.tabDrag = undefined
@@ -1236,17 +1245,27 @@ export class Browser implements TabHost {
   }
 
   /** A shared Bend is never opened as a page or added by itself: it waits in the review sheet. True when `path` was one. */
-  private reviewBendFile(path: string): boolean {
+  private reviewBendFile(path: string, unasked = false): boolean {
     if (this.incognito || fileKind(path) !== 'bend') return false
     this.ensureWindow()
-    void this.bends.reviewFile(this, path)
+    void this.bends.files.reviewFile(this, path, unasked)
     return true
+  }
+
+  /** A file: address as a path; undefined for one Node can't turn into a path, such as a file on another computer. */
+  private static pathOf(url: string): string | undefined {
+    try {
+      return fileURLToPath(url)
+    } catch {
+      return undefined
+    }
   }
 
   /** Links opened from other apps. */
   openExternalUrl(url: string): void {
     if (!/^https?:|^file:/i.test(url)) return
-    if (/^file:/i.test(url) && this.reviewBendFile(fileURLToPath(url))) return void this.focusWindow()
+    const path = /^file:/i.test(url) ? Browser.pathOf(url) : undefined
+    if (path && this.reviewBendFile(path)) return void this.focusWindow()
     const route = routeFor(this.state.settings.linkRoutes, url)
     const space = route && this.store.space(route.spaceId)
     if (!space && this.state.settings.littleArcForExternalLinks) return void this.openLittle(url)

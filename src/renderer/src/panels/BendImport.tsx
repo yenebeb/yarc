@@ -3,24 +3,9 @@ import type { SpaceChoice } from '../../../shared/bend-views'
 import type { AppState } from '../../../shared/types'
 import { activeSpace, cx, dispatch } from '../api'
 import { Icon } from '../icons'
+import { SpaceChoiceRow } from './bend-controls'
 import './panels.css'
 import './bends.css'
-
-export function SpaceChoiceRow({ label, spaceName, first, choice, onChange }: { label: string; spaceName: string; first: SpaceChoice; choice: SpaceChoice; onChange: (choice: SpaceChoice) => void }) {
-  const names: Record<SpaceChoice, string> = { all: 'All Spaces', this: `This Space (${spaceName})` }
-  const order: SpaceChoice[] = first === 'all' ? ['all', 'this'] : ['this', 'all']
-  return (
-    <div className="bend-choice" role="radiogroup" aria-label={label}>
-      <strong>{label}</strong>
-      {order.map((option) => (
-        <label key={option}>
-          <input type="radio" name="bend-spaces" checked={choice === option} onChange={() => onChange(option)} />
-          {names[option]}
-        </label>
-      ))}
-    </div>
-  )
-}
 
 function Note({ title, children }: { title: string; children: ReactNode }) {
   return (

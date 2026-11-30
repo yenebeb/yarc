@@ -105,7 +105,7 @@ export function Sidebar({ state, floating }: { state: AppState; floating?: boole
         {live && /^https?:/.test(live.url) ? (
           <button
             className={cx('icon-btn bend-button', live.bends > 0 && 'on')}
-            title={live.bends ? `Bends on this site: ${live.bends} on${live.bendsAttention ? ', 1 needs attention' : ''}` : 'Bend this site'}
+            title={live.bends ? `Bends on this site: ${live.bends} on${live.bendsAttention ? ', and one needs a look' : ''}` : 'Bend this site'}
             onClick={(event) => {
               event.stopPropagation()
               const { x, y, width, height } = event.currentTarget.getBoundingClientRect()

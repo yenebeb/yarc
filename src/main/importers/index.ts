@@ -112,7 +112,7 @@ export async function importChoices(browser: Browser, chosen: FoundChoice[]): Pr
   const arc = chosen.filter((c) => c.source === 'arc')
   const jobs = [
     ...(arc.length ? [() => importArc(browser, arc[0].path, new Set(arc.map((c) => c.profile)))] : []),
-    ...(chosen.some((c) => c.source === 'arc-boosts') ? [() => browser.bends.importAllBoosts(browser)] : []),
+    ...(chosen.some((c) => c.source === 'arc-boosts') ? [() => browser.bends.boosts.bringAll(browser)] : []),
     ...chosen.filter((c) => c.source === 'zen').map((c) => () => importZen(browser, c.path)),
     ...chosen.filter((c) => c.source === 'chromium').map((c) => () => importChromiumSpace(browser, c))
   ]
@@ -399,7 +399,7 @@ async function importArc(browser: Browser, path?: string, profiles?: Set<string>
   const parts = [plural(added.spaces.length, 'space'), plural(pinned, 'pinned tab'), plural(favorites, 'favorite')]
   if (src.userData) parts.push(plural(visits, 'history entry', 'history entries'))
   let summary = `Imported ${list(parts)} from Arc`
-  if (!profiles) void browser.bends.offerBoosts(browser)
+  if (!profiles) void browser.bends.boosts.offer(browser)
   if (failed.length) summary += ` (couldn't read history of ${list(failed)}; quit Arc and import again)`
   return summary
 }

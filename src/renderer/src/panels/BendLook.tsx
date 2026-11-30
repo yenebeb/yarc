@@ -1,6 +1,7 @@
 import { BEND_CASES, FONTS, fontWithFallbacks, ZOOM, type BendCase, type BendLook as Look, type BendWash } from '../../../shared/bends'
 import { cx, isMac } from '../api'
 import { Icon } from '../icons'
+import { Switch } from './bend-controls'
 import type { BendEdit } from './BendEditor'
 
 const CASE_LABELS: Record<BendCase, string> = { none: 'As written', lowercase: 'lower', uppercase: 'UPPER', capitalize: 'Title' }
@@ -10,15 +11,6 @@ const APPEARANCES: { value: Look['appearance']; label: string }[] = [
   { value: 'dark', label: 'Dark' }
 ]
 const NEW_WASH: BendWash = { main: '#2f6b52', second: '#d9a441', amount: 0, flip: false, sparePhotos: true }
-
-export function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <label className="bend-line">
-      <span>{label}</span>
-      <input type="checkbox" role="switch" className="bend-switch" aria-label={label} checked={on} onChange={(event) => onChange(event.target.checked)} />
-    </label>
-  )
-}
 
 function Slider({ label, min, max, value, onChange }: { label: string; min: number; max: number; value: number; onChange: (value: number) => void }) {
   return (
@@ -33,7 +25,8 @@ export function BendLook({ edit }: { edit: BendEdit }) {
   const { look } = edit.bend
   const set = (changes: Partial<Look>) => edit.change({ look: { ...look, ...changes } })
   const wash = look.wash ?? NEW_WASH
-  const setWash = (changes: Partial<BendWash>) => set({ wash: { ...wash, amount: wash.amount || 0.5, ...changes } })
+  const setWash = (changes: Partial<BendWash>) => set({ wash: { ...wash, ...changes } })
+  const pickColour = (changes: Partial<BendWash>) => setWash({ amount: wash.amount || 0.5, follow: undefined, ...changes })
   const zoom = look.zoom ?? 100
   const setZoom = (percent: number) => set({ zoom: Math.min(ZOOM.max, Math.max(ZOOM.min, percent)) })
   const letterCase = look.case ?? 'none'
@@ -53,11 +46,11 @@ export function BendLook({ edit }: { edit: BendEdit }) {
       <section className="bend-group">
         <span className="bend-label">Colour</span>
         <div className="bend-line">
-          <input type="color" className="bend-swatch" aria-label="Main colour" value={wash.main} onChange={(event) => setWash({ main: event.target.value, follow: undefined })} />
-          <input type="color" className="bend-swatch" aria-label="Second colour" value={wash.second} onChange={(event) => setWash({ second: event.target.value, follow: undefined })} />
+          <input type="color" className="bend-swatch" aria-label="Main colour" value={wash.main} onChange={(event) => pickColour({ main: event.target.value })} />
+          <input type="color" className="bend-swatch" aria-label="Second colour" value={wash.second} onChange={(event) => pickColour({ second: event.target.value })} />
           <label className="bend-amount">
             <span>Amount</span>
-            <input type="range" aria-label="Amount" min={0} max={100} value={Math.round(wash.amount * 100)} onChange={(event) => set({ wash: { ...wash, amount: Number(event.target.value) / 100 } })} />
+            <input type="range" aria-label="Amount" min={0} max={100} value={Math.round(wash.amount * 100)} onChange={(event) => setWash({ amount: Number(event.target.value) / 100 })} />
           </label>
         </div>
         <Switch label="Leave photos and video alone" on={wash.sparePhotos} onChange={(sparePhotos) => setWash({ sparePhotos })} />
@@ -85,7 +78,7 @@ export function BendLook({ edit }: { edit: BendEdit }) {
             <button className="icon-btn" title="Smaller text" disabled={zoom <= ZOOM.min} onClick={() => setZoom(zoom - ZOOM.step)}>
               <Icon name="minus" />
             </button>
-            <span aria-label="Text size">{zoom}%</span>
+            <output aria-label="Text size">{zoom}%</output>
             <button className="icon-btn" title="Larger text" disabled={zoom >= ZOOM.max} onClick={() => setZoom(zoom + ZOOM.step)}>
               <Icon name="plus" />
             </button>

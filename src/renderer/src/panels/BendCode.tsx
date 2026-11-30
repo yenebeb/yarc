@@ -1,18 +1,18 @@
 import { useRef, useState } from 'react'
 import type { BendEditing } from '../../../shared/bend-views'
 import { ANY_HOST, lineCount, RUN_AT, type BendScript, type RunAt } from '../../../shared/bends'
-import { cx, dispatch, isMac } from '../api'
+import { cx, isMac } from '../api'
 import { Icon } from '../icons'
 import type { BendEdit } from './BendEditor'
-import { Switch } from './BendLook'
+import { Switch } from './bend-controls'
 import { PICK_FOR_STYLES } from './BendZap'
+import './bend-code.css'
 
 type Part = 'styles' | 'script'
 
 const RUNS: Record<RunAt, string> = { start: 'Before the page’s own scripts', ready: 'When the page is ready', idle: 'When the page has finished loading' }
 const HERE = isMac ? 'this Mac' : 'this computer'
 
-/** A plain text field with line numbers beside it; Tab types two spaces instead of leaving the field. */
 export function CodeField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   const gutter = useRef<HTMLDivElement>(null)
   const lines = Math.max(lineCount(value), value.split('\n').length, 8)
@@ -71,19 +71,22 @@ function ScriptConsole({ editing }: { editing: BendEditing }) {
 }
 
 function Script({ edit }: { edit: BendEdit }) {
-  const { bend, editing, change } = edit
-  const script = bend.script
+  const { bend, editing, change, tell } = edit
+  const [draft, setDraft] = useState<BendScript>(bend.script ?? { code: '', runAt: 'ready', on: true })
+  const script = bend.script ?? draft
+  // A Bend holds a script only once there is code in it; what is typed or chosen before that is kept here.
   const set = (changes: Partial<BendScript>) => {
-    const next = { code: '', runAt: 'ready' as RunAt, on: true, ...script, ...changes }
+    const next = { ...script, ...changes }
+    setDraft(next)
     change({ script: next.code.trim() ? next : undefined })
   }
   return (
     <>
-      <CodeField label="Script" value={script?.code ?? ''} onChange={(code) => set({ code })} />
+      <CodeField label="Script" value={script.code} onChange={(code) => set({ code })} />
       <div className="bend-line bend-fact">
         <span>Runs</span>
         <span className="bend-select">
-          <select aria-label="When the script runs" value={script?.runAt ?? 'ready'} onChange={(event) => set({ runAt: event.target.value as RunAt })}>
+          <select aria-label="When the script runs" value={script.runAt} onChange={(event) => set({ runAt: event.target.value as RunAt })}>
             {RUN_AT.map((when) => (
               <option key={when} value={when}>
                 {RUNS[when]}
@@ -100,14 +103,13 @@ function Script({ edit }: { edit: BendEdit }) {
           <span className="bend-sub">It can read and change this page. It can’t reach YARC, your files, your extensions or the site’s own scripts.</span>
         </div>
       </div>
-      {script && <Switch label={`Run this script on ${HERE}`} on={editing.script === 'on'} onChange={(on) => dispatch({ type: 'bend', op: 'scriptHere', id: bend.id, on })} />}
-      {script && <ScriptConsole editing={editing} />}
+      {bend.script && <Switch label={`Run this script on ${HERE}`} on={editing.script === 'on'} onChange={(on) => tell({ op: 'scriptHere', id: bend.id, on })} />}
+      {bend.script && <ScriptConsole editing={editing} />}
     </>
   )
 }
 
-/** A shared Bend's styles load nothing from other sites until the user allows a host by name. */
-function Network({ edit }: { edit: BendEdit }) {
+function AllowedHosts({ edit }: { edit: BendEdit }) {
   const { bend, editing, change } = edit
   const allowed = bend.network.filter((host) => host !== ANY_HOST)
   if (bend.network.includes(ANY_HOST) || (!editing.blockedHosts.length && !allowed.length)) return null
@@ -136,7 +138,7 @@ function Network({ edit }: { edit: BendEdit }) {
 }
 
 export function BendCode({ edit }: { edit: BendEdit }) {
-  const { bend, editing, change, mode, show } = edit
+  const { bend, editing, change, tell, mode, show } = edit
   const [part, setPart] = useState<Part>(!bend.css.trim() && bend.script ? 'script' : 'styles')
   return (
     <>
@@ -155,14 +157,14 @@ export function BendCode({ edit }: { edit: BendEdit }) {
             Pick a selector
           </button>
         )}
-        <button className="btn" onClick={() => dispatch({ type: 'bend', op: 'openOutside', id: bend.id, file: part === 'styles' ? 'style' : 'script' })}>
+        <button className="btn" onClick={() => tell({ op: 'openOutside', id: bend.id, file: part === 'styles' ? 'style' : 'script' })}>
           <Icon name="external" />
           Open in your editor
         </button>
       </div>
       {editing.outside && <span className="bend-sub">Its files are open for another editor. YARC applies each save.</span>}
       {part === 'styles' ? <CodeField label="Styles" value={bend.css} onChange={(css) => change({ css })} /> : <Script edit={edit} />}
-      {part === 'styles' && <Network edit={edit} />}
+      {part === 'styles' && <AllowedHosts edit={edit} />}
     </>
   )
 }
