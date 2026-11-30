@@ -84,14 +84,26 @@ test('a Bend edited on one computer after the other deleted it is back: the newe
   assert.deepEqual(names(laptop), ['Kept after all'])
 })
 
-test('a computer whose YARC is from before Bends can’t delete them: what it writes over a Bend is not a deletion, and the Bend is written back', () => {
+test('a computer whose YARC is from before Bends can’t delete them: what it writes over a Bend is not a deletion, and the Bend stays as it was', () => {
   const laptop = computer('laptop', [calm])
   const first = sync(laptop, [], 1)
   // An older YARC finds no Bends of its own, so it takes the record for something it deleted.
   const fromOlderYarc: SidebarMap = { ...first, 'bend/calm': { time: 10, device: 'older-yarc', value: null } }
   const second = sync(laptop, [fromOlderYarc], 20)
   assert.deepEqual(names(laptop), ['Calm Trailhead'])
-  assert.deepEqual(second['bend/calm'], { time: 20.5, device: 'laptop', value: calm })
+  assert.deepEqual(second['bend/calm'], { time: 1, device: 'laptop', value: calm })
+})
+
+test('a computer whose YARC is from before Bends can’t bring a deleted Bend back to one that missed the deletion', () => {
+  const laptop = computer('laptop', [calm])
+  const desktop = computer('desktop')
+  const desktopFirst = sync(desktop, [sync(laptop, [], 1)], 2)
+  laptop.bends = []
+  const deleted = sync(laptop, [desktopFirst], 10)
+  const fromOlderYarc: SidebarMap = { 'bend/calm': { time: 15, device: 'older-yarc', value: null } }
+  const desktopAfter = sync(desktop, [deleted, fromOlderYarc], 20)
+  assert.deepEqual(desktop.bends, [])
+  assert.deepEqual(desktopAfter['bend/calm'].value, { gone: true })
 })
 
 test('a Bend record this version can’t read is another computer’s to keep: not applied, not deleted, not written over', () => {

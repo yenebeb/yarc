@@ -95,12 +95,12 @@ export class BendStore {
     const folder = this.folder(bend.id)
     mkdirSync(folder, { recursive: true, mode: 0o700 })
     const { css, script, ...rest } = bend
-    this.seen.set(bend.id, { css, code: script?.code ?? '' })
     writeFileAtomic(join(folder, BEND), JSON.stringify({ ...rest, ...(script ? { script: { runAt: script.runAt, on: script.on } } : {}) }, null, 2))
     if (readText(join(folder, STYLE)) !== css) writeFileAtomic(join(folder, STYLE), css)
     if (script) {
       if (readText(join(folder, SCRIPT)) !== script.code) writeFileAtomic(join(folder, SCRIPT), script.code)
     } else rmSync(join(folder, SCRIPT), { force: true })
+    this.seen.set(bend.id, { css, code: script?.code ?? '' })
   }
 
   /**

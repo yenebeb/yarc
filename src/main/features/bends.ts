@@ -360,7 +360,7 @@ export class Bends implements BendHost {
     const before = this.library.get(String(given?.id))
     const edited = before && validBend({ ...before, ...given })
     if (!edited || !before) return
-    const ranHere = !!before.script && this.scriptState(before) !== 'off'
+    const ranHere = !!before.script?.on && this.local.scripts[before.id] === this.approvalOf(before)
     this.put({ ...edited, from: before.from, order: before.order })
     const kept = this.library.get(edited.id)!
     // The edit is the user's own, so the yes moves with it.
@@ -419,7 +419,7 @@ export class Bends implements BendHost {
   }
 
   private zapSomething(browser: Browser): void {
-    const here = this.forPage(browser).filter((bend) => bend.on && !bend.sites.includes(EVERY_SITE))
+    const here = this.forPage(browser).filter((bend) => bend.on && !bend.sites.includes(EVERY_SITE) && (!bend.when.spaces.length || bend.when.spaces.includes(browser.space.id)))
     const url = browser.activeTab()?.wc.getURL() ?? ''
     if (!bendable(url)) return browser.toast('Open a web page to zap part of it')
     this.edit(browser, (here[here.length - 1] ?? this.create(browser)).id, 'zap', true)

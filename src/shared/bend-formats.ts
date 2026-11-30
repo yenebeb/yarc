@@ -77,32 +77,32 @@ function sitesOfBlock(conditions: string): string[] | undefined {
 }
 
 /**
- * One Bend per set of sites the style names, so a block's rules stay on its own sites; styles outside every block are for every site.
- * A block whose condition can't be kept is left out, never widened.
+ * One Bend per run of the style with the same sites, in the style's order so later rules still win; styles outside every block are
+ * for every site. A block whose condition can't be kept is left out, never widened.
  */
 export function fromUserCss(text: string, newId: () => string, fallbackName: string): Bend[] {
-  const bySites = new Map<string, { sites: string[]; bodies: string[] }>()
+  const chunks: { sites: string[]; bodies: string[] }[] = []
   const add = (sites: string[], body: string) => {
     if (!body.trim()) return
-    const group = bySites.get(sites.join()) ?? { sites, bodies: [] }
-    group.bodies.push(body.trim())
-    bySites.set(sites.join(), group)
+    const last = chunks[chunks.length - 1]
+    if (last?.sites.join() === sites.join()) last.bodies.push(body.trim())
+    else chunks.push({ sites, bodies: [body.trim()] })
   }
-  let outside = ''
+  const addOutside = (body: string) => add([EVERY_SITE], body.replace(/\/\*\s*==UserStyle==[\s\S]*?==\/UserStyle==\s*\*\//, ''))
   let at = 0
   for (const match of text.matchAll(/@-moz-document\s+([^{]+)\{/g)) {
     if (match.index < at) continue
     const open = match.index + match[0].length - 1
     const close = blockEnd(text, open)
     const sites = sitesOfBlock(match[1])
+    addOutside(text.slice(at, match.index))
     if (sites) add(sites, text.slice(open + 1, close))
-    outside += text.slice(at, match.index)
     at = close + 1
   }
-  add([EVERY_SITE], (outside + text.slice(at)).replace(/\/\*\s*==UserStyle==[\s\S]*?==\/UserStyle==\s*\*\//, ''))
+  addOutside(text.slice(at))
   const name = metadata(text, 'name')[0] ?? fallbackName
   const by = metadata(text, 'author')[0] ?? ''
-  return [...bySites.values()].flatMap(({ sites, bodies }) => shared(newId(), bySites.size > 1 ? `${name} (${bendSites({ sites })})` : name, by, sites, { css: bodies.join('\n\n') }) ?? [])
+  return chunks.flatMap(({ sites, bodies }) => shared(newId(), chunks.length > 1 ? `${name} (${bendSites({ sites })})` : name, by, sites, { css: bodies.join('\n\n') }) ?? [])
 }
 
 /** A userscript, as Tampermonkey and others read it. It runs here without their `GM_` functions: a Bend's script gets the page and nothing more. */

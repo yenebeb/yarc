@@ -67,9 +67,18 @@ export function newer(one: SidebarEntry | undefined, other: SidebarEntry): boole
   return !one || other.time > one.time || (other.time === one.time && other.device > one.device)
 }
 
+/** Only a YARC from before Bends writes `null` over a Bend, so it never wins over what a computer that knows Bends wrote: a deleted Bend stays deleted, a live one stays. */
+const overwrittenBend = (key: string, entry: SidebarEntry | undefined): boolean => isBend(key) && entry?.value === null
+
 export function mergeMaps(...maps: SidebarMap[]): SidebarMap {
   const merged: SidebarMap = {}
-  for (const map of maps) for (const [key, entry] of Object.entries(map)) if (newer(merged[key], entry)) merged[key] = entry
+  for (const map of maps) {
+    for (const [key, entry] of Object.entries(map)) {
+      const kept = merged[key]
+      const wins = !kept || (overwrittenBend(key, kept) === overwrittenBend(key, entry) ? newer(kept, entry) : overwrittenBend(key, kept))
+      if (wins) merged[key] = entry
+    }
+  }
   return merged
 }
 

@@ -64,14 +64,20 @@ test('a user style without sites is for every site, and one without a name takes
   assert.equal(toUserCss({ ...calm, sites: ['*'] }).includes('@-moz-document'), false)
 })
 
-test('each block of a user style stays on its own sites: one Bend per set of sites, and what is outside every block is for every site', () => {
+test('each block of a user style stays on its own sites, in the style’s order, and what is outside every block is for every site', () => {
   const style = '/* ==UserStyle==\n@name Tidy\n==/UserStyle== */\n:root { --gap: 4px }\n@-moz-document domain("one.test") { .promo { display: none } }\n@-moz-document domain("two.test") { main { display: none } }\n@-moz-document domain("one.test") { h1 { color: teal } }'
   const bends = fromUserCss(style, newId, 'tidy')
   assert.deepEqual(bends.map((bend) => [bend.name, bend.sites, bend.css]), [
-    ['Tidy (one.test)', ['one.test'], '.promo { display: none }\n\nh1 { color: teal }'],
+    ['Tidy (Every site)', ['*'], ':root { --gap: 4px }'],
+    ['Tidy (one.test)', ['one.test'], '.promo { display: none }'],
     ['Tidy (two.test)', ['two.test'], 'main { display: none }'],
-    ['Tidy (Every site)', ['*'], ':root { --gap: 4px }']
+    ['Tidy (one.test)', ['one.test'], 'h1 { color: teal }']
   ])
+})
+
+test('a site’s block after a rule for every site stays after it, so the later rule still wins', () => {
+  const bends = fromUserCss('main { display: none }\n@-moz-document domain("one.test") { main { display: block } }', newId, 'tidy')
+  assert.deepEqual(bends.map((bend) => bend.sites), [['*'], ['one.test']])
 })
 
 test('a block for sites a Bend can’t name, such as a pattern, is left out and never widened to every site', () => {
