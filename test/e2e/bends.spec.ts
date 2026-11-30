@@ -236,10 +236,20 @@ test('a script arrives off, is read in the editor before it is turned on, then r
 
 test('a script that changes outside this computer’s editor is off again, and one that fails three loads running pauses itself', async () => {
   const bend = await bendNamed('Calm test site')
-  await app.evaluate((_electron, id) => {
-    const bends = (globalThis as any).arcBrowser.bends
-    bends.takeSynced({ [`bend/${id}`]: { time: Date.now(), device: 'another-computer', value: { ...bends.get(id), script: { code: 'throw new Error("changed elsewhere")', runAt: 'ready', on: true } } } }, {})
-  }, bend.id)
+  const arrives = (changes: object) =>
+    app.evaluate(
+      (_electron, [id, changed]) => {
+        const bends = (globalThis as any).arcBrowser.bends
+        bends.takeSynced({ [`bend/${id}`]: { time: Date.now(), device: 'another-computer', value: { ...bends.get(id), ...changed } } }, {})
+      },
+      [bend.id, changes] as const
+    )
+  expect(await scriptState(bend.id)).toBe('on')
+  await arrives({ sites: [...bend.sites, 'bank.test'] })
+  expect(await scriptState(bend.id), 'the same script, now for one more site').toBe('off')
+  await arrives({ sites: bend.sites })
+  expect(await scriptState(bend.id), 'a yes that was taken back doesn’t return with the old Bend').toBe('off')
+  await arrives({ script: { code: 'throw new Error("changed elsewhere")', runAt: 'ready', on: true } })
   expect(await scriptState(bend.id)).toBe('off')
 
   await dispatch({ type: 'bend', op: 'scriptHere', id: bend.id, on: true })

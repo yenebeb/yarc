@@ -69,8 +69,8 @@ const skipSpace = (css: string, at: number): number => {
 
 /** The other site `target` loads from: undefined for the page's own site, a data: URL or a `#fragment`; '' when it can't be told. */
 export function remoteHost(target: string): string | undefined {
-  // Browsers drop tabs and line breaks from a URL and read a backslash as a slash.
-  const address = target.replace(/[\t\n\r]/g, '').trim().replace(/\\/g, '/')
+  // Browsers drop tabs and line breaks from a URL, cut control characters and spaces off its ends, and read a backslash as a slash.
+  const address = target.replace(/[\t\n\r]/g, '').replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '').replace(/\\/g, '/')
   if (/^data:/i.test(address) || address.startsWith('#')) return undefined
   const absolute = address.startsWith('//') ? `https:${address}` : /^[a-z][a-z0-9+.-]*:/i.test(address) ? address : undefined
   if (!absolute) return undefined
@@ -80,7 +80,9 @@ export function remoteHost(target: string): string | undefined {
 const allowed = (host: string, hosts: readonly string[]): boolean => !!host && hosts.some((known) => host === known || host.endsWith(`.${known}`))
 
 /** `css` with every `url()`, `@import` and URL string that loads from a host outside `hosts` pointed at nothing. `removed`: those hosts. */
-export function withoutNetwork(css: string, hosts: readonly string[]): { css: string; removed: string[] } {
+export function withoutNetwork(styles: string, hosts: readonly string[]): { css: string; removed: string[] } {
+  // As a browser reads a stylesheet: every kind of line break is a line feed, which is also what ends an unclosed string.
+  const css = styles.replace(/\r\n?|\f/g, '\n')
   const removed = new Set<string>()
   const blocked = (target: string): boolean => {
     const host = remoteHost(target)

@@ -9,6 +9,8 @@ interface FrameBends {
 }
 
 let insertedStyle: string | undefined
+/** Scripts waiting for the page to be ready or idle, by Bend id; each entry calls its wait off. */
+const waiting = new Map<string, () => void>()
 
 function restyle(css: string): void {
   const next = css ? webFrame.insertCSS(css, { cssOrigin: 'user' }) : undefined
@@ -24,10 +26,21 @@ function run(script: FrameBends['scripts'][number]): void {
 }
 
 function schedule(script: FrameBends['scripts'][number]): void {
-  const whenIdle = () => (window.requestIdleCallback ?? setTimeout)(() => run(script))
-  if (script.runAt === 'start') run(script)
-  else if (script.runAt === 'ready') document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', () => run(script), { once: true }) : run(script)
+  let calledOff = false
+  const start = () => {
+    waiting.delete(script.id)
+    if (!calledOff) run(script)
+  }
+  const whenIdle = () => (window.requestIdleCallback ?? setTimeout)(start)
+  waiting.set(script.id, () => (calledOff = true))
+  if (script.runAt === 'start') start()
+  else if (script.runAt === 'ready') document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start, { once: true }) : start()
   else document.readyState === 'complete' ? whenIdle() : window.addEventListener('load', whenIdle, { once: true })
+}
+
+/** A Bend switched off, deleted or no longer allowed to run before its script's moment came: the script never starts. */
+function callOffAllBut(served: FrameBends['scripts']): void {
+  for (const [id, callOff] of waiting) if (!served.some((script) => script.id === id)) callOff()
 }
 
 const ask = (): Promise<FrameBends | null> => ipcRenderer.invoke(PAGE_IPC.bends, location.href)
@@ -35,6 +48,7 @@ const ask = (): Promise<FrameBends | null> => ipcRenderer.invoke(PAGE_IPC.bends,
 function take(bends: FrameBends | null, firstAnswer: boolean): void {
   restyle(bends?.css ?? '')
   if (firstAnswer) for (const script of bends?.scripts ?? []) schedule(script)
+  else callOffAllBut(bends?.scripts ?? [])
 }
 
 const visible = (element: Element): boolean => {

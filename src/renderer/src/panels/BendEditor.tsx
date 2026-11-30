@@ -8,6 +8,7 @@ import { BendCode } from './BendCode'
 import { SpaceChoiceRow } from './BendImport'
 import { BendLook } from './BendLook'
 import { BendWhen } from './BendWhen'
+import { holdToSeeOriginal } from './BendsPopover'
 import { BendZap, ZapPicker } from './BendZap'
 import './bends.css'
 
@@ -99,7 +100,6 @@ function Editor({ state, editing, mode, close }: { state: AppState; editing: Ben
     return () => observer.disconnect()
   }, [])
 
-  const holdOriginal = (show: boolean) => () => dispatch({ type: 'bend', op: 'original', show })
   return (
     <div className={cx('bend-layer', mode.picking && 'picking')}>
       {mode.picking && <ZapPicker edit={edit} page={pageInOverlay(state)} />}
@@ -112,7 +112,7 @@ function Editor({ state, editing, mode, close }: { state: AppState; editing: Ben
             <input className="bend-name" aria-label="Name" value={bend.name} spellCheck={false} onChange={(event) => change({ name: event.target.value })} />
             <span className="bend-sub">{whereItApplies(bend, state)}</span>
           </div>
-          <button className="icon-btn" title="Hold to see the original page" onMouseDown={holdOriginal(true)} onMouseUp={holdOriginal(false)} onMouseLeave={holdOriginal(false)}>
+          <button className="icon-btn" title="Hold to see the original page" {...holdToSeeOriginal()}>
             <Icon name="eye" />
           </button>
           <button className="icon-btn" title="More" onClick={() => dispatch({ type: 'bend', op: 'menu', id: bend.id })}>

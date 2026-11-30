@@ -1,4 +1,5 @@
 import { BrowserWindow, dialog, shell, type WebContents } from 'electron'
+import { execFile } from 'node:child_process'
 import { externalLinkInfo } from './external-link-info'
 
 const alwaysAllowed = new Set<string>()
@@ -7,8 +8,24 @@ const asking = new Set<number>()
 const cancelledAt = new Map<string, number>()
 const CANCEL_QUIET_MS = 30_000
 
-/** Opens a file of YARC's own in whatever program the system uses for it. Resolves to what went wrong, or ''. */
-export const openInItsEditor = (file: string): Promise<string> => shell.openPath(file)
+export interface OpenedForEditing {
+  /** The file was only shown in its folder, for the user to open with an editor of their choice. */
+  shownInFolder: boolean
+  problem: string
+}
+
+/**
+ * A file of YARC's own, for editing. Never a script through the system's default action: on Windows that is Windows Script Host,
+ * which runs a .js file with the user's whole account. macOS has "open in a text editor"; elsewhere a script is shown in its folder.
+ */
+export function openForEditing(file: string): Promise<OpenedForEditing> {
+  if (!/\.js$/i.test(file)) return shell.openPath(file).then((problem) => ({ shownInFolder: false, problem }))
+  if (process.platform !== 'darwin') {
+    shell.showItemInFolder(file)
+    return Promise.resolve({ shownInFolder: true, problem: '' })
+  }
+  return new Promise((resolve) => execFile('open', ['-t', file], (failed) => resolve({ shownInFolder: false, problem: failed?.message ?? '' })))
+}
 
 export async function openExternalLink(from: WebContents, url: string, userActivated = false): Promise<void> {
   const info = externalLinkInfo(url, from.isDestroyed() ? '' : from.getURL())

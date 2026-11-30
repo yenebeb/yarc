@@ -69,11 +69,20 @@ function Order({ edit }: { edit: BendEdit }) {
   const { bend, editing } = edit
   const [dragged, setDragged] = useState<string>()
   if (editing.order.length < 2) return null
+  const ids = editing.order.map((other) => other.id)
   const moveBefore = (target: string) => {
     if (!dragged || dragged === target) return
-    const ids = editing.order.map((other) => other.id).filter((id) => id !== dragged)
-    ids.splice(ids.indexOf(target), 0, dragged)
-    dispatch({ type: 'bend', op: 'order', ids })
+    const others = ids.filter((id) => id !== dragged)
+    others.splice(others.indexOf(target), 0, dragged)
+    dispatch({ type: 'bend', op: 'order', ids: others })
+  }
+  const moveBy = (id: string, steps: -1 | 1) => {
+    const from = ids.indexOf(id)
+    const to = from + steps
+    if (to < 0 || to >= ids.length) return
+    const moved = [...ids]
+    moved.splice(to, 0, ...moved.splice(from, 1))
+    dispatch({ type: 'bend', op: 'order', ids: moved })
   }
   return (
     <section className="bend-group tight">
@@ -83,6 +92,14 @@ function Order({ edit }: { edit: BendEdit }) {
           key={other.id}
           className={cx('bend-site bend-order', other.id === bend.id && 'chosen')}
           data-bend={other.id}
+          tabIndex={0}
+          role="listitem"
+          aria-label={`${other.name}, ${index + 1} of ${ids.length}. Alt and the arrow keys move it.`}
+          onKeyDown={(event) => {
+            if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
+            event.preventDefault()
+            moveBy(other.id, event.key === 'ArrowUp' ? -1 : 1)
+          }}
           draggable
           onDragStart={() => setDragged(other.id)}
           onDragEnd={() => setDragged(undefined)}
@@ -94,7 +111,7 @@ function Order({ edit }: { edit: BendEdit }) {
           <span className="bend-sub">{other.id === bend.id ? 'This Bend' : other.sites}</span>
         </div>
       ))}
-      <span className="bend-sub">Where two Bends disagree, the lower one wins. Drag to reorder.</span>
+      <span className="bend-sub">Where two Bends disagree, the lower one wins. Drag to reorder, or press Alt with ↑ or ↓.</span>
     </section>
   )
 }

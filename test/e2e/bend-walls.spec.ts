@@ -42,7 +42,8 @@ const askAs = (asker: 'page' | 'sidebar', claimedAddress?: string) =>
     [PAGE_IPC.bends, asker, claimedAddress] as const
   )
 
-const typeOf = (...names: string[]) => `{ ${names.map((name) => `${JSON.stringify(name)}: typeof ${name}`).join(', ')} }`
+/** `names` are identifiers written in this file, so they go into the script as they are. */
+const typeOf = (...names: string[]) => `{ ${names.map((name) => `${name}: typeof ${name}`).join(', ')} }`
 
 test('wall 1, the page’s process: the script has no Node, no files and no system', async () => {
   await bendWithScript('wall-one', [site()], `document.documentElement.setAttribute('data-wall-one', JSON.stringify(${typeOf('require', 'process', 'module', 'Buffer', 'global', '__dirname')}))`)

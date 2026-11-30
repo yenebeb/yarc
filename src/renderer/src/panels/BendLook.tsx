@@ -53,8 +53,8 @@ export function BendLook({ edit }: { edit: BendEdit }) {
       <section className="bend-group">
         <span className="bend-label">Colour</span>
         <div className="bend-line">
-          <input type="color" className="bend-swatch" aria-label="Main colour" value={wash.main} onChange={(event) => setWash({ main: event.target.value })} />
-          <input type="color" className="bend-swatch" aria-label="Second colour" value={wash.second} onChange={(event) => setWash({ second: event.target.value })} />
+          <input type="color" className="bend-swatch" aria-label="Main colour" value={wash.main} onChange={(event) => setWash({ main: event.target.value, follow: undefined })} />
+          <input type="color" className="bend-swatch" aria-label="Second colour" value={wash.second} onChange={(event) => setWash({ second: event.target.value, follow: undefined })} />
           <label className="bend-amount">
             <span>Amount</span>
             <input type="range" aria-label="Amount" min={0} max={100} value={Math.round(wash.amount * 100)} onChange={(event) => set({ wash: { ...wash, amount: Number(event.target.value) / 100 } })} />

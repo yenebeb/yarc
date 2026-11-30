@@ -51,16 +51,40 @@ test('a user style carries the zaps, font, case and styles for the Bend’s site
   assert.match(style, /@name {8}Calm Trailhead/)
   assert.match(style, /@-moz-document domain\("trailhead\.test"\), url-prefix\("https:\/\/trailhead\.blog\/stories"\) \{/)
   for (const part of ['aside.trending { display: none !important; }', 'font-family: "Charter"', 'text-transform: lowercase', 'article { max-width: 62ch }']) assert.ok(style.includes(part), part)
-  const back = fromUserCss(style, 'back', 'file name')!
+  const [back, ...more] = fromUserCss(style, newId, 'file name')
+  assert.deepEqual(more, [])
   assert.deepEqual([back.name, back.by, back.sites, back.network], ['Calm Trailhead', 'mossy', ['trailhead.test', 'trailhead.blog/stories'], []])
   assert.ok(back.css.includes('article { max-width: 62ch }') && back.css.includes('aside.trending'))
   assert.equal(back.css.includes('@-moz-document'), false)
 })
 
 test('a user style without sites is for every site, and one without a name takes its file’s', () => {
-  const plain = fromUserCss('body { margin: 0 }', 'plain', 'tidy')!
+  const [plain] = fromUserCss('body { margin: 0 }', newId, 'tidy')
   assert.deepEqual([plain.name, plain.sites, plain.css], ['tidy', ['*'], 'body { margin: 0 }'])
   assert.equal(toUserCss({ ...calm, sites: ['*'] }).includes('@-moz-document'), false)
+})
+
+test('each block of a user style stays on its own sites: one Bend per set of sites, and what is outside every block is for every site', () => {
+  const style = '/* ==UserStyle==\n@name Tidy\n==/UserStyle== */\n:root { --gap: 4px }\n@-moz-document domain("one.test") { .promo { display: none } }\n@-moz-document domain("two.test") { main { display: none } }\n@-moz-document domain("one.test") { h1 { color: teal } }'
+  const bends = fromUserCss(style, newId, 'tidy')
+  assert.deepEqual(bends.map((bend) => [bend.name, bend.sites, bend.css]), [
+    ['Tidy (one.test)', ['one.test'], '.promo { display: none }\n\nh1 { color: teal }'],
+    ['Tidy (two.test)', ['two.test'], 'main { display: none }'],
+    ['Tidy (Every site)', ['*'], ':root { --gap: 4px }']
+  ])
+})
+
+test('a block for sites a Bend can’t name, such as a pattern, is left out and never widened to every site', () => {
+  assert.deepEqual(fromUserCss('@-moz-document regexp("https://example[.]test/.*") { main { display: none } }', newId, 'tidy'), [])
+  const mixed = fromUserCss('@-moz-document domain("one.test"), regexp(".*") { main { display: none } }\n@-moz-document domain("two.test") { p { margin: 0 } }', newId, 'tidy')
+  assert.deepEqual(mixed.map((bend) => bend.sites), [['two.test']])
+})
+
+test('a header is read in the time its length takes, however many empty lines stand before it', () => {
+  const started = performance.now()
+  const [bend] = fromUserCss(`${'\n'.repeat(60_000)}/* ==UserStyle==\n@name Late header\n==/UserStyle== */\nbody { margin: 0 }`, newId, 'tidy')
+  assert.equal(bend.name, 'Late header')
+  assert.ok(performance.now() - started < 1000)
 })
 
 test('a userscript says where and when it runs, and comes back as a Bend with that script', () => {
@@ -76,6 +100,20 @@ test('hiding rules give one line per zap and site, and come back as one Bend per
   const { bends, skipped } = fromHidingRules('! a comment\n[Adblock Plus 2.0]\ntrailhead.test,skyline.test##.promo\ntrailhead.test##aside.trending\n##.cookie-bar\nskyline.test#@#.kept\nexample.com##div:has-text(Sponsored)\n||ads.test^\n', newId)
   assert.deepEqual(bends.map((bend) => [bend.sites, bend.zaps.map((zap) => zap.selector)]), [[['trailhead.test'], ['.promo', 'aside.trending']], [['skyline.test'], ['.promo']], [['*'], ['.cookie-bar']]])
   assert.equal(skipped, 3)
+})
+
+test('a hiding rule that leaves a site out is skipped whole: a Bend can’t say "not there", and hiding it there too would be wrong', () => {
+  const { bends, skipped } = fromHidingRules('example.test,~login.example.test##form\nexample.test##.ad', newId)
+  assert.deepEqual(bends.map((bend) => bend.zaps.map((zap) => zap.selector)), [['.ad']])
+  assert.equal(skipped, 1)
+})
+
+test('a very long list of rules is read quickly, and a site keeps no more zaps than a Bend holds', () => {
+  const rules = Array.from({ length: 80_000 }, (_rule, index) => `busy.test##.ad-${index}`).join('\n')
+  const started = performance.now()
+  const { bends, skipped } = fromHidingRules(rules, newId)
+  assert.ok(performance.now() - started < 2000)
+  assert.deepEqual([bends.length, bends[0].zaps.length, skipped], [1, 500, 79_500])
 })
 
 test('a file’s name says which format it holds', () => {

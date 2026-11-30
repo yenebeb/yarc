@@ -9,8 +9,8 @@ import { ANY_HOST, appliesTo, bendParts, bendSites, cleanSite, EVERY_SITE, lineC
 import { findItem } from '../../shared/tree'
 import type { OverlayMode } from '../../shared/types'
 import type { Browser } from '../browser'
-import { BendStore, scriptHash, type LocalBends } from '../core/bend-store'
-import { openInItsEditor } from '../core/external-links'
+import { BendStore, scriptApproval, type LocalBends } from '../core/bend-store'
+import { openForEditing } from '../core/external-links'
 import { bendable, probeZaps, refreshBends, serveBends, type BendAsk, type BendHost, type ConsoleLine, type PageBends, type ScriptReport } from '../core/page-bends'
 import { zapTargetAt } from '../core/page-scripts'
 import { newId } from '../core/store'
@@ -169,9 +169,9 @@ export class Bends implements BendHost {
     if (this.browser.window?.overlayMode.kind === 'bend-editor') this.browser.emitAll()
   }
 
-  /** On this computer only, and only for the script as it reads now: a script that changes anywhere else is off again. */
+  /** On this computer only, and only for the script as it reads now and where it may run now: a change to either made anywhere else needs a new yes. */
   private runScriptHere(bend: Bend, on: boolean): void {
-    if (on && bend.script) this.local.scripts[bend.id] = scriptHash(bend.script.code)
+    if (on && bend.script) this.local.scripts[bend.id] = scriptApproval(bend)
     else delete this.local.scripts[bend.id]
     delete this.local.failures[bend.id]
     this.store.saveLocal(this.local)
@@ -192,14 +192,15 @@ export class Bends implements BendHost {
   private scriptState(bend: Bend | undefined): ScriptState {
     if (!bend?.script) return 'none'
     if ((this.local.failures[bend.id] ?? 0) >= MAX_FAILURES) return 'paused'
-    return bend.script.on && this.local.scripts[bend.id] === scriptHash(bend.script.code) ? 'on' : 'off'
+    return bend.script.on && this.local.scripts[bend.id] === scriptApproval(bend) ? 'on' : 'off'
   }
 
   /** Has the pages a changed Bend covers, or covered, ask again. */
   private refresh(...changed: (Bend | undefined)[]): void {
     for (const page of this.pages) {
       const url = page.mainFrame.url
-      const touched = !changed.length || changed.some((bend) => bend && (this.shown.get(page)?.includes(bend.id) || matchesSite(bend.sites, url)))
+      // A Bend that reaches into frames may be on a page whose own address it doesn't cover.
+      const touched = !changed.length || changed.some((bend) => bend && (bend.when.frames || this.shown.get(page)?.includes(bend.id) || matchesSite(bend.sites, url)))
       if (touched) refreshBends(page)
     }
   }
@@ -304,7 +305,8 @@ export class Bends implements BendHost {
       const counts = Object.fromEntries(zaps.map((zap, index) => [zap.selector, probed.counts[index] ?? 0]))
       const found = Object.fromEntries(zaps.flatMap((zap, index) => (probed.found[index] ? [[zap.selector, { x: probed.found[index].x * zoom, y: probed.found[index].y * zoom }]] : [])))
       this.counted = { key, at: Date.now(), counts, found }
-      this.noteLost(bends, counts)
+      // An incognito window reads the library and writes nothing, also not what it didn't find.
+      if (!browser.incognito) this.noteLost(bends, counts)
       browser.emitAll()
     })
     return known
@@ -400,17 +402,27 @@ export class Bends implements BendHost {
     const edited = validBend(raw)
     const before = edited && this.library.get(edited.id)
     if (!edited || !before) return
-    const ranHere = this.scriptState(before) !== 'off'
-    this.put({ ...edited, from: before.from, order: before.order })
-    if (edited.script?.code !== before.script?.code && before.script && ranHere) this.runScriptHere(edited, !!edited.script)
+    const ranHere = !!before.script && this.scriptState(before) !== 'off'
+    const kept = { ...edited, from: before.from, order: before.order }
+    this.put(kept)
+    // An edit made on this computer, in YARC or in the user's own editor, is the user's: the yes moves with it.
+    if (ranHere && scriptApproval(kept) !== this.local.scripts[kept.id]) this.runScriptHere(kept, !!kept.script)
+  }
+
+  /** `bend` was just replaced by something that didn't come from this computer's editor: a yes that no longer fits is gone, also if the old script ever comes back. */
+  private takeBackApproval(bend: Bend): void {
+    if (!(bend.id in this.local.scripts) || this.local.scripts[bend.id] === scriptApproval(bend)) return
+    delete this.local.scripts[bend.id]
+    this.store.saveLocal(this.local)
   }
 
   /** `ids`: Bends of one page in the order they should apply; they keep the places they had among all Bends. */
   private reorder(ids: string[]): void {
     const moved = ids.flatMap((id) => this.library.get(id) ?? [])
     const places = moved.map((bend) => bend.order).sort((one, other) => one - other)
-    const distinct = places.map((place, index) => (index && place <= places[index - 1] ? places[index - 1] + 0.001 * index : place))
-    moved.forEach((bend, index) => bend.order !== distinct[index] && this.put({ ...bend, order: distinct[index] }))
+    const rising: number[] = []
+    for (const place of places) rising.push(rising.length && place <= rising[rising.length - 1] ? rising[rising.length - 1] + 0.001 : place)
+    moved.forEach((bend, index) => bend.order !== rising[index] && this.put({ ...bend, order: rising[index] }))
   }
 
   /** What another computer says the Bends are. A script it brings stays off here until it is turned on here. */
@@ -422,6 +434,7 @@ export class Bends implements BendHost {
       if (mine && JSON.stringify(mine) === JSON.stringify(bend)) continue
       if (mine) this.store.keepVersion(mine)
       this.put(bend)
+      this.takeBackApproval(bend)
     }
     for (const bend of this.all()) {
       const spaces = [...new Set(bend.when.spaces.map((id) => links[id] ?? id))]
@@ -458,7 +471,7 @@ export class Bends implements BendHost {
   }
 
   private zapSomething(browser: Browser): void {
-    const here = this.forPage(browser).filter((bend) => !bend.sites.includes(EVERY_SITE))
+    const here = this.forPage(browser).filter((bend) => bend.on && !bend.sites.includes(EVERY_SITE))
     const url = browser.activeTab()?.wc.getURL() ?? ''
     if (!bendable(url)) return browser.toast('Open a web page to zap part of it')
     this.edit(browser, (here[here.length - 1] ?? this.create(browser)).id, 'zap', true)
@@ -491,10 +504,10 @@ export class Bends implements BendHost {
     const text = kind ? await readFile(path, 'utf8').catch(() => undefined) : undefined
     const name = file.replace(/(\.user)?\.[a-z]+$/i, '')
     const tooLarge = (text?.length ?? 0) > LARGEST_FILE
-    const read = !kind || text === undefined || tooLarge ? [] : kind === 'bend' ? [bendFromFile(text, newId())] : kind === 'user.css' ? [fromUserCss(text, newId(), name)] : kind === 'user.js' ? [fromUserJs(text, newId(), name)] : fromHidingRules(text, newId).bends
+    const read = !kind || text === undefined || tooLarge ? [] : kind === 'bend' ? [bendFromFile(text, newId())] : kind === 'user.css' ? fromUserCss(text, newId, name) : kind === 'user.js' ? [fromUserJs(text, newId(), name)] : fromHidingRules(text, newId).bends
     const bends = read.flatMap((bend) => (bend && bendParts(bend) !== NOTHING_YET ? [bend] : []))
     if (!bends.length) return browser.toast(`${file} holds no Bend YARC can read`)
-    this.reviews = bends.map((bend) => ({ bend, file }))
+    this.reviews.push(...bends.map((bend) => ({ bend, file })))
     browser.setOverlay({ kind: 'bend-review' })
   }
 
@@ -509,6 +522,7 @@ export class Bends implements BendHost {
     const host = bend.sites[0] === EVERY_SITE ? '' : (bend.sites[0] ?? '').split('/')[0]
     const visits = host ? browser.profiles.get(browser.space.profileId).history.recent(1, 0, host) : []
     return {
+      id: bend.id,
       name: bend.name,
       by: bend.by,
       site: bendSites(bend),
@@ -523,7 +537,9 @@ export class Bends implements BendHost {
     }
   }
 
-  private answerReview(browser: Browser, add: boolean, spaces: SpaceChoice): void {
+  /** `id`: the Bend the sheet was showing. Another file may have joined the queue since; a yes is only ever for what was read. */
+  private answerReview(browser: Browser, id: string, add: boolean, spaces: SpaceChoice): void {
+    if (this.reviews[0]?.bend.id !== id) return browser.emitSoon()
     const waiting = this.reviews.shift()
     if (waiting && add) {
       const { bend } = waiting
@@ -563,7 +579,10 @@ export class Bends implements BendHost {
     const file = this.store.ensureFile(bend.id, part)
     this.outside.add(bend.id)
     this.store.watch(bend.id, () => this.takeFiles(bend.id))
-    void openInItsEditor(file).then((problem) => problem && browser.toast(`Couldn’t open it: ${problem}`))
+    void openForEditing(file).then(({ shownInFolder, problem }) => {
+      if (problem) browser.toast(`Couldn’t open it: ${problem}`)
+      else if (shownInFolder) browser.toast('Shown in its folder: open it with your editor, and YARC applies each save')
+    })
     browser.emitSoon()
   }
 
@@ -580,7 +599,9 @@ export class Bends implements BendHost {
     const kept = this.store.version(id, version)
     if (!bend || !kept) return
     this.store.keepVersion(bend)
-    this.put({ ...kept, order: bend.order })
+    const earlier = { ...kept, order: bend.order }
+    this.put(earlier)
+    this.takeBackApproval(earlier)
   }
 
   private async scanBoosts(): Promise<ArcBoost[]> {
@@ -613,7 +634,9 @@ export class Bends implements BendHost {
       const bend = boostToBend(boost, kept?.id ?? newId(), order++, kept)
       if (!bend) continue
       if (kept) this.store.keepVersion(kept)
-      this.put({ ...bend, on: kept?.on ?? (keepOnOff ? boost.isActive : true), when: { ...bend.when, spaces: spaces === 'this' ? [(browser.main ?? browser).space.id] : [] } })
+      const fromArc = { ...bend, on: kept?.on ?? (keepOnOff ? boost.isActive : true), when: { ...bend.when, spaces: spaces === 'this' ? [(browser.main ?? browser).space.id] : [] } }
+      this.put(fromArc)
+      this.takeBackApproval(fromArc)
       brought++
     }
     return brought ? `Brought ${plural(brought, 'Boost')} over from Arc` : undefined
@@ -674,7 +697,7 @@ export class Bends implements BendHost {
       case 'importFile':
         return void this.importFile(browser)
       case 'answerReview':
-        return this.answerReview(browser, op.add === true, op.spaces === 'all' ? 'all' : 'this')
+        return this.answerReview(browser, String(op.id), op.add === true, op.spaces === 'all' ? 'all' : 'this')
       case 'export':
         return bend && Object.hasOwn(FILE_KINDS, op.format) ? void this.export(browser, bend, op.format) : undefined
       case 'openOutside':

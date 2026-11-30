@@ -3,7 +3,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
-import { BendStore, scriptHash } from '../../src/main/core/bend-store.ts'
+import { BendStore, scriptApproval } from '../../src/main/core/bend-store.ts'
+import { LARGEST_CODE } from '../../src/shared/bends.ts'
 import { newBend, type Bend } from '../../src/shared/bends.ts'
 
 function storeIn(context: TestContext): { store: BendStore; dir: string } {
@@ -71,7 +72,31 @@ test('the last twenty versions are kept, newest first, and one that changed noth
 test('what stays on this computer is kept beside the Bends, not in them', (context) => {
   const { store, dir } = storeIn(context)
   assert.deepEqual(store.local(), { scripts: {}, lost: {}, failures: {} })
-  store.saveLocal({ scripts: { calm: scriptHash('next()') }, lost: { calm: { '.gone': 5 } }, failures: {} })
-  assert.deepEqual(new BendStore(dir).local().scripts, { calm: scriptHash('next()') })
+  store.saveLocal({ scripts: { calm: scriptApproval(calm) }, lost: { calm: { '.gone': 5 } }, failures: {} })
+  assert.deepEqual(new BendStore(dir).local().scripts, { calm: scriptApproval(calm) })
   assert.deepEqual(store.load(), [])
+})
+
+test('styles or a script another editor made too large are not taken, and the files are left as they are', (context) => {
+  const { store, dir } = storeIn(context)
+  store.save(calm)
+  const tooLarge = `/* ${'x'.repeat(LARGEST_CODE)} */`
+  writeFileSync(join(dir, 'calm', 'style.css'), tooLarge)
+  assert.equal(store.read('calm'), undefined)
+  assert.equal(readFileSync(join(dir, 'calm', 'style.css'), 'utf8'), tooLarge)
+  writeFileSync(join(dir, 'calm', 'style.css'), 'p { margin: 0 }')
+  writeFileSync(join(dir, 'calm', 'script.js'), `// ${'x'.repeat(LARGEST_CODE)}`)
+  assert.equal(store.read('calm'), undefined)
+})
+
+test('turning a script on agrees to that script, on those sites, under those conditions: a change to any of them is another script to agree to', () => {
+  const agreed = scriptApproval(calm)
+  const script = calm.script!
+  assert.equal(scriptApproval({ ...calm, name: 'Renamed', css: 'p {}', look: { zoom: 120 } } as Bend), agreed)
+  assert.notEqual(scriptApproval({ ...calm, script: { ...script, code: 'other()' } }), agreed)
+  assert.notEqual(scriptApproval({ ...calm, script: { ...script, runAt: 'start' } }), agreed)
+  assert.notEqual(scriptApproval({ ...calm, sites: ['trailhead.test', 'bank.test'] }), agreed)
+  assert.notEqual(scriptApproval({ ...calm, when: { ...calm.when, frames: true } }), agreed)
+  assert.notEqual(scriptApproval({ ...calm, when: { ...calm.when, incognito: true } }), agreed)
+  assert.notEqual(scriptApproval({ ...calm, when: { ...calm.when, spaces: ['work'] } }), agreed)
 })

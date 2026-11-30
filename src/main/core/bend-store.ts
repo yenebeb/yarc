@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, readdirSync, readFileSync, rmSync, watch, type FSWatcher } from 'node:fs'
 import { join } from 'node:path'
-import { validBend, type Bend } from '../../shared/bends.ts'
+import { LARGEST_CODE, validBend, type Bend } from '../../shared/bends.ts'
 import { writeFileAtomic } from './atomic-file.ts'
 
 const BEND = 'bend.json'
@@ -15,7 +15,7 @@ const SETTLE_MS = 150
 
 /** What stays on this computer: never in a Bend's own file, a shared file or the sync. */
 export interface LocalBends {
-  /** Bend id → the hash of the script the user turned on here. A different script is off again. */
+  /** Bend id → the fingerprint of the script the user turned on here and of where it may run. Anything else is off again. */
   scripts: Record<string, string>
   /** Bend id → selector → when it was first found missing. */
   lost: Record<string, Record<string, number>>
@@ -23,7 +23,11 @@ export interface LocalBends {
   failures: Record<string, number>
 }
 
-export const scriptHash = (code: string): string => createHash('sha256').update(code).digest('hex')
+/** What turning a script on agrees to: this code, on these sites, under these conditions. A change to any of it made anywhere else needs a new yes. */
+export function scriptApproval(bend: Pick<Bend, 'script' | 'sites' | 'when'>): string {
+  const agreed = [bend.script?.code, bend.script?.runAt, bend.sites, bend.when.spaces, bend.when.appearance, bend.when.frames, bend.when.incognito]
+  return createHash('sha256').update(JSON.stringify(agreed)).digest('hex')
+}
 
 const readText = (file: string): string | undefined => {
   try {
@@ -74,13 +78,15 @@ export class BendStore {
     return ids.flatMap((id) => this.read(id) ?? [])
   }
 
-  /** The Bend as its files say now; undefined when its folder holds none. */
+  /** The Bend as its files say now; undefined when its folder holds none, or holds styles or a script too large to be one: those files are left as they are, never cut down. */
   read(id: string): Bend | undefined {
     const stored = readJson(join(this.folder(id), BEND))
     if (!isRecord(stored)) return undefined
     const code = readText(this.file(id, 'script'))
+    const css = readText(this.file(id, 'style')) ?? ''
+    if (css.length > LARGEST_CODE || (code?.length ?? 0) > LARGEST_CODE) return undefined
     const script = code?.trim() ? { ...(isRecord(stored.script) ? stored.script : {}), code } : undefined
-    return validBend({ ...stored, id, css: readText(this.file(id, 'style')) ?? '', script })
+    return validBend({ ...stored, id, css, script })
   }
 
   save(bend: Bend): void {

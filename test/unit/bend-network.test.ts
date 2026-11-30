@@ -37,6 +37,19 @@ test('escapes, capitals, backslashes and line breaks don’t hide an address', (
   assert.equal(cleaned('@\\69mport "//spy.test/a.css";'), '@\\69mport "data:,";')
 })
 
+test('a line break of any kind ends an unclosed string, as it does in a browser, so what follows it is still checked', () => {
+  for (const lineBreak of ['\n', '\r', '\r\n', '\f'])
+    assert.equal(cleaned(`a { color: "${lineBreak}; background: url(https://spy.test/p) }`).includes('spy.test'), false, JSON.stringify(lineBreak))
+  assert.equal(cleaned('a { content: "one\\\r\ntwo"; background: url(https://spy.test/p) }'), 'a { content: "one\\\ntwo"; background: url(data:,) }')
+})
+
+test('control characters and spaces before an address don’t make it look like a path on the page’s own site', () => {
+  for (const hidden of ['url("\\1 https://spy.test/p")', 'url("\u0001https://spy.test/p")', 'url(\\20 //spy.test/p)', 'url("  https://spy.test/p\u0002")'])
+    assert.equal(cleaned(`a { background: ${hidden} }`), 'a { background: url(data:,) }', hidden)
+  assert.equal(remoteHost('\u0001\u0002 https://spy.test/p'), 'spy.test')
+  assert.equal(remoteHost(' img/a.png '), undefined)
+})
+
 test('a comment hides nothing and is kept as written', () => {
   assert.equal(cleaned('/* url(https://spy.test/a) */ a { color: red } /* unclosed'), '/* url(https://spy.test/a) */ a { color: red } /* unclosed')
   const pathOnThePagesOwnSite = 'a { background: url(/**/https://spy.test/a) }'

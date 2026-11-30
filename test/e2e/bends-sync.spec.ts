@@ -17,7 +17,8 @@ test.afterAll(async () => {
 })
 
 const dispatchOn = (computer: ElectronApplication, action: Action) => computer.evaluate((_electron, sent) => (globalThis as any).arcBrowser.dispatch(sent), action)
-const syncNow = (computer: ElectronApplication) => computer.evaluate(() => (globalThis as any).arcBrowser.historySync.passSoon())
+/** Resolves when the pass has finished, not when it was asked for. */
+const syncNow = (computer: ElectronApplication) => computer.evaluate(() => (globalThis as any).arcBrowser.historySync.syncNow())
 const bendsOn = (computer: ElectronApplication): Promise<Bend[]> => computer.evaluate(() => (globalThis as any).arcBrowser.bends.all())
 const spaceIdsOn = (computer: ElectronApplication): Promise<string[]> => computer.evaluate(() => (globalThis as any).arcBrowser.state.spaces.map((space: { id: string }) => space.id))
 const scriptStateOn = (computer: ElectronApplication, id: string): Promise<string> =>

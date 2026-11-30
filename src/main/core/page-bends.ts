@@ -29,7 +29,7 @@ export interface PageBends {
 
 export interface BendAsk {
   page: WebContents
-  /** The address of the page the user is on, also for a frame inside it. */
+  /** The asking frame's own address. */
   url: string
   topFrame: boolean
   /** The first question of a newly loaded page, not one asked again after a change. */
@@ -83,12 +83,12 @@ export function bendable(url: string): boolean {
 
 const withoutFragment = (url: string): string => url.split('#')[0]
 
-function worldOf(bendId: string): number {
-  let world = worlds.get(bendId)
-  if (world === undefined) {
-    world = WORLDS.first + (worlds.size % WORLDS.count)
-    worlds.set(bendId, world)
-  }
+/** Undefined once every world kept for Bends has an owner: a script then doesn't run, because no two Bends ever share a world. */
+function worldOf(bendId: string): number | undefined {
+  const owned = worlds.get(bendId)
+  if (owned !== undefined || worlds.size >= WORLDS.count) return owned
+  const world = WORLDS.first + worlds.size
+  worlds.set(bendId, world)
   return world
 }
 
@@ -133,7 +133,7 @@ function answer(event: IpcMainEvent | IpcMainInvokeEvent, claimed: unknown, firs
     if (topFrame) emulateColorScheme(page, undefined)
     return null
   }
-  const { bends, watchPaths: partOfSite } = host.bendsFor({ page, url, topFrame, newPage: firstOfPage && topFrame })
+  const { bends, watchPaths: partOfSite } = host.bendsFor({ page, url: frame.url, topFrame, newPage: firstOfPage && topFrame })
   if (partOfSite) watchPaths(page)
   if (topFrame) {
     setZoom(page, url, bends?.zoom)
@@ -142,7 +142,11 @@ function answer(event: IpcMainEvent | IpcMainInvokeEvent, claimed: unknown, firs
   } else for (const script of bends?.scripts ?? []) served.get(page)?.add(script.id)
   if (!bends) return null
   if (bends.scripts.length) listenToScripts(page)
-  return { css: bends.css, scripts: bends.scripts.map((script) => ({ ...script, world: worldOf(script.id), source: scriptSource(script.id) })) }
+  const scripts = bends.scripts.flatMap((script) => {
+    const world = worldOf(script.id)
+    return world === undefined ? [] : [{ ...script, world, source: scriptSource(script.id) }]
+  })
+  return { css: bends.css, scripts }
 }
 
 function isReport(report: unknown): report is ScriptReport {

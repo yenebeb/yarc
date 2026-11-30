@@ -25,7 +25,7 @@ export function BendReview({ state }: { state: AppState }) {
   if (!review) return null
   const answer = (add: boolean) => {
     setShown(undefined)
-    dispatch({ type: 'bend', op: 'answerReview', add, spaces })
+    dispatch({ type: 'bend', op: 'answerReview', id: review.id, add, spaces })
   }
   const toggle = (part: Shown) => () => setShown(shown === part ? undefined : part)
   const scriptLines = lineCount(review.script)

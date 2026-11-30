@@ -104,7 +104,7 @@ function App() {
     case 'bend-review':
       return (
         <>
-          <div className="scrim" onMouseDown={() => dispatch({ type: 'bend', op: 'answerReview', add: false, spaces: 'this' })} />
+          <div className="scrim" onMouseDown={() => dispatch({ type: 'bend', op: 'answerReview', id: state.bends?.review?.id ?? '', add: false, spaces: 'this' })} />
           <BendReview key={freshOnEachOpen} state={state} />
         </>
       )

@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Action } from '../shared/actions'
 import { fileKind } from '../shared/bend-formats'
+import type { BendsPanel } from '../shared/bend-views'
 import { withPin } from '../shared/extension-pins'
 import { IPC, TOAST_MS } from '../shared/ipc'
 import type { CommandId } from '../shared/keymap'
@@ -74,6 +75,7 @@ import { applyView, captureView, cascade, newView, stateForView, viewFromState }
 
 
 const HOUSEKEEPING_EVERY = 5 * 60_000
+const BEND_SCREENS: OverlayMode['kind'][] = ['library', 'bends', 'bend-editor', 'bend-import', 'bend-review']
 // Slack past the revealed sidebar's edge: room to grab it to resize, and no enter/leave flicker at the screen's edge.
 const SIDEBAR_REVEAL_GRACE_PX = 32
 const SIDEBAR_REVEAL_HIDE_DELAY_MS = 300
@@ -527,16 +529,24 @@ export class Browser implements TabHost {
   }
 
   snapshot(window: WindowSession = this.cur, mode = window.main.overlayMode): AppState {
-    return this.withPanelData(this.snapshotWith(window, this.liveInfo()), mode)
+    return this.withPanelData(window, this.snapshotWith(window, this.liveInfo()), mode)
   }
 
-  private withPanelData(snap: AppState, mode: OverlayMode): AppState {
-    const bends = this.bends.panel(this, mode)
+  private withPanelData(window: WindowSession, snap: AppState, mode: OverlayMode): AppState {
+    const bends = this.bendsPanel(window, mode)
     if (bends) snap = { ...snap, bends }
     if (mode.kind === 'library') return { ...snap, archive: this.state.archive }
     if (mode.kind === 'settings') return { ...snap, sitePermissions: Object.fromEntries(this.state.profiles.map((profile) => [profile.id, this.profiles.decisions(profile.id).list()])) }
     if (mode.kind === 'tour' && mode.step === 'import') return { ...snap, importChoices: this.imports.rows() }
     return snap
+  }
+
+  /** A Bends screen shows the page and Space of its own window, which isn't always the current one. */
+  private bendsPanel(window: WindowSession, mode: OverlayMode): BendsPanel | undefined {
+    if (!BEND_SCREENS.includes(mode.kind)) return undefined
+    let panel: BendsPanel | undefined
+    this.inWin(window, () => (panel = this.bends.panel(this, mode)))
+    return panel
   }
 
   private liveInfo(): AppState['live'] {
@@ -596,7 +606,7 @@ export class Browser implements TabHost {
       const snap = this.snapshotWith(window, live)
       window.main.ui.send(IPC.state, snap)
       const mode = window.main.overlayMode
-      if (mode.kind !== 'none') window.main.sendToOverlay(IPC.state, this.withPanelData(snap, mode))
+      if (mode.kind !== 'none') window.main.sendToOverlay(IPC.state, this.withPanelData(window, snap, mode))
     }
   }
 

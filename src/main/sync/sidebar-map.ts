@@ -30,6 +30,15 @@ export const SYNCED_SETTINGS = [
 
 const MAX_CLOCK_SKEW = 24 * 3600_000
 const BEND = 'bend/'
+/**
+ * How a deleted Bend is written. Not `null` like every other deletion: a YARC from before Bends finds no Bends of its own,
+ * takes the records for something it deleted and writes `null` over them. Only this says "a computer that knows Bends deleted it".
+ */
+const BEND_GONE = { gone: true }
+const isBendGone = (value: unknown): boolean => !!value && typeof value === 'object' && (value as { gone?: unknown }).gone === true
+const isBend = (key: string): boolean => key.startsWith(BEND)
+/** Nothing is there to keep: deleted, or for a Bend also overwritten by a computer that doesn't know Bends. */
+const isEmpty = (key: string, value: unknown): boolean => value === null || (isBend(key) && isBendGone(value))
 
 /** The Bends `map` holds, checked like any Bend from outside, and the ones another computer deleted. Whether a script runs on a computer is never in the map. */
 export function syncedBends(map: SidebarMap): { bends: Bend[]; deleted: string[] } {
@@ -37,7 +46,7 @@ export function syncedBends(map: SidebarMap): { bends: Bend[]; deleted: string[]
   const id = (key: string) => key.slice(BEND.length)
   return {
     bends: keys.flatMap((key) => (alive(map, key) ? (validBend({ ...(map[key].value as object), id: id(key) }) ?? []) : [])),
-    deleted: keys.filter((key) => map[key].value === null).map(id)
+    deleted: keys.filter((key) => isBendGone(map[key].value)).map(id)
   }
 }
 
@@ -74,7 +83,7 @@ export function nextTime(map: SidebarMap, now = Date.now()): number {
 
 export function alive(map: SidebarMap, key: string): boolean {
   const value = map[key]?.value
-  return value !== undefined && value !== null
+  return value !== undefined && !isEmpty(key, value)
 }
 
 /** Pinned tabs and favorites keep the address they were pinned with, not wherever they were browsed to. */
@@ -134,13 +143,13 @@ export function stampChanges(base: SidebarMap, values: Values, device: string, t
   const out: SidebarMap = { ...base }
   for (const [key, value] of values) {
     const before = base[key]
-    const known = before && before.value !== null
+    const known = before && !isEmpty(key, before.value)
     if (known && (sentOnce(key) || same(before.value, value))) continue
     out[key] = { time, device, value }
   }
   // A setting is never deleted, and each kind of computer only has its own shortcuts.
-  const deleted = Object.keys(base).filter((key) => base[key].value !== null && !values.has(key) && !key.startsWith('setting/'))
-  for (const key of deleted) out[key] = { time, device, value: null }
+  const deleted = Object.keys(base).filter((key) => !isEmpty(key, base[key].value) && !values.has(key) && !key.startsWith('setting/'))
+  for (const key of deleted) out[key] = { time, device, value: isBend(key) ? BEND_GONE : null }
   return out
 }
 

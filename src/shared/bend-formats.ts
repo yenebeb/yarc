@@ -1,5 +1,5 @@
 // Bends as files (docs/bends.md section 6): the .bend file people share, and the formats other tools use, so nothing made here is stuck here.
-import { cleanSite, EVERY_SITE, lookCss, validBend, validSelector, zapCss, type Bend, type RunAt } from './bends.ts'
+import { bendSites, cleanSite, EVERY_SITE, lookCss, MOST_ZAPS, validBend, validSelector, zapCss, type Bend, type RunAt } from './bends.ts'
 
 export const FILE_KINDS = { bend: '.bend', 'user.css': '.user.css', 'user.js': '.user.js', rules: '.txt' } as const
 export type FileKind = keyof typeof FILE_KINDS
@@ -28,7 +28,8 @@ export function bendFromFile(text: string, id: string): Bend | undefined {
   return read && { ...read, on: true, when: { ...read.when, spaces: [], incognito: false }, from: undefined, network: [], order: 0 }
 }
 
-const metadata = (text: string, key: string): string[] => [...text.matchAll(new RegExp(`^[\\s/*]*@${key}[ \\t]+(.+?)[ \\t]*$`, 'gm'))].map((match) => match[1].trim())
+/** A header line's value. Only blanks, comment marks and a byte order mark may stand before the `@`, all on its own line. */
+const metadata = (text: string, key: string): string[] => [...text.matchAll(new RegExp(`^[ \\t/*\\uFEFF]*@${key}[ \\t]+(.+?)[ \\t]*$`, 'gm'))].map((match) => match[1].trim())
 
 function shared(id: string, name: string, by: string, sites: string[], parts: Partial<Bend>): Bend | undefined {
   return validBend({ bend: 1, id, name, by, on: true, sites: sites.length ? sites : [EVERY_SITE], network: [], ...parts })
@@ -66,23 +67,42 @@ function blockEnd(css: string, open: number): number {
   return css.length
 }
 
-export function fromUserCss(text: string, id: string, fallbackName: string): Bend | undefined {
-  const sites: string[] = []
-  const bodies: string[] = []
-  let rest = ''
+const DOCUMENT_CONDITION = /(domain|url-prefix|url)\(\s*["']?([^"')]+)["']?\s*\)/g
+
+/** The sites a `@-moz-document` block is for; undefined when it has a condition a Bend's sites can't say, such as `regexp()`. */
+function sitesOfBlock(conditions: string): string[] | undefined {
+  const unread = conditions.replace(DOCUMENT_CONDITION, '').replace(/[\s,]/g, '')
+  const sites = [...conditions.matchAll(DOCUMENT_CONDITION)].map(([, kind, target]) => (kind === 'domain' ? cleanSite(target) : siteOfPattern(target)))
+  return unread || !sites.length || sites.some((site) => !site) ? undefined : [...new Set(sites)]
+}
+
+/**
+ * One Bend per set of sites the style names, so a block's rules stay on its own sites; styles outside every block are for every site.
+ * A block whose condition can't be kept is left out, never widened.
+ */
+export function fromUserCss(text: string, newId: () => string, fallbackName: string): Bend[] {
+  const bySites = new Map<string, { sites: string[]; bodies: string[] }>()
+  const add = (sites: string[], body: string) => {
+    if (!body.trim()) return
+    const group = bySites.get(sites.join()) ?? { sites, bodies: [] }
+    group.bodies.push(body.trim())
+    bySites.set(sites.join(), group)
+  }
+  let outside = ''
   let at = 0
   for (const match of text.matchAll(/@-moz-document\s+([^{]+)\{/g)) {
     if (match.index < at) continue
     const open = match.index + match[0].length - 1
     const close = blockEnd(text, open)
-    for (const [, kind, target] of match[1].matchAll(/(domain|url-prefix|url)\(\s*["']?([^"')]+)["']?\s*\)/g)) sites.push(kind === 'domain' ? cleanSite(target) : siteOfPattern(target))
-    bodies.push(text.slice(open + 1, close).trim())
-    rest += text.slice(at, match.index)
+    const sites = sitesOfBlock(match[1])
+    if (sites) add(sites, text.slice(open + 1, close))
+    outside += text.slice(at, match.index)
     at = close + 1
   }
-  rest += text.slice(at)
-  const css = [...bodies, rest.replace(/\/\*\s*==UserStyle==[\s\S]*?==\/UserStyle==\s*\*\//, '').trim()].filter(Boolean).join('\n\n')
-  return shared(id, metadata(text, 'name')[0] ?? fallbackName, metadata(text, 'author')[0] ?? '', [...new Set(sites.filter(Boolean))], { css })
+  add([EVERY_SITE], (outside + text.slice(at)).replace(/\/\*\s*==UserStyle==[\s\S]*?==\/UserStyle==\s*\*\//, ''))
+  const name = metadata(text, 'name')[0] ?? fallbackName
+  const by = metadata(text, 'author')[0] ?? ''
+  return [...bySites.values()].flatMap(({ sites, bodies }) => shared(newId(), bySites.size > 1 ? `${name} (${bendSites({ sites })})` : name, by, sites, { css: bodies.join('\n\n') }) ?? [])
 }
 
 /** A userscript, as Tampermonkey and others read it. It runs here without their `GM_` functions: a Bend's script gets the page and nothing more. */
@@ -105,24 +125,30 @@ export function toHidingRules(bend: Bend): string {
   return `! ${bend.name}\n${bend.zaps.flatMap((zap) => hosts.map((host) => `${host}##${zap.selector}`)).join('\n')}\n`
 }
 
-/** One Bend per site the rules name, and one for every site from the rules that name none. `skipped`: rules that aren't plain CSS selectors, or past the limit. */
+/**
+ * One Bend per site the rules name, and one for every site from the rules that name none. `skipped`: rules a Bend can't keep
+ * (not a plain CSS selector, or with a site it must leave out, written `~site`), and what is past the limits.
+ */
 export function fromHidingRules(text: string, newId: () => string): { bends: Bend[]; skipped: number } {
-  const bySite = new Map<string, string[]>()
+  const bySite = new Map<string, Set<string>>()
   let skipped = 0
   for (const line of text.split(/\r?\n/).map((raw) => raw.trim())) {
     if (!line || line.startsWith('!') || line.startsWith('[')) continue
     const split = line.indexOf('##')
     const selector = split < 0 ? undefined : validSelector(line.slice(split + 2))
-    if (!selector || NOT_CSS.test(selector)) {
+    const named = split < 0 ? [] : line.slice(0, split).split(',').map((site) => site.trim()).filter(Boolean)
+    if (!selector || NOT_CSS.test(selector) || named.some((site) => site.startsWith('~'))) {
       skipped++
       continue
     }
-    const sites = line.slice(0, split).split(',').map((site) => site.trim()).filter((site) => site && !site.startsWith('~'))
-    for (const site of sites.length ? sites.map(cleanSite) : [EVERY_SITE]) bySite.set(site, [...(bySite.get(site) ?? []), selector])
+    for (const site of named.length ? named.map(cleanSite) : [EVERY_SITE]) {
+      const selectors = bySite.get(site) ?? new Set<string>()
+      const room = selectors.has(selector) || (selectors.size < MOST_ZAPS && (bySite.has(site) || bySite.size < MAX_BENDS_FROM_RULES))
+      if (!room) skipped++
+      else bySite.set(site, selectors.add(selector))
+    }
   }
-  const kept = [...bySite].slice(0, MAX_BENDS_FROM_RULES)
-  skipped += [...bySite].slice(MAX_BENDS_FROM_RULES).reduce((count, [, selectors]) => count + selectors.length, 0)
-  const bends = kept.flatMap(([site, selectors]) => shared(newId(), site === EVERY_SITE ? 'Hidden on every site' : site, '', [site], { zaps: [...new Set(selectors)].map((selector) => ({ selector, mode: 'hide' })) }) ?? [])
+  const bends = [...bySite].flatMap(([site, selectors]) => shared(newId(), site === EVERY_SITE ? 'Hidden on every site' : site, '', [site], { zaps: [...selectors].map((selector) => ({ selector, mode: 'hide' })) }) ?? [])
   return { bends, skipped }
 }
 

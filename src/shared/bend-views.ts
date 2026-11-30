@@ -72,6 +72,7 @@ export interface BoostRow {
 
 /** A Bend from a file, waiting for the user's yes. */
 export interface BendReview {
+  id: string
   name: string
   by: string
   site: string
@@ -139,7 +140,8 @@ export type BendOp =
   | { op: 'importBoosts'; ids: string[]; spaces: SpaceChoice; keepOnOff: boolean }
   | { op: 'importMenu' }
   | { op: 'importFile' }
-  | { op: 'answerReview'; add: boolean; spaces: SpaceChoice }
+  /** `id`: the Bend the sheet showed when it was answered. */
+  | { op: 'answerReview'; id: string; add: boolean; spaces: SpaceChoice }
   | { op: 'export'; id: string; format: BendExport }
   | { op: 'openOutside'; id: string; file: BendFile }
   | { op: 'restore'; id: string; version: number }

@@ -22,8 +22,8 @@ function sync(here: Computer, others: SidebarMap[], time: number): SidebarMap {
   const merged = mergeMaps(stampChanges(here.known, sidebarValues(NOTHING_ELSE, true, here.bends), here.name, time), ...others)
   const { bends, deleted } = syncedBends(merged)
   here.bends = [...here.bends.filter((bend) => !deleted.includes(bend.id) && !bends.some((synced) => synced.id === bend.id)), ...bends]
-  here.known = merged
-  return merged
+  here.known = stampChanges(merged, sidebarValues(NOTHING_ELSE, true, here.bends), here.name, time + 0.5)
+  return here.known
 }
 
 /** As the library keeps a Bend: through the format's own check, so the same Bend always reads the same. */
@@ -65,7 +65,7 @@ test('a deleted Bend goes on the other computer too, and doesn’t come back fro
   const desktopFirst = sync(desktop, [first], 2)
   laptop.bends = []
   const afterDelete = sync(laptop, [desktopFirst], 10)
-  assert.equal(afterDelete['bend/calm'].value, null)
+  assert.deepEqual(afterDelete['bend/calm'].value, { gone: true })
   const desktopSecond = sync(desktop, [afterDelete], 20)
   assert.deepEqual(desktop.bends, [])
   sync(laptop, [desktopSecond], 30)
@@ -84,12 +84,23 @@ test('a Bend edited on one computer after the other deleted it is back: the newe
   assert.deepEqual(names(laptop), ['Kept after all'])
 })
 
+test('a computer whose YARC is from before Bends can’t delete them: what it writes over a Bend is not a deletion, and the Bend is written back', () => {
+  const laptop = computer('laptop', [calm])
+  const first = sync(laptop, [], 1)
+  // An older YARC finds no Bends of its own, so it takes the record for something it deleted.
+  const fromOlderYarc: SidebarMap = { ...first, 'bend/calm': { time: 10, device: 'older-yarc', value: null } }
+  const second = sync(laptop, [fromOlderYarc], 20)
+  assert.deepEqual(names(laptop), ['Calm Trailhead'])
+  assert.deepEqual(second['bend/calm'], { time: 20.5, device: 'laptop', value: calm })
+})
+
 test('what arrives is checked like any Bend from outside: unknown keys go, and what is no Bend is left out', () => {
   const entry = (value: unknown) => ({ time: 1, device: 'elsewhere', value })
   const { bends, deleted } = syncedBends({
     'bend/calm': entry({ ...calm, id: 'another-id', runOnInstall: true }),
     'bend/broken': entry({ name: 'not a Bend' }),
-    'bend/gone': entry(null),
+    'bend/gone': entry({ gone: true }),
+    'bend/overwritten-by-an-older-yarc': entry(null),
     'space/personal': entry({ name: 'Personal' })
   })
   assert.deepEqual(bends, [calm])

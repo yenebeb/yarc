@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react'
 import type { BendRow } from '../../../shared/bend-views'
 import type { AppState, Rect } from '../../../shared/types'
 import { dispatch } from '../api'
@@ -8,6 +9,20 @@ import './bends.css'
 const WIDTH = 340
 const GAP = 6
 const EDGE = 8
+
+/** Shows the page as its site made it for as long as the button is held: with the pointer, or with Space or Enter. */
+export function holdToSeeOriginal() {
+  const show = (shown: boolean) => () => dispatch({ type: 'bend', op: 'original', show: shown })
+  const held = (event: KeyboardEvent<HTMLButtonElement>) => event.key === ' ' || event.key === 'Enter'
+  return {
+    onMouseDown: show(true),
+    onMouseUp: show(false),
+    onMouseLeave: show(false),
+    onBlur: show(false),
+    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => held(event) && !event.repeat && show(true)(),
+    onKeyUp: (event: KeyboardEvent<HTMLButtonElement>) => held(event) && show(false)()
+  }
+}
 
 const rowIcon = (row: BendRow): IconName => (row.script !== 'none' ? 'code' : row.everySite ? 'text' : 'bend')
 
@@ -22,11 +37,11 @@ export function BendsPopover({ state, anchor, close }: { state: AppState; anchor
   const rows = page?.rows ?? []
   const wanted = state.settings.sidebarRight ? anchor.x + anchor.width - WIDTH : anchor.x - WIDTH + anchor.width
   const left = Math.max(EDGE, Math.min(Math.max(wanted, anchor.x - 200), window.innerWidth - WIDTH - EDGE))
-  const hold = (show: boolean) => () => dispatch({ type: 'bend', op: 'original', show })
+  const top = anchor.y + anchor.height + GAP
   return (
     <>
       <div className="scrim clear" onMouseDown={close} />
-      <div className="bends-popover" role="dialog" aria-label="Bends on this site" style={{ left, top: anchor.y + anchor.height + GAP, width: WIDTH }}>
+      <div className="bends-popover" role="dialog" aria-label="Bends on this site" style={{ left, top, width: WIDTH, maxHeight: window.innerHeight - top - EDGE }}>
         <div className="bends-title">{rows.length ? `Bends on ${page?.site}` : `No Bends on ${page?.site || 'this page'} yet`}</div>
         {rows.map((row) => (
           <div key={row.id} className="bends-item" data-bend={row.id}>
@@ -52,7 +67,7 @@ export function BendsPopover({ state, anchor, close }: { state: AppState; anchor
           </div>
         ))}
         <div className="bends-line" />
-        <button className="bends-action" disabled={!rows.some((row) => row.on)} onMouseDown={hold(true)} onMouseUp={hold(false)} onMouseLeave={hold(false)}>
+        <button className="bends-action" disabled={!rows.some((row) => row.on)} {...holdToSeeOriginal()}>
           <Icon name="eye" />
           <span>Hold to See the Original</span>
         </button>

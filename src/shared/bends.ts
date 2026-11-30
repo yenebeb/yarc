@@ -91,7 +91,11 @@ export interface Bend {
   order: number
 }
 
-const MAX = { name: 120, sites: 50, site: 300, zaps: 500, selector: 2000, label: 120, code: 512_000, hosts: 20, spaces: 100 }
+/** The most a Bend's styles or script may hold, in characters, and the most zaps. */
+export const LARGEST_CODE = 512_000
+export const MOST_ZAPS = 500
+
+const MAX = { name: 120, sites: 50, site: 300, zaps: MOST_ZAPS, selector: 2000, label: 120, code: LARGEST_CODE, hosts: 20, spaces: 100 }
 const ID = /^[\w-]{1,64}$/
 const HEX = /^#[0-9a-f]{6}$/i
 const FONT_NAME = /^[\w .'-]{1,80}$/
