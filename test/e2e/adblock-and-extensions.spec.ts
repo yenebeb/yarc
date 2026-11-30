@@ -402,14 +402,9 @@ test("an extension's right-click menu opens under its button, from the sidebar s
       }
     })
     const button = page.locator(`button[is="browser-action"][id="${extId}"]`)
-    // The revealed sidebar slides in; measure the button once it has stopped moving, before the menu opens.
-    let box = (await button.boundingBox())!
-    await expect.poll(async () => {
-      const previous = box
-      box = (await button.boundingBox())!
-      return box.x === previous.x && box.y === previous.y
-    }).toBe(true)
+    await button.evaluate((node) => Promise.all(node.closest('.sidebar')!.getAnimations().map((animation) => animation.finished)))
     await button.click({ button: 'right' })
+    const box = (await button.boundingBox())!
     await expect.poll(() => app.evaluate(() => !!(globalThis as any).menuAt)).toBe(true)
     const menuAt: { x: number; y: number } = await app.evaluate(() => {
       const globals = globalThis as any
