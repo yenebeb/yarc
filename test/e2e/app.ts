@@ -88,9 +88,24 @@ async function launch(env: Record<string, string> = {}, profileFolder = userData
     chromiumSandbox: true,
     env: { ...process.env, YARC_USER_DATA: profileFolder, YARC_TEST: '1', ...env }
   })
+  keepOutputOf(launched)
   await launched.firstWindow()
   await expect.poll(() => launched.evaluate(() => !!(globalThis as { arcBrowser?: unknown }).arcBrowser)).toBe(true)
   return launched
+}
+
+const KEPT_OUTPUT_LINES = 300
+let appOutput: string[] = []
+
+function keepOutputOf(launched: ElectronApplication): void {
+  const keep = (text: string) => {
+    appOutput.push(...text.trimEnd().split('\n'))
+    appOutput = appOutput.slice(-KEPT_OUTPUT_LINES)
+  }
+  const appProcess = launched.process()
+  appProcess.stdout?.on('data', (chunk: Buffer) => keep(chunk.toString()))
+  appProcess.stderr?.on('data', (chunk: Buffer) => keep(chunk.toString()))
+  appProcess.on('exit', (code, signal) => keep(`[app exited: code ${code}, signal ${signal}]`))
 }
 
 /** Gives the calling spec file its own app, profile folder and web server. */
@@ -101,6 +116,13 @@ export function useApp(): void {
     userData = newUserData()
     await startServer()
     app = await launch()
+  })
+  test.beforeEach(() => {
+    appOutput = []
+  })
+  // Playwright reports any error from the app's main process as a navigation, so a failure shows what the app itself said.
+  test.afterEach(async ({}, testInfo) => {
+    if (testInfo.status !== testInfo.expectedStatus && appOutput.length) await testInfo.attach('app output', { body: appOutput.join('\n'), contentType: 'text/plain' })
   })
   test.afterAll(async () => {
     await app?.close()
