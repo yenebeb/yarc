@@ -6,7 +6,7 @@ const cleaned = (css: string, hosts: string[] = []) => withoutNetwork(css, hosts
 
 test('what loads from another site is pointed at nothing, and its host is named', () => {
   assert.deepEqual(withoutNetwork('a { background: url(https://spy.test/p.gif) } @font-face { src: url("//fonts.cdn.test/a.woff2") }', []), {
-    css: 'a { background: url(data:,) } @font-face { src: url(data:,) }',
+    css: 'a { background: url(data:,) } @font-face { src: url("data:,") }',
     removed: ['fonts.cdn.test', 'spy.test']
   })
 })
@@ -40,7 +40,7 @@ test('strings inside functions that take addresses are caught', () => {
 
 test('escapes, capitals, backslashes and line breaks don’t hide an address', () => {
   for (const hidden of ['u\\72l(https://spy.test/a)', 'URL( "https://spy.test/a" )', 'url(\\68ttps://spy.test/a)', 'url("/\\\\spy.test/a")', 'url("ht\\\ntps://spy.test/a")', 'url(ftp://spy.test/a)'])
-    assert.equal(cleaned(`a { background: ${hidden} }`), 'a { background: url(data:,) }', hidden)
+    assert.deepEqual([withoutNetwork(`a { background: ${hidden} }`, []).removed, cleaned(`a { background: ${hidden} }`).includes('spy')], [['spy.test'], false], hidden)
   assert.equal(cleaned('@\\69mport "//spy.test/a.css";'), '@\\69mport "data:,";')
 })
 
@@ -52,9 +52,15 @@ test('a line break of any kind ends an unclosed string, as it does in a browser,
 
 test('control characters and spaces before an address don’t make it look like a path on the page’s own site', () => {
   for (const hidden of ['url("\\1 https://spy.test/p")', 'url("\u0001https://spy.test/p")', 'url(\\20 //spy.test/p)', 'url("  https://spy.test/p\u0002")'])
-    assert.equal(cleaned(`a { background: ${hidden} }`), 'a { background: url(data:,) }', hidden)
+    assert.equal(cleaned(`a { background: ${hidden} }`).replaceAll('"', ''), 'a { background: url(data:,) }', hidden)
   assert.equal(remoteHost('\u0001\u0002 https://spy.test/p'), 'spy.test')
   assert.equal(remoteHost(' img/a.png '), undefined)
+})
+
+test('a comment between a quoted address and its closing bracket hides nothing that follows', () => {
+  const commentWithABracket = 'a { background-image: url("data:," /* ) " */), url(https://spy.test/hit) }'
+  assert.deepEqual(withoutNetwork(commentWithABracket, []), { css: 'a { background-image: url("data:," /* ) " */), url(data:,) }', removed: ['spy.test'] })
+  assert.equal(cleaned('a { background: url( "https://spy.test/a" /* ) */ ) }'), 'a { background: url( "data:," /* ) */ ) }')
 })
 
 test('a comment hides nothing and is kept as written', () => {

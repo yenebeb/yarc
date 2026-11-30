@@ -252,17 +252,18 @@ test('a script that changes outside this computer’s editor is off again, and o
   expect(await scriptState(bend.id), 'the same script, now for one more site').toBe('off')
   await arrives({ sites: bend.sites })
   expect(await scriptState(bend.id), 'a yes that was taken back doesn’t return with the old Bend').toBe('off')
-  await arrives({ script: { code: 'throw new Error("changed elsewhere")', runAt: 'ready', on: true } })
+  await arrives({ script: { code: 'throw new Error("changed elsewhere")', runAt: 'ready', on: false } })
   expect(await scriptState(bend.id)).toBe('off')
 
   await dispatch({ type: 'bend', op: 'scriptHere', id: bend.id, on: true })
+  expect(await scriptState(bend.id), 'the one switch also starts a script that arrived marked as not to run').toBe('on')
   for (const load of [1, 2, 3]) {
     await reload()
     await expect.poll(() => app.evaluate((_electron, id) => (globalThis as any).arcBrowser.bends.local.failures[id] ?? 0, bend.id), { message: `load ${load}` }).toBe(load)
   }
   expect(await scriptState(bend.id)).toBe('paused')
   await expect.poll(async () => (await state()).live[(await space()).activeItemId!].bendsAttention).toBe(true)
-  await dispatch({ type: 'bend', op: 'save', bend: { ...(await bendNamed('Calm test site')), script: undefined } })
+  await dispatch({ type: 'bend', op: 'save', bend: { id: bend.id, script: null } })
 })
 
 test('When: a Bend can be kept to some sites, Spaces and YARC’s appearance, and put in order among the Bends of a page', async () => {
@@ -300,7 +301,7 @@ const reviewFile = (file: string) => app.evaluate((_electron, path) => { const b
 
 test('a Bend is shared as a file without what belongs to this computer, and added from a file only after the review sheet, with its script off and its styles loading nothing', async () => {
   const bend = await bendNamed('Calm test site')
-  await dispatch({ type: 'bend', op: 'save', bend: { ...bend, by: 'mossy', css: 'p { letter-spacing: 3px; background: url(https://spy.test/pixel.gif) } :root { --kept-for-later: "https://spy.test/a.png" } h1 { background-image: image-set(var(--kept-for-later) 1x) }', script: { code: 'document.documentElement.setAttribute("data-shared-script", "ran")', runAt: 'ready', on: true } } })
+  await dispatch({ type: 'bend', op: 'save', bend: { ...bend, by: 'mossy', css: 'p { letter-spacing: 3px; background: url(https://spy.test/pixel.gif) } :root { --kept-for-later: "https://spy.test/a.png" } h1 { background-image: image-set(var(--kept-for-later) 1x) } body { background-image: url("data:," /* ) " */), url(https://spy.test/hit) }', script: { code: 'document.documentElement.setAttribute("data-shared-script", "ran")', runAt: 'ready', on: true } } })
   await dispatch({ type: 'bend', op: 'scriptHere', id: bend.id, on: true })
   await exportTo('calm.bend', bend.id, 'bend')
   const file = JSON.parse(readFileSync(join(scratchFolder, 'calm.bend'), 'utf8'))
@@ -330,6 +331,7 @@ test('a Bend is shared as a file without what belongs to this computer, and adde
   await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('3px')
   expect(await styleOf('p', 'backgroundImage')).toBe('url("data:,")')
   expect(await styleOf('h1', 'backgroundImage'), 'an address kept in a custom property').not.toContain('spy.test')
+  expect(await styleOf('body', 'backgroundImage'), 'an address after a comment that holds a bracket').not.toContain('spy.test')
   expect(await marked('data-shared-script')).toBeNull()
 })
 
@@ -426,6 +428,11 @@ test('Open in Your Editor: a save to the Bend’s own file is applied to the ope
   writeFileSync(file, 'p { letter-spacing: 7px }')
   await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('7px')
   expect((await bendNamed('Calm test site')).css).toBe('p { letter-spacing: 7px }')
+
+  await dispatch({ type: 'bend', op: 'save', bend: { id: bend.id, script: { code: 'typedHere()', runAt: 'ready', on: true } } })
+  writeFileSync(file, 'p { letter-spacing: 9px }')
+  await expect.poll(() => styleOf('p', 'letterSpacing')).toBe('9px')
+  expect((await bendNamed('Calm test site')).script?.code, 'a script typed here a moment before the other editor saved its styles').toBe('typedHere()')
 })
 
 test('the versions of a Bend are kept as it is edited, and it can go back to one', async () => {

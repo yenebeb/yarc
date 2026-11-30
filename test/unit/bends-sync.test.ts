@@ -103,6 +103,16 @@ test('a Bend record this version can’t read is another computer’s to keep: n
   assert.deepEqual([first['bend/future'], second['bend/future']], [fromANewerYarc, fromANewerYarc])
 })
 
+test('a record this version can’t read is not written over by this computer’s own Bend with the same id', () => {
+  const calmFromANewerYarc = { time: 5, device: 'newer-yarc', value: { bend: 2, id: 'calm', shape: 'not known yet' } }
+  const laptop = computer('laptop', [calm])
+  sync(laptop, [], 1)
+  const first = sync(laptop, [{ 'bend/calm': calmFromANewerYarc }], 10)
+  const second = sync(laptop, [], 20)
+  assert.deepEqual(names(laptop), ['Calm Trailhead'])
+  assert.deepEqual([first['bend/calm'], second['bend/calm']], [calmFromANewerYarc, calmFromANewerYarc])
+})
+
 test('a field a newer version added to a Bend stays in its record while the Bend isn’t changed here', () => {
   const withMore = { time: 5, device: 'newer-yarc', value: { ...calm, somethingNewer: { kept: true } } }
   const laptop = computer('laptop')

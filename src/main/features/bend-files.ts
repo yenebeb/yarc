@@ -1,6 +1,6 @@
 // Bends as files (docs/bends.md section 6): the review sheet a shared file waits in, export, the user's own editor, and earlier versions.
 import { app, dialog } from 'electron'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { parse as parseHost } from 'tldts-experimental'
 import { bendFromFile, bendToFile, FILE_KINDS, fileKind, fromHidingRules, fromUserCss, fromUserJs, toHidingRules, toUserCss, toUserJs } from '../../shared/bend-formats'
@@ -13,6 +13,8 @@ import { newId } from '../core/store'
 import type { Bends } from './bends'
 
 const LARGEST_FILE = 2_000_000
+/** UTF-8 takes at most three bytes for each of the characters `LARGEST_FILE` counts. */
+const LARGEST_FILE_BYTES = 3 * LARGEST_FILE
 const MOST_WAITING = 20
 /** A file left alone this long is no longer being edited: its saves stop being taken, and with them the yes for its script. */
 const EDITOR_GONE_AFTER_MS = 30 * 60_000
@@ -53,7 +55,8 @@ export class BendFiles {
   async reviewFile(browser: Browser, path: string, unasked = false): Promise<void> {
     const file = basename(path)
     if (unasked) return browser.toast(`Downloaded ${file}. To add it, choose Import… in Library › Bends.`)
-    const text = await readFile(path, 'utf8').catch(() => '')
+    const bytes = await stat(path).then((found) => found.size, () => 0)
+    const text = bytes > LARGEST_FILE_BYTES ? '' : await readFile(path, 'utf8').catch(() => '')
     const read = bendsIn(file, text)
     if (!read.length) return browser.toast(`${file} holds no Bend YARC can add`)
     const alreadyWaiting = new Set(this.waiting.map(({ bend }) => withoutId(bend)))
@@ -159,13 +162,16 @@ export class BendFiles {
     this.bends.browser.emitAll()
   }
 
+  /** Only the file another program changed is taken: the other part may hold an edit made here that isn't written yet. */
   private takeFiles(id: string): void {
     const bend = this.bends.get(id)
-    const files = this.bends.store.read(id)
-    if (!bend || !files) return
+    const outside = this.bends.store.changedOutside(id)
+    if (!bend || !outside || (outside.css === undefined && outside.code === undefined)) return
     this.keepWatching(id)
-    const script = files.script ? { runAt: 'ready' as const, on: true, ...bend.script, code: files.script.code } : undefined
-    if (files.css !== bend.css || script?.code !== bend.script?.code) this.bends.save({ ...bend, css: files.css, script })
+    const css = outside.css ?? bend.css
+    const code = outside.code ?? bend.script?.code ?? ''
+    const script = code.trim() ? { runAt: 'ready' as const, on: true, ...bend.script, code } : null
+    if (css !== bend.css || script?.code !== bend.script?.code) this.bends.save({ id, css, script })
   }
 
   restore(id: string, version: number): void {

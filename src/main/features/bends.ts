@@ -194,7 +194,10 @@ export class Bends implements BendHost {
   }
 
   /** On this computer only, and only for the script as it reads now and where it may run now: a change to either made anywhere else needs a new yes. */
-  private runScriptHere(bend: Bend, on: boolean): void {
+  private runScriptHere(given: Bend, on: boolean): void {
+    // A file may bring a script its author marked as not to run; this switch is the only one there is, so it says both.
+    if (on && given.script && !given.script.on) this.put({ ...given, script: { ...given.script, on: true } })
+    const bend = this.library.get(given.id) ?? given
     if (on && bend.script) this.local.scripts[bend.id] = this.approvalOf(bend)
     else delete this.local.scripts[bend.id]
     delete this.local.failures[bend.id]
@@ -343,15 +346,19 @@ export class Bends implements BendHost {
     if (bend) this.store.keepVersion(bend)
   }
 
-  /** An edit made on this computer, in YARC's editor or in the user's own. Styles or a script too long for a Bend are refused whole, not cut down to nothing. */
+  /**
+   * An edit made on this computer, in YARC's editor or in the user's own: the Bend's id and the parts that changed (`script: null` for a
+   * script that is gone). The other parts stay as they are here, so what a sync brought a moment ago isn't written over by an older copy.
+   * Styles or a script too long for a Bend are refused whole, not cut down to nothing.
+   */
   save(raw: unknown, browser?: Browser): void {
-    const given = raw as { css?: unknown; script?: { code?: unknown } } | null
+    const given = raw as { id?: unknown; css?: unknown; script?: { code?: unknown } | null } | null
     if ([given?.css, given?.script?.code].some((code) => typeof code === 'string' && code.length > LARGEST_CODE)) {
       browser?.toast(`That is more than a Bend holds (${LARGEST_CODE.toLocaleString('en-US')} characters), so it wasn’t saved`)
       return this.browser.emitAll()
     }
-    const edited = validBend(raw)
-    const before = edited && this.library.get(edited.id)
+    const before = this.library.get(String(given?.id))
+    const edited = before && validBend({ ...before, ...given })
     if (!edited || !before) return
     const ranHere = !!before.script && this.scriptState(before) !== 'off'
     this.put({ ...edited, from: before.from, order: before.order })

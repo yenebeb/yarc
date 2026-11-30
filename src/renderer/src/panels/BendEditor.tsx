@@ -44,26 +44,31 @@ const SEND_EVERY_MS = 40
 function useDraft(saved: Bend): { bend: Bend; change: (changes: Partial<Bend>) => void; sendNow: () => void } {
   const [draft, setDraft] = useState(saved)
   const latest = useRef(draft)
-  const unsent = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const unsent = useRef<Partial<Bend>>({})
+  const sending = useRef<ReturnType<typeof setTimeout>>(undefined)
   const onTheirWay = useRef(0)
   latest.current = draft
+  // Only the parts that changed are sent, so what main got from elsewhere meanwhile, a sync for one, isn't written over by this copy.
   const sendNow = () => {
-    if (unsent.current === undefined) return
-    clearTimeout(unsent.current)
-    unsent.current = undefined
+    if (sending.current === undefined) return
+    clearTimeout(sending.current)
+    sending.current = undefined
+    const changed = Object.fromEntries(Object.entries(unsent.current).map(([part, value]) => [part, value ?? null]))
+    unsent.current = {}
     onTheirWay.current++
-    void arc.dispatch({ type: 'bend', op: 'save', bend: latest.current }).finally(() => onTheirWay.current--)
+    void arc.dispatch({ type: 'bend', op: 'save', bend: { ...changed, id: saved.id } }).finally(() => onTheirWay.current--)
   }
   // Main trims a Bend, so its copy must not replace a name whose last space is still waiting for the next letter.
   useEffect(() => {
-    const allSent = unsent.current === undefined && onTheirWay.current === 0
+    const allSent = sending.current === undefined && onTheirWay.current === 0
     if (allSent && JSON.stringify(saved) !== JSON.stringify(validBend(latest.current))) setDraft(saved)
   }, [saved])
   useEffect(() => sendNow, [])
   const change = (changes: Partial<Bend>) => {
     latest.current = { ...latest.current, ...changes }
+    unsent.current = { ...unsent.current, ...changes }
     setDraft(latest.current)
-    unsent.current ??= setTimeout(sendNow, SEND_EVERY_MS)
+    sending.current ??= setTimeout(sendNow, SEND_EVERY_MS)
   }
   return { bend: draft, change, sendNow }
 }

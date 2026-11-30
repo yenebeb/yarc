@@ -11,10 +11,10 @@ import { zapTargetAt } from '../core/page-scripts'
 import type { Bends } from './bends'
 
 const RECOUNT_MS = 2000
+const PAGES_COUNTED = 8
 const FORMAT_NAMES: Record<BendExport, string> = { bend: 'Bend File', 'user.css': 'User Style', 'user.js': 'Userscript', rules: 'Hiding Rules' }
 
 interface Counted {
-  key: string
   at: number
   counts: Record<string, number>
   found: Record<string, { x: number; y: number }>
@@ -23,8 +23,9 @@ interface Counted {
 const pageHost = (url: string): string => URL.parse(url)?.host.toLowerCase().replace(/^www\./, '') ?? ''
 
 export class BendScreens {
-  private counted: Counted | undefined
-  private counting = ''
+  /** Counts by page and zaps: each window showing a Bends screen has its own page in front. */
+  private readonly counted = new Map<string, Counted>()
+  private readonly counting = new Set<string>()
 
   constructor(private readonly bends: Bends) {}
 
@@ -52,16 +53,18 @@ export class BendScreens {
     const zaps = bends.flatMap((bend) => bend.zaps)
     if (!tab || tab.wc.isLoading() || !zaps.length) return undefined
     const key = [tab.wc.id, tab.wc.getURL(), ...zaps.map((zap) => zap.selector)].join('\n')
-    const known = this.counted?.key === key ? this.counted : undefined
-    if ((known && Date.now() - known.at < RECOUNT_MS) || this.counting === key) return known
-    this.counting = key
+    const known = this.counted.get(key)
+    if ((known && Date.now() - known.at < RECOUNT_MS) || this.counting.has(key)) return known
+    this.counting.add(key)
     void probeZaps(tab.wc, { selectors: zaps.map((zap) => zap.selector), anchors: zaps.map((zap) => zap.anchors ?? null) }).then((probed) => {
-      this.counting = ''
+      this.counting.delete(key)
       if (!probed) return
       const zoom = tab.wc.isDestroyed() ? 1 : tab.wc.getZoomFactor()
       const counts = Object.fromEntries(zaps.map((zap, index) => [zap.selector, probed.counts[index] ?? 0]))
       const found = Object.fromEntries(zaps.flatMap((zap, index) => (probed.found[index] ? [[zap.selector, { x: probed.found[index].x * zoom, y: probed.found[index].y * zoom }]] : [])))
-      this.counted = { key, at: Date.now(), counts, found }
+      this.counted.delete(key)
+      this.counted.set(key, { at: Date.now(), counts, found })
+      for (const older of [...this.counted.keys()].slice(0, -PAGES_COUNTED)) this.counted.delete(older)
       if (!browser.incognito) this.bends.noteLost(bends, counts)
       browser.emitAll()
     })

@@ -42,6 +42,17 @@ test('styles and a script saved by another editor are what the Bend holds next',
   assert.deepEqual(read.script, { code: 'console.log(1)', runAt: 'ready', on: true })
 })
 
+test('only the file another editor changed is taken from it, and only once', (context) => {
+  const { store, dir } = storeIn(context)
+  store.save(calm)
+  assert.deepEqual(store.changedOutside('calm'), { css: undefined, code: undefined }, 'what YARC wrote itself')
+  writeFileSync(join(dir, 'calm', 'style.css'), 'article { max-width: 70ch }')
+  assert.deepEqual(store.changedOutside('calm'), { css: 'article { max-width: 70ch }', code: undefined })
+  assert.deepEqual(store.changedOutside('calm'), { css: undefined, code: undefined })
+  writeFileSync(join(dir, 'calm', 'script.js'), 'later()')
+  assert.deepEqual(store.changedOutside('calm'), { css: undefined, code: 'later()' })
+})
+
 test('a Bend without a script has no script file, and a removed Bend no folder', (context) => {
   const { store, dir } = storeIn(context)
   store.save(calm)

@@ -629,7 +629,6 @@ export class Browser implements TabHost {
 
   emitAll(): void {
     for (const browser of Browser.all) browser.emitSoon()
-
   }
 
   toast(text: string): void {

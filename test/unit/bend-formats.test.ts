@@ -100,6 +100,8 @@ test('a userscript for pages a Bend can’t name, or with pages it must stay off
   assert.equal(fromUserJs(script(['@match *://*.google.*/*']), 'wide', 'wide'), undefined)
   assert.equal(fromUserJs(script(['@match https://one.test/*', '@include /^https?://two\\.test/.*$/']), 'wide', 'wide'), undefined)
   assert.equal(fromUserJs(script(['@match https://one.test/*', '@exclude https://one.test/login*']), 'wide', 'wide'), undefined)
+  assert.equal(fromUserJs(script(['@match https://one.test/*', '@exclude-match https://one.test/login*']), 'wide', 'wide'), undefined)
+  assert.equal(fromUserJs(script(['@match https://one.test/*/edit']), 'wide', 'wide'), undefined)
   assert.deepEqual(fromUserJs(script(['@match https://one.test/*', '@match *://*.two.test/app/*']), 'kept', 'kept')?.sites, ['one.test', 'two.test/app'])
 })
 

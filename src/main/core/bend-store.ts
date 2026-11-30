@@ -50,6 +50,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> => !!value &
 export class BendStore {
   private readonly dir: string
   private watchers = new Map<string, FSWatcher>()
+  /** What each Bend's styles and script files held when YARC last wrote them or took them from there. */
+  private readonly seen = new Map<string, { css: string; code: string }>()
 
   constructor(dir: string) {
     this.dir = dir
@@ -93,6 +95,7 @@ export class BendStore {
     const folder = this.folder(bend.id)
     mkdirSync(folder, { recursive: true, mode: 0o700 })
     const { css, script, ...rest } = bend
+    this.seen.set(bend.id, { css, code: script?.code ?? '' })
     writeFileAtomic(join(folder, BEND), JSON.stringify({ ...rest, ...(script ? { script: { runAt: script.runAt, on: script.on } } : {}) }, null, 2))
     if (readText(join(folder, STYLE)) !== css) writeFileAtomic(join(folder, STYLE), css)
     if (script) {
@@ -100,8 +103,22 @@ export class BendStore {
     } else rmSync(join(folder, SCRIPT), { force: true })
   }
 
+  /**
+   * The styles and the script as another program left them, each only if it differs from what YARC last wrote or took from there:
+   * what YARC itself hasn't written yet is not what that program meant to replace. Undefined for files too large to be a Bend's.
+   */
+  changedOutside(id: string): { css: string | undefined; code: string | undefined } | undefined {
+    const css = readText(this.file(id, 'style')) ?? ''
+    const code = readText(this.file(id, 'script')) ?? ''
+    if (css.length > LARGEST_CODE || code.length > LARGEST_CODE) return undefined
+    const before = this.seen.get(id)
+    this.seen.set(id, { css, code })
+    return { css: css === before?.css ? undefined : css, code: code === before?.code ? undefined : code }
+  }
+
   remove(id: string): void {
     this.unwatch(id)
+    this.seen.delete(id)
     rmSync(this.folder(id), { recursive: true, force: true })
   }
 

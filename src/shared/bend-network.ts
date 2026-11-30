@@ -109,12 +109,12 @@ export function withoutNetwork(styles: string, hosts: readonly string[]): { css:
     } else if (character === '\\' || NAME_CHARACTER.test(character)) {
       const name = readName(css, at)
       end = name.end
-      if (name.value === 'url' && css[name.end] === '(') {
-        const start = skipSpace(css, name.end + 1)
-        const quoted = css[start] === '"' || css[start] === "'"
-        const target = quoted ? readString(css, start) : readUnquoted(css, start)
-        const close = css.indexOf(')', target.end)
-        end = close < 0 ? css.length : close + 1
+      const isUrl = name.value === 'url' && css[name.end] === '('
+      const start = isUrl ? skipSpace(css, name.end + 1) : name.end
+      // A quoted address is a string, checked where the scan meets it: a comment may stand between it and the closing bracket.
+      if (isUrl && css[start] !== '"' && css[start] !== "'") {
+        const target = readUnquoted(css, start)
+        end = Math.min(css.length, target.end + 1)
         if (blocked(target.value)) kept = `url(${NOTHING})`
       }
     }

@@ -127,6 +127,7 @@ export type BendOp =
   | { op: 'editorSize'; height: number }
   | { op: 'edit'; id: string; tab?: BendEditorTab }
   /** The editor's changes: the whole Bend, checked again in main. */
+  /** `bend`: the Bend's id and the parts that changed. */
   | { op: 'save'; bend: unknown }
   | { op: 'toggle'; id: string; on: boolean }
   | { op: 'delete'; id: string }

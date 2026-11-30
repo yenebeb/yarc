@@ -146,6 +146,7 @@ export function stampChanges(base: SidebarMap, values: Values, device: string, t
   for (const [key, value] of values) {
     const before = base[key]
     const known = before && !isEmpty(key, before.value)
+    if (before && isUnreadableBend(key, before.value)) continue
     if (known && (sentOnce(key) || same(before.value, value) || sameBend(key, before.value, value))) continue
     out[key] = { time, device, value }
   }
