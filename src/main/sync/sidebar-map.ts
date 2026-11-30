@@ -37,9 +37,9 @@ const BEND = 'bend/'
 const BEND_GONE = { gone: true }
 const isBendGone = (value: unknown): boolean => !!value && typeof value === 'object' && (value as { gone?: unknown }).gone === true
 const isBend = (key: string): boolean => key.startsWith(BEND)
-/** Nothing is there to keep: deleted, or for a Bend also overwritten by a computer that doesn't know Bends. */
 /** A Bend record that is there but that this version can't read: a newer format, or anything else the check refuses. It is another computer's to keep. */
 const isUnreadableBend = (key: string, value: unknown): boolean => isBend(key) && value !== null && !isBendGone(value) && !validBend({ ...(value as object), id: key.slice(BEND.length) })
+/** Nothing is there to keep: deleted, or for a Bend also overwritten by a computer that doesn't know Bends. */
 const isEmpty = (key: string, value: unknown): boolean => value === null || (isBend(key) && isBendGone(value))
 
 /** The Bends `map` holds, checked like any Bend from outside, and the ones another computer deleted. Whether a script runs on a computer is never in the map. */

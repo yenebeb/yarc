@@ -109,12 +109,12 @@ async function findArcChoices(): Promise<FoundChoice[]> {
 
 /** One summary per browser; a failed one doesn't stop the rest. */
 export async function importChoices(browser: Browser, chosen: FoundChoice[]): Promise<string> {
-  const arc = chosen.filter((c) => c.source === 'arc')
+  const arc = chosen.filter((choice) => choice.source === 'arc')
   const jobs = [
-    ...(arc.length ? [() => importArc(browser, arc[0].path, new Set(arc.map((c) => c.profile)))] : []),
-    ...(chosen.some((c) => c.source === 'arc-boosts') ? [() => browser.bends.boosts.bringAll(browser)] : []),
-    ...chosen.filter((c) => c.source === 'zen').map((c) => () => importZen(browser, c.path)),
-    ...chosen.filter((c) => c.source === 'chromium').map((c) => () => importChromiumSpace(browser, c))
+    ...(arc.length ? [() => importArc(browser, arc[0].path, new Set(arc.map((choice) => choice.profile)))] : []),
+    ...(chosen.some((choice) => choice.source === 'arc-boosts') ? [() => browser.bends.boosts.bringAll(browser)] : []),
+    ...chosen.filter((choice) => choice.source === 'zen').map((choice) => () => importZen(browser, choice.path)),
+    ...chosen.filter((choice) => choice.source === 'chromium').map((choice) => () => importChromiumSpace(browser, choice))
   ]
   const summaries: string[] = []
   for (const job of jobs) {
