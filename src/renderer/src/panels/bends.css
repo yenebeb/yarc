@@ -389,6 +389,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* A scrollbar that takes room (Windows, Linux) would rewrap the content it appears for, and the panel's height follows its content. */
+  scrollbar-width: none;
   border-top: 1px solid var(--panel-line);
 }
 

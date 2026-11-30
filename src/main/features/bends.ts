@@ -634,7 +634,8 @@ export class Bends implements BendHost {
       case 'editorSize': {
         const mode = browser.window.overlayMode
         const height = Math.round(Number(op.height))
-        if (mode.kind === 'bend-editor' && height > 0 && height !== mode.height) browser.setOverlay({ ...mode, height }, false)
+        const settled = mode.kind === 'bend-editor' && Math.abs(height - (mode.height ?? 0)) <= 1
+        if (mode.kind === 'bend-editor' && height > 0 && !settled) browser.setOverlay({ ...mode, height }, false)
         return
       }
       case 'save':

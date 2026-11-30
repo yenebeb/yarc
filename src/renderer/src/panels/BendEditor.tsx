@@ -91,7 +91,8 @@ function Editor({ state, editing, mode, close }: { state: AppState; editing: Ben
     const scrolls = inside?.parentElement
     if (!whole || !inside || !scrolls) return
     // The overlay is only as tall as the panel last said it wanted to be, so ask for what the content needs, not what it was given.
-    const report = () => dispatch({ type: 'bend', op: 'editorSize', height: whole.offsetHeight - scrolls.clientHeight + inside.offsetHeight })
+    const heightOf = (element: HTMLElement) => element.getBoundingClientRect().height
+    const report = () => dispatch({ type: 'bend', op: 'editorSize', height: Math.ceil(heightOf(whole) - heightOf(scrolls) + heightOf(inside)) + 1 })
     const observer = new ResizeObserver(report)
     observer.observe(whole)
     observer.observe(inside)

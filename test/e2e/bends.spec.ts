@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -98,6 +98,8 @@ test('a Bend is kept as files and is back after a restart; importing again updat
 })
 
 const editor = () => pageWithUrl('overlay.html')
+/** While picking, the editor's view grows from its panel to the whole page; a pointer moved before that lands on the panel. */
+const coversThePage = (panel: Page) => expect.poll(() => panel.evaluate(() => innerWidth >= parseFloat(document.querySelector<HTMLElement>('.bend-picker')?.style.width ?? 'NaN'))).toBe(true)
 const bendNamed = async (name: string) => (await bends()).find((bend) => bend.name === name)
 const styleOf = (selector: string, property: string) => inPage<string>(`getComputedStyle(document.querySelector(${JSON.stringify(selector)}))[${JSON.stringify(property)}]`)
 
@@ -120,8 +122,13 @@ test('a Bend is made for the page in front and edited live: look, a zap picked o
   await panel.getByRole('tab', { name: 'Zap' }).click()
   await panel.getByRole('button', { name: 'Pick on the Page' }).click()
   await expect(panel.locator('.bend-picker')).toBeVisible()
-  await panel.mouse.move(40, 44)
-  await expect(panel.locator('.bend-picked')).toBeVisible()
+  await coversThePage(panel)
+  let nudge = 0
+  const hoverOverTheHeading = async () => {
+    await panel.mouse.move(40 + (nudge++ % 2), 44)
+    return panel.locator('.bend-picked').count()
+  }
+  await expect.poll(hoverOverTheHeading).toBe(1)
   await panel.mouse.click(40, 44)
   await expect(panel.locator('.bend-pick-chip code')).toHaveText('h1')
   await panel.locator('.bend-pick-chip').getByRole('button', { name: 'Zap', exact: true }).click()
@@ -181,6 +188,7 @@ test('a zap that finds nothing says so, and Pick Again replaces it', async () =>
   await expect(lost).toContainText('Not found here')
   await lost.getByRole('button', { name: 'Pick again' }).click()
   await expect(panel.locator('.bend-picker')).toBeVisible()
+  await coversThePage(panel)
   const paragraph = JSON.parse(await inPage<string>('JSON.stringify(document.querySelector("p").getBoundingClientRect())'))
   await panel.mouse.click(paragraph.x + 10, paragraph.y + paragraph.height / 2)
   await panel.locator('.bend-pick-chip').getByRole('button', { name: 'Zap', exact: true }).click()

@@ -97,9 +97,12 @@ export function ZapPicker({ edit, page }: { edit: BendEdit; page: Rect }) {
   const ask = () => {
     if (asking.current) return
     asking.current = true
-    void arc.bendPick(pointer.current.x, pointer.current.y, depth.current).then((pick) => {
+    const asked = { ...pointer.current, depth: depth.current }
+    void arc.bendPick(asked.x, asked.y, asked.depth).then((pick) => {
       asking.current = false
       setHovered(pick)
+      const movedSince = asked.x !== pointer.current.x || asked.y !== pointer.current.y || asked.depth !== depth.current
+      if (movedSince) ask()
     })
   }
 
