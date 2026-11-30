@@ -73,7 +73,6 @@ import { Updater } from './update/updater'
 import { MainWindow, PAD, type ViewSlot } from './core/window'
 import { applyView, captureView, cascade, newView, stateForView, viewFromState } from './features/window-state'
 
-
 const HOUSEKEEPING_EVERY = 5 * 60_000
 // Slack past the revealed sidebar's edge: room to grab it to resize, and no enter/leave flicker at the screen's edge.
 const SIDEBAR_REVEAL_GRACE_PX = 32
@@ -201,7 +200,6 @@ export class Browser implements TabHost {
     this.ownBends = new Bends(this)
   }
 
-  /** One library for every window; an incognito window reads the main one and writes nothing. */
   get bends(): Bends {
     return (this.main ?? this).ownBends!
   }
@@ -540,7 +538,6 @@ export class Browser implements TabHost {
     return snap
   }
 
-  /** A Bends screen shows the page and Space of its own window, which isn't always the current one. */
   private bendsPanel(window: WindowSession, mode: OverlayMode): BendsPanel | undefined {
     if (!BEND_SCREENS.includes(mode.kind)) return undefined
     let panel: BendsPanel | undefined
@@ -617,12 +614,10 @@ export class Browser implements TabHost {
     this.slowEmitTimer ??= setTimeout(() => this.emit(), 1000)
   }
 
-  /** For sources that fire as often as a page likes: every window hears within a second. */
   emitAllSlowly(): void {
     for (const browser of Browser.all) browser.emitSlowly()
   }
 
-  /** Whether any window, incognito ones included, has one of these screens open. */
   showsAny(kinds: OverlayMode['kind'][]): boolean {
     return [...Browser.all].some((browser) => browser.wins.some((window) => window.open && kinds.includes(window.main.overlayMode.kind)))
   }
@@ -1243,7 +1238,6 @@ export class Browser implements TabHost {
     this.focusWindow()
   }
 
-  /** A shared Bend is never opened as a page or added by itself: it waits in the review sheet. True when `path` was one. */
   private reviewBendFile(path: string, unasked = false): boolean {
     if (this.incognito || fileKind(path) !== 'bend') return false
     this.ensureWindow()
@@ -1251,7 +1245,6 @@ export class Browser implements TabHost {
     return true
   }
 
-  /** A file: address as a path; undefined for one Node can't turn into a path, such as a file on another computer. */
   private static pathOf(url: string): string | undefined {
     try {
       return fileURLToPath(url)

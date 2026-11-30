@@ -82,9 +82,9 @@ test('the last twenty versions are kept, newest first, and one that changed noth
 
 test('what stays on this computer is kept beside the Bends, not in them', (context) => {
   const { store, dir } = storeIn(context)
-  assert.deepEqual(store.local(), { scripts: {}, lost: {}, failures: {} })
-  store.saveLocal({ scripts: { calm: scriptApproval(calm) }, lost: { calm: { '.gone': 5 } }, failures: {} })
-  assert.deepEqual(new BendStore(dir).local().scripts, { calm: scriptApproval(calm) })
+  assert.deepEqual(store.local(), { approvals: {}, lostSince: {}, failures: {} })
+  store.saveLocal({ approvals: { calm: scriptApproval(calm) }, lostSince: { calm: { '.gone': 5 } }, failures: {} })
+  assert.deepEqual(new BendStore(dir).local().approvals, { calm: scriptApproval(calm) })
   assert.deepEqual(store.load(), [])
 })
 

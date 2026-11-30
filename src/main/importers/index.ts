@@ -20,7 +20,7 @@ import { mergePinned, sameName, savedUrl, walkPinned } from '../../shared/tree'
 
 export type ImportSource = 'arc' | 'zen' | 'chrome' | 'bookmarks'
 
-/** Arc's copy of the Boosts. A test run never reads the real one: it gets the folder the test made, or none. */
+// A test run never reads Arc's real Boosts.
 export const boostsDir = (): string | undefined => (process.env.YARC_TEST ? (process.env.YARC_ARC_BOOSTS ?? '') : undefined)
 
 export interface FoundChoice extends ImportChoice {
@@ -29,7 +29,6 @@ export interface FoundChoice extends ImportChoice {
   /** Arc's profile folder, or the Chromium profile's name. */
   profile: string
 }
-
 
 export async function runImport(browser: Browser, source: ImportSource, path?: string): Promise<string | undefined> {
   try {
@@ -77,7 +76,7 @@ export async function findImportChoices(): Promise<FoundChoice[]> {
   return [...(await findArcChoices()), ...(await findBoostChoice()), ...zenChoices, ...chromiumChoices]
 }
 
-/** Arc keeps its Boosts apart from its sidebar, so they are a choice of their own. */
+// Arc keeps its Boosts apart from its sidebar.
 async function findBoostChoice(): Promise<FoundChoice[]> {
   const boosts = (await readArcBoosts(boostsDir())).filter((boost) => boostParts(boost)).length
   return boosts ? [{ id: 'arc-boosts', browser: 'Arc', name: 'Boosts', detail: `${plural(boosts, 'Boost')}, as Bends for every space`, ticked: true, source: 'arc-boosts', path: '', profile: '' }] : []

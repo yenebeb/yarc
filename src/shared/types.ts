@@ -233,9 +233,7 @@ export interface LiveInfo {
   shielded: boolean
   /** The color along the top of the page, for its bar in a split view. */
   barColor?: string
-  /** How many Bends are changing the page. */
   bends: number
-  /** One of them has a zap that finds nothing or a script that paused itself. */
   bendsAttention: boolean
 }
 
@@ -282,7 +280,6 @@ export interface AppState extends PersistedState {
   /** Tabs playing out of sight. `cards`: oldest first. `videos`: cards whose video can float again. */
   media: { cards: ID[]; floating?: ID; videos: ID[] }
   historySync: HistorySyncStatus
-  /** Only while a Bends screen is open (src/main/features/bends.ts). */
   bends?: BendsPanel
 }
 
@@ -335,10 +332,8 @@ export type OverlayMode =
   | { kind: 'notice'; text: string }
   | { kind: 'settings'; section?: SettingsSection }
   | { kind: 'library'; tab?: 'archive' | 'history' | 'downloads' | 'spaces' | 'bends' }
-  /** `anchor`: the Bend button, in window coordinates. */
   | { kind: 'bends'; anchor: Rect }
-  /** Floats over the page's right edge. While `picking` it covers the page to take the pointer, and `repick` names the lost zap being picked again. */
-  | { kind: 'bend-editor'; bendId: ID; tab: BendEditorTab; picking?: boolean; repick?: string; /** The panel's own height, once the editor has measured it. */ height?: number }
+  | { kind: 'bend-editor'; bendId: ID; tab: BendEditorTab; picking?: boolean; repick?: string; height?: number }
   | { kind: 'bend-import' }
   | { kind: 'bend-review' }
   | { kind: 'space-editor'; spaceId?: ID }

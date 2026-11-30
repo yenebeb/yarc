@@ -1,4 +1,3 @@
-// A Bend: one site's changes to how a page looks and behaves (docs/bends.md). The format, its checks, site matching and its stylesheet.
 import { withoutNetwork } from './bend-network.ts'
 import { filterUrl, inverseMatrix, lookMatrix } from './bend-wash.ts'
 import { cleanMatch, routeFor } from './link-routes.ts'
@@ -11,18 +10,15 @@ export const ZAP_MODES: readonly ZapMode[] = ['hide', 'blur', 'dim']
 export const BEND_CASES: readonly BendCase[] = ['none', 'lowercase', 'uppercase', 'capitalize']
 export const RUN_AT: readonly RunAt[] = ['start', 'ready', 'idle']
 export const EVERY_SITE = '*'
-/** A Bend's styles may load from anywhere: one the user made here. A shared Bend starts with no hosts. */
 export const ANY_HOST = '*'
 export const ZOOM = { min: 30, max: 300, step: 10 }
 
 export interface BendWash {
   main: string
   second: string
-  /** 0 to 1. */
   amount: number
   flip: boolean
   sparePhotos: boolean
-  /** The main and second colours are the Space's, whatever `main` and `second` say. */
   follow?: boolean
 }
 
@@ -31,19 +27,16 @@ export interface BendFont {
   fallbacks: string[]
 }
 
-/** A field left out is the site's own. */
 export interface BendLook {
   appearance?: 'light' | 'dark'
   wash?: BendWash
   brightness?: number
   contrast?: number
   font?: BendFont
-  /** A percentage. */
   zoom?: number
   case?: BendCase
 }
 
-/** What the element was, to find it again once its selector finds nothing. */
 export interface ZapAnchors {
   role?: string
   tag?: string
@@ -60,15 +53,12 @@ export interface BendZap {
 export interface BendScript {
   code: string
   runAt: RunAt
-  /** The author means it to run; whether it runs on this computer is kept outside the Bend. */
   on: boolean
 }
 
 export interface BendWhen {
-  /** Space ids; none is every Space. */
   spaces: string[]
   appearance: 'any' | 'light' | 'dark'
-  /** Kept in the format; no Bend reaches a frame inside a page yet (docs/bends.md section 10). */
   frames: boolean
   incognito: boolean
 }
@@ -86,13 +76,10 @@ export interface Bend {
   css: string
   script?: BendScript
   from?: { arc?: string; wheel?: Record<string, unknown> }
-  /** Hosts its styles may load from (`ANY_HOST`: anywhere). */
   network: string[]
-  /** Its place among the Bends of a page: a higher one applies later, so it wins. */
   order: number
 }
 
-/** The most a Bend's styles or script may hold, in characters, and the most zaps. */
 export const LARGEST_CODE = 512_000
 export const MOST_ZAPS = 500
 
@@ -108,7 +95,6 @@ const texts = (value: unknown, max: number, each: number): string[] => (Array.is
 const between = (value: unknown, min: number, max: number): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : undefined)
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | undefined => allowed.find((option) => option === value)
 
-/** A selector that can stand before `{` in a stylesheet without ending the rule or starting another. */
 export function validSelector(input: unknown): string | undefined {
   if (typeof input !== 'string') return undefined
   const selector = input.trim()
@@ -130,7 +116,6 @@ export function validSelector(input: unknown): string | undefined {
   return quote || escaped || open.length ? undefined : selector
 }
 
-/** "https://www.Example.com/Path/" → "example.com/path"; `*` is every site. */
 export function cleanSite(input: string): string {
   return input.trim() === EVERY_SITE ? EVERY_SITE : cleanMatch(input)
 }
@@ -209,7 +194,6 @@ function validFrom(raw: unknown): Bend['from'] {
   return { arc: raw.arc, ...wheel }
 }
 
-/** The Bend in `raw` with every unknown key dropped and every value in range; undefined when it isn't one. */
 export function validBend(raw: unknown): Bend | undefined {
   if (!isRecord(raw) || raw.bend !== 1 || typeof raw.id !== 'string' || !ID.test(raw.id)) return undefined
   const sites = [...new Set(texts(raw.sites, MAX.sites, MAX.site).map(cleanSite).filter(Boolean))]
@@ -238,16 +222,13 @@ export function newBend(id: string, site: string, order: number): Bend {
   return { bend: 1, id, name: site === EVERY_SITE ? 'Every site' : site || 'New Bend', by: '', on: true, sites: site ? [site] : [], when: { spaces: [], appearance: 'any', frames: false, incognito: false }, look: {}, zaps: [], css: '', network: [ANY_HOST], order }
 }
 
-/** A host covers its subdomains, a host with a path the pages under it, `*` every web page. */
 export function matchesSite(sites: readonly string[], url: string): boolean {
   if (!/^https?:/i.test(url)) return false
   return sites.includes(EVERY_SITE) || !!routeFor(sites.map((match) => ({ match, spaceId: '' })), url)
 }
 
-/** The host a site rule is filed under; `*` for every site. */
 export const siteHost = (site: string): string => (site === EVERY_SITE ? EVERY_SITE : site.split('/')[0])
 
-/** "a.b.example.com" → itself, "b.example.com", "example.com", "com": every host a rule covering it can be filed under. */
 export function hostChain(host: string): string[] {
   const labels = host.toLowerCase().replace(/^www\./, '').split('.')
   return labels.map((_label, index) => labels.slice(index).join('.'))
@@ -255,7 +236,6 @@ export function hostChain(host: string): string[] {
 
 export interface PageContext {
   url: string
-  /** Undefined for a page outside every Space; a Bend for some Spaces then doesn't apply. An incognito window has no Spaces of its own, so there only `when.incognito` counts. */
   spaceId?: string
   dark: boolean
   incognito: boolean
@@ -272,7 +252,6 @@ export function appliesTo(bend: Bend, page: PageContext): boolean {
 
 export const inOrder = (bends: readonly Bend[]): Bend[] => [...bends].sort((one, other) => one.order - other.order || one.id.localeCompare(other.id))
 
-/** Later Bends win field by field. */
 export function mergedLook(bends: readonly Bend[]): BendLook {
   return Object.assign({}, ...bends.map((bend) => bend.look)) as BendLook
 }
@@ -285,7 +264,7 @@ const ZAP_RULES: Record<ZapMode, (selector: string) => string> = {
 
 export const zapCss = (zaps: readonly BendZap[]): string => zaps.map((zap) => ZAP_RULES[zap.mode](zap.selector)).join('\n')
 
-/** Icon fonts draw their pictures as letters: a new family or case would turn them into text. */
+// Icon fonts draw their pictures as letters: a new family or case would turn them into text.
 const NOT_ICONS = ':not(i, svg, svg *, [class*="icon" i], [class*="glyph" i], [class*="symbol" i], [class^="fa-"], [class*=" fa-"], .fa, .fas, .far, .fab, .material-icons)'
 const SPARED = 'img, video, canvas'
 
@@ -311,7 +290,6 @@ export function lookCss(look: BendLook, space?: SpaceColors): string {
   return rules.join('\n')
 }
 
-/** The names Arc gave a Space's colours, for imported styles that use them. */
 export function arcPaletteCss(space: SpaceColors): string {
   const base = space.dark ? '#1b1a20' : '#f4f2fb'
   const ink = space.dark ? '#f1eff6' : '#1d1b22'
@@ -335,12 +313,10 @@ export function arcPaletteCss(space: SpaceColors): string {
   return `:root { ${Object.entries(palette).map(([name, value]) => `${name}: ${value};`).join(' ')} }`
 }
 
-/** What a Bend's own styles may load: everything for one made here, named hosts for a shared one. */
 export function ownCss(bend: Pick<Bend, 'css' | 'network'>): string {
   return bend.network.includes(ANY_HOST) ? bend.css : withoutNetwork(bend.css, bend.network).css
 }
 
-/** One stylesheet for a page: every zap, then the look, then each Bend's own styles, in the order given. */
 export function pageCss(bends: readonly Bend[], space?: SpaceColors): string {
   const styles = bends.map(ownCss).filter((css) => css.trim())
   const palette = space && styles.some((css) => css.includes('--arc-')) ? [arcPaletteCss(space)] : []
@@ -352,13 +328,11 @@ export const NOTHING_YET = 'nothing yet'
 const count = (amount: number, one: string): string => `${amount} ${one}${amount === 1 ? '' : 's'}`
 const hasLook = (look: BendLook): boolean => Object.keys(look).length > 0
 
-/** "look, 4 zaps, styles, script". */
 export function bendParts(bend: Bend): string {
   const parts = [hasLook(bend.look) && 'look', bend.zaps.length > 0 && count(bend.zaps.length, 'zap'), bend.css.trim() && 'styles', bend.script && 'script'].filter(Boolean)
   return parts.join(', ') || NOTHING_YET
 }
 
-/** "trailhead.test and 1 more", "Every site". */
 export function bendSites(bend: Pick<Bend, 'sites'>): string {
   if (bend.sites.includes(EVERY_SITE)) return 'Every site'
   if (!bend.sites.length) return 'No site'
@@ -367,7 +341,6 @@ export function bendSites(bend: Pick<Bend, 'sites'>): string {
 
 export const lineCount = (code: string): number => (code.trim() ? code.trimEnd().split('\n').length : 0)
 
-/** macOS's fonts, each with the nearest ones Windows and Linux have. */
 export const FONTS: readonly BendFont[] = [
   { family: 'Helvetica Neue', fallbacks: ['Arial', 'Liberation Sans', 'sans-serif'] },
   { family: 'Helvetica', fallbacks: ['Arial', 'Liberation Sans', 'sans-serif'] },
@@ -398,7 +371,6 @@ export const FONTS: readonly BendFont[] = [
   { family: 'Papyrus', fallbacks: ['fantasy'] }
 ]
 
-/** A font that isn't in the list keeps its name and falls back to the system's own. */
 export function fontWithFallbacks(family: string): BendFont | undefined {
   if (!FONT_NAME.test(family)) return undefined
   return FONTS.find((font) => font.family.toLowerCase() === family.toLowerCase()) ?? { family, fallbacks: ['system-ui', 'sans-serif'] }

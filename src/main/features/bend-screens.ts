@@ -1,4 +1,3 @@
-// What the Bends screens show (the Library's list, the address field's popover, the editor) and the editor's picker and menu.
 import { dialog, Menu } from 'electron'
 import { FILE_KINDS } from '../../shared/bend-formats'
 import { withoutNetwork } from '../../shared/bend-network'
@@ -23,7 +22,6 @@ interface Counted {
 const pageHost = (url: string): string => URL.parse(url)?.host.toLowerCase().replace(/^www\./, '') ?? ''
 
 export class BendScreens {
-  /** Counts by page and zaps: each window showing a Bends screen has its own page in front. */
   private readonly counted = new Map<string, Counted>()
   private readonly counting = new Set<string>()
 
@@ -47,7 +45,6 @@ export class BendScreens {
     }
   }
 
-  /** How many elements each zap of `bends` finds on the page in front. Counted only while a Bends screen asks, and at most every two seconds. */
   private countZaps(browser: Browser, bends: Bend[]): Counted | undefined {
     const tab = browser.activeTab()
     const zaps = bends.flatMap((bend) => bend.zaps)
@@ -78,19 +75,18 @@ export class BendScreens {
       bend,
       fresh: this.bends.isFresh(bend.id),
       script: this.bends.scriptState(bend),
-      counts: counted?.counts ?? {},
-      found: counted?.found ?? {},
-      lost: this.bends.local.lost[bend.id] ?? {},
+      zapCounts: counted?.counts ?? {},
+      lostFoundAt: counted?.found ?? {},
+      lostSince: this.bends.local.lostSince[bend.id] ?? {},
       console: this.bends.consoleOf(bend.id),
       lastRun: this.bends.lastRunOf(bend.id),
       order: onPage.map((other) => ({ id: other.id, name: other.name, sites: bendSites(other) })),
       versions: this.bends.store.versions(bend.id),
       blockedHosts: bend.network.includes(ANY_HOST) ? [] : withoutNetwork(bend.css, bend.network).removed,
-      outside: this.bends.files.editedOutside(bend.id)
+      editedOutside: this.bends.files.editedOutside(bend.id)
     }
   }
 
-  /** What the open Bends screen shows; undefined for every other screen, so most snapshots carry nothing. */
   panel(browser: Browser, mode: OverlayMode): BendsPanel | undefined {
     if (mode.kind === 'library') return { rows: this.bends.all().sort((one, other) => one.name.localeCompare(other.name)).map((bend) => this.row(bend, browser)) }
     if (mode.kind === 'bend-import') return { boosts: this.bends.boosts.panel() }
@@ -104,7 +100,6 @@ export class BendScreens {
     return bend ? { editing: this.editing(browser, bend) } : undefined
   }
 
-  /** The element under a point of the picking editor, in the page view's own points. */
   async pick(browser: Browser, x: number, y: number, depth: number): Promise<ZapPick | undefined> {
     const tab = browser.activeTab()
     const mode = browser.window.overlayMode

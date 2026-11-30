@@ -8,14 +8,13 @@ import { app, base, dispatch, overlayKind, pageWithUrl, restart, serveDownload, 
 useApp()
 
 const site = () => new URL(base).host
-/** Undefined while the page is between two loads: a question put to a frame that is going away is never answered. */
+// A question put to a frame that is going away is never answered.
 const inPage = <T>(code: string): Promise<T> =>
   app.evaluate(
     (_electron, source) =>
       Promise.race([(globalThis as any).arcBrowser.activeTab().wc.mainFrame.executeJavaScript(source), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => undefined),
     code
   )
-/** Reloads the page in front and waits until the new one has loaded. */
 const reload = () =>
   app.evaluate(
     () =>
@@ -34,7 +33,6 @@ async function open(path: string): Promise<void> {
   await loaded()
 }
 
-/** Arc's copy of two Boosts, as synthetic bytes: one for the test server with a zap, styles, a font, a case and a text size, and an empty one. */
 function arcCache(): string {
   const dir = mkdtempSync(join(tmpdir(), 'yarc-arc-cache-'))
   mkdirSync(dir, { recursive: true })
@@ -98,7 +96,7 @@ test('a Bend is kept as files and is back after a restart; importing again updat
 })
 
 const editor = () => pageWithUrl('overlay.html')
-/** While picking, the editor's view grows from its panel to the whole page; a pointer moved before that lands on the panel. */
+// While picking, the editor's view grows from its panel to the whole page; a pointer moved before that lands on the panel.
 const coversThePage = (panel: Page) => expect.poll(() => panel.evaluate(() => innerWidth >= parseFloat(document.querySelector<HTMLElement>('.bend-picker')?.style.width ?? 'NaN'))).toBe(true)
 const bendNamed = async (name: string) => (await bends()).find((bend) => bend.name === name)
 const styleOf = (selector: string, property: string) => inPage<string>(`getComputedStyle(document.querySelector(${JSON.stringify(selector)}))[${JSON.stringify(property)}]`)

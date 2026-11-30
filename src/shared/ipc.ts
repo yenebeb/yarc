@@ -58,7 +58,6 @@ export const PAGE_IPC = {
   cosmeticFilters: '@ghostery/adblocker/inject-cosmetic-filters',
   mutationObserverEnabled: '@ghostery/adblocker/is-mutation-observer-enabled',
   netRules: 'yarc-dnr',
-  /** A frame asks which Bends are its own (src/main/core/page-bends.ts); the rest are main telling it to ask again or to count, and its answers. */
   bends: 'yarc:bends',
   bendsChanged: 'yarc:bends-changed',
   bendsProbe: 'yarc:bends-probe',
@@ -168,7 +167,6 @@ export interface ArcApi {
   onCanvasShown(cb: (shown: boolean) => void): () => void
   /** In overlay page coordinates; `depth` steps out to the element's ancestors. */
   capturePick(x: number, y: number, depth: number): Promise<Rect | undefined>
-  /** The element under a point of the page while the Bend editor picks; in the page view's points, `depth` steps out to its ancestors. */
   bendPick(x: number, y: number, depth: number): Promise<ZapPick | undefined>
   /** From a row's cancelled dragstart: only main can start a drag of a file on disk. */
   dragDownload(id: string): void

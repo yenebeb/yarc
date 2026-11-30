@@ -512,7 +512,6 @@ const PICTURES: Record<string, () => ReactNode> = {
   'floating-player': FloatingPlayer
 }
 
-/** Cards that hold a button: a picture is decoration, a button is not. */
 const WITH_A_BUTTON = ['history-sync-turn-it-on', 'bends-make-one']
 
 export function SpotlightPicture({ id }: { id: string }) {

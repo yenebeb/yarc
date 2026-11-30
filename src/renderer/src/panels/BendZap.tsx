@@ -15,11 +15,11 @@ const day = (time: number): string => new Date(time).toLocaleDateString(undefine
 function ZapRow({ zap, edit }: { zap: Zap; edit: BendEdit }) {
   const { bend, editing, change, show } = edit
   const name = zap.label || zap.selector
-  const count = editing.counts[zap.selector]
+  const count = editing.zapCounts[zap.selector]
   const others = bend.zaps.filter((other) => other !== zap)
   const remove = () => change({ zaps: others })
   if (count === 0) {
-    const since = editing.lost[zap.selector]
+    const since = editing.lostSince[zap.selector]
     return (
       <div className="bend-zap lost" data-selector={zap.selector}>
         <span className="bend-warning" role="img" aria-label="Needs attention">
@@ -107,7 +107,7 @@ export function ZapPicker({ edit, page }: { edit: BendEdit; page: Rect }) {
   }
 
   useEffect(() => {
-    const whereTheLostZapsElementIsNow = mode.repick ? editing.found[mode.repick] : undefined
+    const whereTheLostZapsElementIsNow = mode.repick ? editing.lostFoundAt[mode.repick] : undefined
     if (whereTheLostZapsElementIsNow) void arc.bendPick(whereTheLostZapsElementIsNow.x, whereTheLostZapsElementIsNow.y, 0).then(setChosen)
   }, [])
 

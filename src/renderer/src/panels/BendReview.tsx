@@ -111,11 +111,11 @@ export function BendReview({ state }: { state: AppState }) {
         <SpaceChoiceRow label="Use it in" spaceName={activeSpace(state).name} first="this" choice={spaces} onChange={setSpaces} />
         <div className="actions bend-actions">
           <span className="spacer bend-sub">
-            {review.remaining ? `${review.remaining} more in this file. ` : ''}
+            {review.moreInFile ? `${review.moreInFile} more in this file. ` : ''}
             Change or remove it any time in Library, under Bends.
           </span>
           <button className="btn" onClick={() => answer(false)}>
-            {review.remaining ? 'Skip' : 'Cancel'}
+            {review.moreInFile ? 'Skip' : 'Cancel'}
           </button>
           <button className="btn primary" onClick={() => answer(true)}>
             Add Bend

@@ -1,4 +1,3 @@
-// Bends ride in the sync's sidebar map (docs/bends.md section 6): one record per Bend, the newest writer wins, a deleted Bend stays deleted.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mergeMaps, sidebarValues, stampChanges, syncedBends, type SidebarMap } from '../../src/main/sync/sidebar-map.ts'
@@ -11,13 +10,11 @@ const NOTHING_ELSE = { profiles: [], spaces: [], settings: {} } as unknown as Pe
 interface Computer {
   name: string
   bends: Bend[]
-  /** The map this computer last synced, as it keeps it between passes. */
   known: SidebarMap
 }
 
 const computer = (name: string, bends: Bend[] = []): Computer => ({ name, bends, known: {} })
 
-/** One computer's pass: what it changed since last time, merged with what the others wrote, then taken in. Returns what it writes for the others. */
 function sync(here: Computer, others: SidebarMap[], time: number): SidebarMap {
   const merged = mergeMaps(stampChanges(here.known, sidebarValues(NOTHING_ELSE, true, here.bends), here.name, time), ...others)
   const { bends, deleted } = syncedBends(merged)
@@ -26,7 +23,6 @@ function sync(here: Computer, others: SidebarMap[], time: number): SidebarMap {
   return here.known
 }
 
-/** As the library keeps a Bend: through the format's own check, so the same Bend always reads the same. */
 const calm: Bend = validBend({ ...newBend('calm', 'trailhead.test', 1), name: 'Calm Trailhead', css: 'article { max-width: 62ch }', script: { code: 'next()', runAt: 'ready', on: true }, when: { spaces: ['personal'] } })!
 const names = (owner: Computer) => owner.bends.map((bend) => bend.name)
 

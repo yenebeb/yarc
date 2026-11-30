@@ -33,7 +33,6 @@ export interface BendEdit {
   bend: Bend
   editing: BendEditing
   change: (changes: Partial<Bend>) => void
-  /** Tells main something about this Bend as it reads now: what was just typed goes first. */
   tell: (op: BendOp) => void
   mode: EditorMode
   show: (changes: Partial<EditorMode>) => void

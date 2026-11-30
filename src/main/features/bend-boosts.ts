@@ -1,4 +1,3 @@
-// Bringing Arc's Boosts over as Bends (docs/bends.md section 3): what its copy holds, and the sheet's answer.
 import type { BoostRow, SpaceChoice } from '../../shared/bend-views'
 import type { Browser } from '../browser'
 import { newId } from '../core/store'
@@ -28,13 +27,11 @@ export class BoostImport {
     return this.found
   }
 
-  /** After an import from Arc: the sheet opens only when its copy holds a Boost worth bringing. */
   async offer(browser: Browser): Promise<void> {
     const found = await this.scan()
     if (found.some((boost) => boostParts(boost)) && !browser.tour) browser.setOverlay({ kind: 'bend-import' })
   }
 
-  /** Every Boost Arc's copy holds, for every Space, on or off as it was in Arc. */
   async bringAll(browser: Browser): Promise<string | undefined> {
     const found = await this.scan()
     return this.bring(browser, found.map((boost) => boost.id), 'all', true)

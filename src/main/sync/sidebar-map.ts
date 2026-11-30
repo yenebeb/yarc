@@ -30,19 +30,13 @@ export const SYNCED_SETTINGS = [
 
 const MAX_CLOCK_SKEW = 24 * 3600_000
 const BEND = 'bend/'
-/**
- * How a deleted Bend is written. Not `null` like every other deletion: a YARC from before Bends finds no Bends of its own,
- * takes the records for something it deleted and writes `null` over them. Only this says "a computer that knows Bends deleted it".
- */
+// A YARC from before Bends writes `null` over records it doesn't know, so a deleted Bend is written as this instead.
 const BEND_GONE = { gone: true }
 const isBendGone = (value: unknown): boolean => !!value && typeof value === 'object' && (value as { gone?: unknown }).gone === true
 const isBend = (key: string): boolean => key.startsWith(BEND)
-/** A Bend record that is there but that this version can't read: a newer format, or anything else the check refuses. It is another computer's to keep. */
 const isUnreadableBend = (key: string, value: unknown): boolean => isBend(key) && value !== null && !isBendGone(value) && !validBend({ ...(value as object), id: key.slice(BEND.length) })
-/** Nothing is there to keep: deleted, or for a Bend also overwritten by a computer that doesn't know Bends. */
 const isEmpty = (key: string, value: unknown): boolean => value === null || (isBend(key) && isBendGone(value))
 
-/** The Bends `map` holds, checked like any Bend from outside, and the ones another computer deleted. Whether a script runs on a computer is never in the map. */
 export function syncedBends(map: SidebarMap): { bends: Bend[]; deleted: string[] } {
   const keys = Object.keys(map).filter((key) => key.startsWith(BEND))
   const id = (key: string) => key.slice(BEND.length)
@@ -67,7 +61,7 @@ export function newer(one: SidebarEntry | undefined, other: SidebarEntry): boole
   return !one || other.time > one.time || (other.time === one.time && other.device > one.device)
 }
 
-/** Only a YARC from before Bends writes `null` over a Bend, so it never wins over what a computer that knows Bends wrote: a deleted Bend stays deleted, a live one stays. */
+// Only a YARC from before Bends writes `null` over a Bend, so that `null` never wins.
 const overwrittenBend = (key: string, entry: SidebarEntry | undefined): boolean => isBend(key) && entry?.value === null
 
 export function mergeMaps(...maps: SidebarMap[]): SidebarMap {
@@ -105,7 +99,6 @@ export function settleSavedUrls(state: PersistedState): boolean {
   return unsettled.length > 0
 }
 
-/** What this computer's sidebar, settings and Bends say, as the flat values the sync compares. Canvases and Today tabs stay on this computer. */
 export function sidebarValues(state: PersistedState, mac: boolean, bends: readonly Bend[] = []): Values {
   const values: Values = new Map()
   for (const bend of bends) values.set(`${BEND}${bend.id}`, bend)
@@ -165,7 +158,7 @@ export function stampChanges(base: SidebarMap, values: Values, device: string, t
   return out
 }
 
-/** A record a newer version wrote may hold fields this one doesn't know; while the Bend it reads from it is unchanged here, the record stays theirs. */
+// A newer version's record may hold fields this one doesn't know: it stays theirs while the Bend is unchanged here.
 function sameBend(key: string, recorded: unknown, mine: unknown): boolean {
   return isBend(key) && !!recorded && typeof recorded === 'object' && same(validBend({ ...recorded, id: key.slice(BEND.length) }), mine)
 }

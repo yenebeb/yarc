@@ -18,7 +18,6 @@ let server: Server
 let feedPosts: string[] = []
 const downloads = new Map<string, string>()
 
-/** From now on `/name` is a file the server offers as a download. */
 export const serveDownload = (name: string, body: string) => downloads.set(`/${name}`, body)
 
 /** The posts /feed.xml lists from now on. */
@@ -110,7 +109,6 @@ export function useApp(): void {
   })
 }
 
-/** A second copy of the app with a profile folder of its own, as another computer would have; the caller closes it. */
 export const launchAnotherComputer = (): Promise<ElectronApplication> => launch({}, newUserData())
 
 /** Quits and starts the app again on the same profile. */

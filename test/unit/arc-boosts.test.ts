@@ -6,7 +6,6 @@ import { test, type TestContext } from 'node:test'
 import { EMPTY, KEY_END, LOG_BLOCK, PATH_SEGMENT, TABLE_NAME, batch, boostKey, document, documentKey, keyText, log, noDocument, put, snappyLiterals, table, tombstone } from './arc-cache-fixture.ts'
 import { crc32c, readArcBoosts, readLog, readTable, snappyDecompress } from '../../src/main/importers/arc-boosts.ts'
 
-/** A Boost the user made themselves, as Arc stores it: every field is text, `data` is JSON text. */
 const news = {
   hostPattern: 'news.example',
   title: '',
@@ -152,8 +151,6 @@ test('snappyDecompress rejects broken data', () => {
 test('crc32c gives the published check value', () => {
   assert.equal(crc32c(Buffer.from('123456789')), 0xe3069283)
 })
-
-// The plumbing below writes the files the way LevelDB and Firestore do.
 
 async function cacheOf(context: TestContext, files: Record<string, Buffer>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'arc-boosts-'))

@@ -1,4 +1,4 @@
-// Builds a synthetic copy of Arc's Firestore cache (LevelDB tables and logs holding Boost documents). Nothing here comes from a real cache.
+// Synthetic: nothing here comes from a real Arc cache.
 import { crc32c } from '../../src/main/importers/arc-boosts.ts'
 
 export const EMPTY = Buffer.alloc(0)
@@ -73,13 +73,11 @@ export function nameAndTime(timeField: number): Buffer[] {
   return [name, nested(timeField, Buffer.concat([protoField(1, 0, varint(1767323045)), protoField(2, 0, varint(5000))]))]
 }
 
-/** A `MaybeDocument` holding a document, with the fields the reader has to step over. */
 export function document(fields: object): Buffer {
   const [name, updateTime] = nameAndTime(4)
   return Buffer.concat([nested(2, Buffer.concat([name, mapEntries(2, fields), updateTime])), protoField(4, 0, varint(1))])
 }
 
-/** A `MaybeDocument` for a document the server said doesn't exist. */
 export function noDocument(): Buffer {
   return nested(1, Buffer.concat(nameAndTime(2)))
 }
@@ -104,7 +102,7 @@ export function sharedLength(left: Buffer, right: Buffer): number {
   return length
 }
 
-/** A table block: each key stored as what it adds to the one before, a full key every `RESTART_EVERY` rows. */
+// LevelDB stores each key as what it adds to the one before, a full key every `RESTART_EVERY` rows.
 export function block(rows: Row[]): Buffer {
   const RESTART_EVERY = 4
   const restarts = [0]
@@ -145,7 +143,6 @@ export function table(dataBlocks: Row[][], compressed = true): Buffer {
   return Buffer.concat([written, footer])
 }
 
-/** A write batch; a write without a value is a deletion. */
 export function batch(firstSequence: number, writes: { key: Buffer; value?: Buffer }[]): Buffer {
   const header = Buffer.alloc(12)
   header.writeBigUInt64LE(BigInt(firstSequence))

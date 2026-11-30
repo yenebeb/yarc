@@ -58,7 +58,6 @@ export function overlayRect(mode: OverlayMode, frame: WindowFrame, tabDrag: bool
   }
 }
 
-/** The Bend editor floats over the page's right edge; its Code tab is wider. */
 export const BEND_EDITOR = { width: 320, wide: 560, margin: 12 }
 
 const COMMAND_BAR = { maxWidth: 766, windowMargin: 32, pageMargin: 16, topShare: 0.35 }

@@ -1,4 +1,3 @@
-// Bends as files (docs/bends.md section 6): the review sheet a shared file waits in, export, the user's own editor, and earlier versions.
 import { app, dialog } from 'electron'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
@@ -13,17 +12,16 @@ import { newId } from '../core/store'
 import type { Bends } from './bends'
 
 const LARGEST_FILE = 2_000_000
-/** UTF-8 takes at most three bytes for each of the characters `LARGEST_FILE` counts. */
+// UTF-8 takes at most three bytes for each of the characters `LARGEST_FILE` counts.
 const LARGEST_FILE_BYTES = 3 * LARGEST_FILE
 const MOST_WAITING = 20
-/** A file left alone this long is no longer being edited: its saves stop being taken, and with them the yes for its script. */
 const EDITOR_GONE_AFTER_MS = 30 * 60_000
 
 const plural = (amount: number, one: string): string => `${amount} ${one}${amount === 1 ? '' : 's'}`
 const inWords = (parts: string[]): string => (parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`)
 const withoutId = (bend: Bend): string => JSON.stringify({ ...bend, id: '' })
 
-/** "com" or "co.uk": a site with no name of its own before the suffix covers every site under it, which no shared file should get. */
+// A shared file for a bare suffix such as "com" or "co.uk" would cover every site under it.
 function coversAWholeSuffix(site: string): boolean {
   const host = site.split('/')[0].split(':')[0]
   const parsed = parseHost(host)
@@ -42,16 +40,12 @@ function bendsIn(file: string, text: string): Bend[] {
 }
 
 export class BendFiles {
-  /** Bends read from a file, each waiting for the user's yes. */
   private waiting: { bend: Bend; file: string }[] = []
   private readonly outside = new Map<string, NodeJS.Timeout>()
 
   constructor(private readonly bends: Bends) {}
 
-  /**
-   * A file someone shared, or one in another tool's format: every Bend in it waits for the user's yes. YARC fetches nothing itself.
-   * `unasked`: a page downloaded it by itself, which may happen as often as the page likes, so it only gets a line saying where to add it.
-   */
+  // A page may download files as often as it likes, so an unasked one only gets a line saying where to add it.
   async reviewFile(browser: Browser, path: string, unasked = false): Promise<void> {
     const file = basename(path)
     if (unasked) return browser.toast(`Downloaded ${file}. To add it, choose Import… in Library › Bends.`)
@@ -88,11 +82,11 @@ export class BendFiles {
       script: bend.script?.code ?? '',
       blockedHosts: withoutNetwork(bend.css, []).removed,
       lastVisit: visits[0]?.time,
-      remaining: this.waiting.length - 1
+      moreInFile: this.waiting.length - 1
     }
   }
 
-  /** `id`: the Bend the sheet was showing. Another file may have joined the queue since; a yes is only ever for what was read. */
+  // Another file may have joined the queue since; a yes is only ever for what the sheet showed.
   answer(browser: Browser, id: string, add: boolean, spaces: SpaceChoice): void {
     if (this.waiting[0]?.bend.id !== id) return browser.emitSoon()
     const { bend } = this.waiting.shift()!
@@ -104,12 +98,10 @@ export class BendFiles {
     browser.setOverlay(add ? { kind: 'library', tab: 'bends' } : { kind: 'none' })
   }
 
-  /** The sheet was closed without an answer: nothing it was holding is added later. */
   sheetClosed(): void {
     this.waiting = []
   }
 
-  /** Writes the Bend to `path` in a format other people or other tools can read. */
   async exportTo(path: string, id: string, format: BendExport): Promise<void> {
     const bend = this.bends.get(id)
     if (!bend) return
@@ -136,7 +128,6 @@ export class BendFiles {
     return this.outside.has(id)
   }
 
-  /** The Bend's own file, opened for editing; each save there is applied here until the file has been left alone for half an hour. */
   openOutside(browser: Browser, bend: Bend, part: BendFile): void {
     this.bends.saveNow(bend.id)
     const file = this.bends.store.ensureFile(bend.id, part)
@@ -162,7 +153,7 @@ export class BendFiles {
     this.bends.browser.emitAll()
   }
 
-  /** Only the file another program changed is taken: the other part may hold an edit made here that isn't written yet. */
+  // The other part may hold an edit made here that isn't written yet.
   private takeFiles(id: string): void {
     const bend = this.bends.get(id)
     const outside = this.bends.store.changedOutside(id)

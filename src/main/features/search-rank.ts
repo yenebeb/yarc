@@ -99,7 +99,7 @@ export function frecency(visitCount: number, lastVisit: number, now: number): nu
 }
 
 export type Candidate =
-  | { source: 'command'; result: SearchResult; /** Other words that find it: "Boost This Site". */ alias?: string }
+  | { source: 'command'; result: SearchResult; alias?: string }
   | { source: 'tab'; result: SearchResult; inActiveSpace: boolean; loaded: boolean }
   | { source: 'history'; result: SearchResult; visitCount: number; lastVisit: number }
   | { source: 'archive'; result: SearchResult }

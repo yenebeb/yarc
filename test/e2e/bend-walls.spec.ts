@@ -1,4 +1,3 @@
-// The four walls around a Bend's script (docs/bends.md section 4): the one script YARC didn't write must not be able to touch the browser itself.
 import { expect, test } from '@playwright/test'
 import { PAGE_IPC } from '../../src/shared/ipc'
 import { app, base, dispatch, pageWithUrl, space, state, useApp } from './app'
@@ -9,10 +8,8 @@ const EVERY_SITE = '*'
 const site = () => new URL(base).host
 const loaded = () => expect.poll(async () => (await state()).live[(await space()).activeItemId!]?.loading).toBe(false)
 const inPage = <T>(code: string): Promise<T> => app.evaluate((_electron, source) => (globalThis as any).arcBrowser.activeTab().wc.mainFrame.executeJavaScript(source), code)
-/** What the script wrote onto the page: the DOM is the one thing it shares with everything else. */
 const reported = (name: string) => inPage<string | null>(`document.documentElement.getAttribute(${JSON.stringify(name)})`).then((written) => (written ? JSON.parse(written) : undefined))
 
-/** A Bend with a script, turned on on this computer as its editor's switch does. */
 async function bendWithScript(id: string, sites: string[], code: string, css = '', frames = false): Promise<void> {
   await app.evaluate(
     (_electron, bend) => {
@@ -29,7 +26,6 @@ async function open(path: string): Promise<void> {
   await loaded()
 }
 
-/** Asks the Bends channel as a frame would, and gives back what main answered. */
 const askAs = (asker: 'page' | 'sidebar', claimedAddress?: string) =>
   app.evaluate(
     ({ ipcMain }, [channel, asker, claimed]) => {
@@ -42,7 +38,6 @@ const askAs = (asker: 'page' | 'sidebar', claimedAddress?: string) =>
     [PAGE_IPC.bends, asker, claimedAddress] as const
   )
 
-/** `names` are identifiers written in this file, so they go into the script as they are. */
 const typeOf = (...names: string[]) => `{ ${names.map((name) => `${name}: typeof ${name}`).join(', ')} }`
 
 test('wall 1, the page’s process: the script has no Node, no files and no system', async () => {

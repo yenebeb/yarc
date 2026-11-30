@@ -48,7 +48,7 @@ function sendScheme(wc: WebContents, scheme: 'light' | 'dark' | undefined): void
   wc.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme ?? '' }] }).catch(() => {})
 }
 
-/** A Bend's forced light or dark, as `prefers-color-scheme`; undefined gives the page the system's again. DevTools takes the debugger while it is open, so the scheme is set again when it closes. */
+// DevTools takes the debugger while it is open, so the scheme is set again when it closes.
 export function emulateColorScheme(wc: WebContents, scheme: 'light' | 'dark' | undefined): void {
   if (wc.isDestroyed()) return
   const before = wantedScheme.get(wc)

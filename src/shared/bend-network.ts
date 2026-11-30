@@ -1,5 +1,3 @@
-// A shared Bend's styles can't load from other sites, so they can't report what the user sees (docs/bends.md section 6).
-
 const NOTHING = 'data:,'
 const NAME_CHARACTER = /[\w\u0080-￿-]/
 const HEX_DIGIT = /[0-9a-f]/i
@@ -10,7 +8,7 @@ interface Read {
   end: number
 }
 
-/** A CSS escape is a backslash and up to six hex digits (then one space), or a backslash and any other character. */
+// A CSS escape is a backslash and up to six hex digits (then one space), or a backslash and any other character.
 function readEscape(css: string, at: number): Read {
   let end = at + 1
   while (end < css.length && end - at <= 6 && HEX_DIGIT.test(css[end])) end++
@@ -33,7 +31,6 @@ function readName(css: string, at: number): Read {
   return { value: value.toLowerCase(), end }
 }
 
-/** `end` is past the closing quote, or at the line break that ends an unclosed string. */
 function readString(css: string, at: number): Read {
   const quote = css[at]
   let value = ''
@@ -67,7 +64,6 @@ const skipSpace = (css: string, at: number): number => {
   return end
 }
 
-/** The other site `target` loads from: undefined for the page's own site, a data: URL or a `#fragment`; '' when it can't be told. */
 export function remoteHost(target: string): string | undefined {
   // Browsers drop tabs and line breaks from a URL, cut control characters and spaces off its ends, and read a backslash as a slash.
   const address = target.replace(/[\t\n\r]/g, '').replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '').replace(/\\/g, '/')
@@ -79,10 +75,7 @@ export function remoteHost(target: string): string | undefined {
 
 const allowed = (host: string, hosts: readonly string[]): boolean => !!host && hosts.some((known) => host === known || host.endsWith(`.${known}`))
 
-/**
- * `css` with every `url()` and every string that names a host outside `hosts` pointed at nothing. `removed`: those hosts.
- * A string counts wherever it stands: one kept in a custom property becomes an address the moment `image-set(var(--x))` uses it.
- */
+// A string counts wherever it stands: one kept in a custom property becomes an address once `image-set(var(--x))` uses it.
 export function withoutNetwork(styles: string, hosts: readonly string[]): { css: string; removed: string[] } {
   // As a browser reads a stylesheet: every kind of line break is a line feed, which is also what ends an unclosed string.
   const css = styles.replace(/\r\n?|\f/g, '\n')

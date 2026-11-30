@@ -10,7 +10,6 @@ export interface SidebarHost {
   readonly state: PersistedState
   readonly mac: boolean
   bends(): readonly Bend[]
-  /** Makes the sidebar and the Bends say what `map` says, then folds each linked space here into its synced space. */
   applySidebar(map: SidebarMap, links: Record<ID, ID>): void
   /** Its history starts over under its new key. */
   profileRekeyed(profileId: ID): void

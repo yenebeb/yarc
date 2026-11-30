@@ -1,16 +1,15 @@
-// An Arc Boost as a Bend: the field mapping of docs/bends.md section 3.
 import { ANY_HOST, cleanSite, fontWithFallbacks, lineCount, validBend, type Bend, type BendLook, type BendWash } from '../../shared/bends.ts'
 import { hsvToHex } from '../../shared/colors.ts'
 import type { ArcBoost } from './arc-boosts.ts'
 import { isObj, num, str, type Obj } from './loose-json.ts'
 
 const DEFAULT_SECOND_HUE_OFFSET = 45
-/** Arc's own formula from wheel to colours isn't known; this strength comes close on the Boosts it was compared with. */
+// Arc's own formula from wheel to colours isn't known; this strength comes close on the Boosts it was compared with.
 const WASH_AMOUNT = 0.6
 
 const dataOf = (boost: ArcBoost): Obj => (isObj(boost.data) ? boost.data : {})
 
-/** A hue at full strength is HSL lightness one half, which in HSV is this saturation and value. */
+// A hue at full strength is HSL lightness one half, which in HSV is this saturation and value.
 function wheelColor(hueDegrees: number, saturation: number): string {
   const strength = Math.min(1, Math.max(0, saturation))
   return hsvToHex({ h: ((hueDegrees % 360) + 360) % 360, s: (2 * strength) / (1 + strength), v: (1 + strength) / 2 })
@@ -51,7 +50,6 @@ function lookOf(data: Obj): BendLook {
 
 const selectorsOf = (data: Obj): string[] => (Array.isArray(data.zaps) ? data.zaps.filter((zap) => typeof zap === 'string') : [])
 
-/** `kept`: the Bend an earlier import made of this Boost, whose place, Spaces and switch stay. */
 export function boostToBend(boost: ArcBoost, id: string, order: number, kept?: Bend): Bend | undefined {
   const data = dataOf(boost)
   const site = cleanSite(boost.hostPattern)
@@ -76,7 +74,6 @@ export function boostToBend(boost: ArcBoost, id: string, order: number, kept?: B
 
 const some = (amount: number, one: string): string => `${amount} ${one}${amount === 1 ? '' : 's'}`
 
-/** "Colours, font, lowercase, text at 150%, 2 zaps, 40 lines of styles, a 41-line script"; '' for a Boost that holds nothing. */
 export function boostParts(boost: ArcBoost): string {
   const data = dataOf(boost)
   const look = lookOf(data)

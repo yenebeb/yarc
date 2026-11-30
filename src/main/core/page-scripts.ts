@@ -148,7 +148,7 @@ export interface ZapTarget {
   anchors: { role?: string; tag?: string; text?: string }
 }
 
-/** Names a person would recognise come first: ids, test ids, labels, roles and readable classes, before a build tool's generated ones. */
+// Build tools generate class names nobody recognises, so readable names come first.
 const ZAP_TARGET = (x: number, y: number, depth: number): string => `(() => {
   const chain = []
   for (let element = document.elementFromPoint(${x}, ${y}); element && element !== document.documentElement && element !== document.body; element = element.parentElement) {
@@ -208,7 +208,6 @@ const ZAP_TARGET = (x: number, y: number, depth: number): string => `(() => {
   }
 })()`
 
-/** The element at a point of the page, as selectors a zap can keep; `depth` steps out to its ancestors. In the page's CSS pixels. */
 export function zapTargetAt(wc: WebContents, x: number, y: number, depth: number): Promise<ZapTarget | null> {
   return wc.executeJavaScriptInIsolatedWorld(PICK_WORLD, [{ code: ZAP_TARGET(Number(x) || 0, Number(y) || 0, Math.max(0, Math.floor(Number(depth) || 0))) }])
 }

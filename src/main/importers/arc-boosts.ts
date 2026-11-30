@@ -278,7 +278,6 @@ function firestoreValue(message: Buffer): unknown {
   }
 }
 
-/** The fields of a cached document; undefined for a document the server said doesn't exist. */
 function decodeDocument(maybeDocument: Buffer): Obj | undefined {
   const [document] = numbered(maybeDocument, 2)
   return document && protoMap(document.bytes, 2)
@@ -288,7 +287,7 @@ const REMOTE_DOCUMENT = Buffer.from('\x85remote_document\x00\x01', 'latin1')
 const PATH_SEGMENT = 0xbe
 const KEY_END = 0x80
 
-/** Firestore's key of a cached document: the table name, then each path segment after a 0xbe byte, then 0x80. Text ends with 0x00 0x01 and escapes 0x00 as 0x00 0xff, 0xff as 0xff 0x00. */
+// Firestore's key of a cached document: the table name, then each path segment after a 0xbe byte, then 0x80. Text ends with 0x00 0x01 and escapes 0x00 as 0x00 0xff, 0xff as 0xff 0x00.
 function documentPath(key: Buffer): string[] | undefined {
   if (!key.subarray(0, REMOTE_DOCUMENT.length).equals(REMOTE_DOCUMENT) || key.at(-1) !== KEY_END) return undefined
   const reader = new Reader(key.subarray(REMOTE_DOCUMENT.length, -1))
@@ -333,12 +332,10 @@ function toBoost(id: string, fields: Obj): ArcBoost {
   }
 }
 
-/** macOS only; undefined elsewhere. */
 export function arcBoostsDir(): string | undefined {
   return process.platform === 'darwin' ? join(homedir(), 'Library/Application Support/firestore/Arc/bcny-arc-server/main') : undefined
 }
 
-/** Every live Boost document in the cache at `dir`. Never throws: a missing folder, a half-written file or an unknown block gives fewer Boosts, not an error. */
 export async function readArcBoosts(dir = arcBoostsDir()): Promise<ArcBoost[]> {
   if (!dir) return []
   const names = await readdir(dir).catch(() => [])

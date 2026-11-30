@@ -72,7 +72,6 @@ export interface Binding {
   other: string[]
   /** Show in the command bar's action list. */
   palette?: boolean
-  /** Other words the command bar finds it by. */
   alias?: string
 }
 

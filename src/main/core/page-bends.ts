@@ -1,4 +1,3 @@
-// The one place a Bend's styles and script reach a page (docs/bends.md section 4). Every frame asks once; this checks who asks and from where.
 import type { IpcMainEvent, IpcMainInvokeEvent, Session, WebContents, WebFrameMain } from 'electron'
 import { join } from 'node:path'
 import type { RunAt, ZapAnchors } from '../../shared/bends'
@@ -7,7 +6,7 @@ import { handlePage, onPage } from './page-ipc'
 import { emulateColorScheme } from './page-devtools'
 
 const PRELOAD = join(__dirname, '../preload/bends.js')
-/** Isolated worlds kept for Bends' scripts, one per Bend; YARC's own page scripts use 1099, 1847 and 1848, Electron 999. */
+// Electron uses world 999 and YARC's own page scripts 1099, 1847 and 1848.
 const WORLDS = { first: 3000, count: 1000 }
 const SOURCE = 'yarc-bend:'
 const PROBE_TIMEOUT_MS = 1500
@@ -19,7 +18,6 @@ export interface BendScriptRun {
   runAt: RunAt
 }
 
-/** What the Bends of one page come to. `zoom` is a percentage. */
 export interface PageBends {
   css: string
   scripts: BendScriptRun[]
@@ -29,9 +27,7 @@ export interface PageBends {
 
 export interface BendAsk {
   page: WebContents
-  /** The page's own address: its top frame's. */
   url: string
-  /** The first question of a newly loaded page, not one asked again after a change. */
   newPage: boolean
 }
 
@@ -48,7 +44,6 @@ export interface ConsoleLine {
 }
 
 export interface BendHost {
-  /** `watchPaths`: some Bend on this site covers only part of it, so in-page navigation asks again. */
   bendsFor(ask: BendAsk): { bends?: PageBends; watchPaths: boolean }
   scriptRan(page: WebContents, report: ScriptReport): void
   scriptSaid(page: WebContents, bendId: string, line: ConsoleLine): void
@@ -59,7 +54,6 @@ export interface ZapProbe {
   anchors: (ZapAnchors | null)[]
 }
 
-/** `found`: where the element a lost zap's anchors describe sits, in the page's CSS pixels. */
 export interface ZapProbed {
   counts: number[]
   found: ({ x: number; y: number } | null)[]
@@ -76,7 +70,6 @@ const zoomedHosts = new WeakMap<Session, Set<string>>()
 const probes = new Map<number, { frame: WebFrameMain; done: (probed: ZapProbed | undefined) => void }>()
 let lastProbe = 0
 
-/** Bends never reach YARC's own pages, extensions, DevTools or the extension stores, whatever a Bend's sites say. */
 export function bendable(url: string): boolean {
   const address = URL.parse(url)
   return !!address && (address.protocol === 'https:' || address.protocol === 'http:') && !EXTENSION_STORES.test(address.hostname)
@@ -84,7 +77,7 @@ export function bendable(url: string): boolean {
 
 const withoutFragment = (url: string): string => url.split('#')[0]
 
-/** Undefined while every world kept for Bends has an owner: a script then doesn't run, because no two Bends ever share a world. */
+// No two Bends ever share a world, so a script doesn't run while every world has an owner.
 function worldOf(bendId: string): number | undefined {
   const owned = worlds.get(bendId)
   if (owned !== undefined) return owned
@@ -93,7 +86,7 @@ function worldOf(bendId: string): number | undefined {
   return world
 }
 
-/** A removed Bend's world goes to the next Bend that needs one. A script only starts in a new document, where that world is new too. */
+// A script only starts in a new document, where the world it is handed is new too.
 export function releaseWorld(bendId: string): void {
   const world = worlds.get(bendId)
   if (world === undefined) return
@@ -132,7 +125,7 @@ function watchPaths(page: WebContents): void {
   })
 }
 
-/** Only a page's top frame is answered: no preload of YARC's runs in a frame inside it, so nothing honest asks from there. */
+// No preload of YARC's runs in a frame inside a page, so nothing honest asks from there.
 function answer(event: IpcMainEvent | IpcMainInvokeEvent, claimed: unknown, firstOfPage: boolean): { css: string; scripts: (BendScriptRun & { world: number; source: string })[] } | null {
   const frame = event.senderFrame
   const page = event.sender
@@ -166,7 +159,6 @@ function isProbed(probed: unknown): probed is ZapProbed {
   return Array.isArray(given?.counts) && Array.isArray(given.found)
 }
 
-/** Once, by the Bends library. */
 export function serveBends(bendHost: BendHost): void {
   if (host) return
   host = bendHost
@@ -192,12 +184,10 @@ export function serveBends(bendHost: BendHost): void {
   })
 }
 
-/** Every page of a profile asks for its Bends before it first paints. */
 export function bendPages(session: Session): void {
   session.registerPreloadScript({ type: 'frame', filePath: PRELOAD })
 }
 
-/** Has `page` ask again, so a changed Bend shows without a reload. */
 export function refreshBends(page: WebContents): void {
   if (page.isDestroyed()) return
   try {
@@ -205,7 +195,6 @@ export function refreshBends(page: WebContents): void {
   } catch {}
 }
 
-/** How many elements each selector finds in the page's top frame. Undefined when the page doesn't answer. */
 export function probeZaps(page: WebContents, probe: ZapProbe): Promise<ZapProbed | undefined> {
   if (page.isDestroyed() || !bendable(page.mainFrame.url)) return Promise.resolve(undefined)
   const request = ++lastProbe

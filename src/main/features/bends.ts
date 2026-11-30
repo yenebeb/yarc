@@ -1,5 +1,3 @@
-// The Bends library (docs/bends.md): the Bends there are, which of them a page gets, and what changes them.
-// What the screens show is bend-screens.ts, files in and out bend-files.ts, Arc's Boosts bend-boosts.ts.
 import { app, Menu, nativeTheme, type WebContents } from 'electron'
 import { join } from 'node:path'
 import { FILE_KINDS } from '../../shared/bend-formats'
@@ -20,9 +18,7 @@ const MAX_FAILURES = 3
 const SAVE_DELAY_MS = 400
 const REMEMBERED_HOSTS = 2000
 const CONSOLE_LINES = 50
-/** What an incognito window may ask: it reads the library and writes nothing. */
 const READS: readonly BendOp['op'][] = ['popover', 'original', 'reloadWithout']
-/** An incognito window's Space is always dark (`incognitoState` in core/store.ts). */
 const INCOGNITO_IS_DARK = true
 export const BEND_SCREENS: OverlayMode['kind'][] = ['library', 'bends', 'bend-editor', 'bend-import', 'bend-review']
 
@@ -45,18 +41,13 @@ export class Bends implements BendHost {
   private byRuleHost = new Map<string, Bend[]>()
   private byPageHost = new Map<string, Bend[]>()
   private readonly pages = new Set<WebContents>()
-  /** The Bends changing each page. */
   private readonly shown = new WeakMap<WebContents, string[]>()
   private readonly unsaved = new Map<string, NodeJS.Timeout>()
-  /** Pages shown as their site made them while "Hold to See the Original" is held. */
   private readonly original = new WeakSet<WebContents>()
-  /** "Reload Without Bends": `next` until the reload starts, `this` for the page it loads. */
   private readonly unbent = new WeakMap<WebContents, 'next' | 'this'>()
-  /** Made a moment ago and still open in the editor, which asks which Spaces they are for. */
   private readonly fresh = new Set<string>()
   private readonly consoles = new Map<string, ConsoleLine[]>()
   private readonly lastRuns = new Map<string, { ok: boolean; ms: number; error?: string }>()
-  /** A Bend is replaced, never changed, so its fingerprint is worked out once: it is asked for on every page load. */
   private readonly approvals = new WeakMap<Bend, string>()
 
   constructor(readonly browser: Browser) {
@@ -96,7 +87,6 @@ export class Bends implements BendHost {
     }
   }
 
-  /** Every Bend filed under the page's host, its parent domains or every site: the one lookup most pages cost. */
   private candidatesFor(url: string): Bend[] {
     const host = pageHost(url)
     const known = this.byPageHost.get(host)
@@ -107,7 +97,6 @@ export class Bends implements BendHost {
     return found
   }
 
-  /** The Bends whose sites cover the page in front, on or not, in the order they apply. */
   forPage(browser: Browser): Bend[] {
     const url = browser.activeTab()?.wc.getURL() ?? ''
     return bendable(url) ? inOrder(this.candidatesFor(url).filter((bend) => matchesSite(bend.sites, url))) : []
@@ -157,14 +146,13 @@ export class Bends implements BendHost {
     else if (reload) this.unbent.delete(page)
   }
 
-  /** Scripts run and log as often as pages load and loop: a screen hears of it within a second, and at once only when a script pauses or recovers. */
+  // Scripts run and log as often as pages load and loop, so a screen hears of it at most once a second.
   private scriptsChanged(pausedBefore: boolean, id: string): void {
     const paused = this.scriptState(this.library.get(id)) === 'paused'
     if (paused !== pausedBefore) this.browser.emitAll()
     else if (this.browser.showsAny(['bend-editor', 'bends'])) this.browser.emitAllSlowly()
   }
 
-  /** A script that fails three loads running pauses itself; one load that works starts the count again. */
   scriptRan(_page: WebContents, report: ScriptReport): void {
     const pausedBefore = this.scriptState(this.library.get(report.id)) === 'paused'
     this.lastRuns.set(report.id, { ok: report.ok, ms: report.ms, error: report.error })
@@ -193,59 +181,54 @@ export class Bends implements BendHost {
     return known
   }
 
-  /** On this computer only, and only for the script as it reads now and where it may run now: a change to either made anywhere else needs a new yes. */
+  // A change made anywhere else to the script, or to where it may run, needs a new yes here.
   private runScriptHere(given: Bend, on: boolean): void {
-    // A file may bring a script its author marked as not to run; this switch is the only one there is, so it says both.
     if (on && given.script && !given.script.on) this.put({ ...given, script: { ...given.script, on: true } })
     const bend = this.library.get(given.id) ?? given
-    if (on && bend.script) this.local.scripts[bend.id] = this.approvalOf(bend)
-    else delete this.local.scripts[bend.id]
+    if (on && bend.script) this.local.approvals[bend.id] = this.approvalOf(bend)
+    else delete this.local.approvals[bend.id]
     delete this.local.failures[bend.id]
     this.store.saveLocal(this.local)
     this.changed()
   }
 
-  /** `bend` was just replaced by something that didn't come from this computer's editor: a yes that no longer fits is gone, also if the old script ever comes back. */
   private takeBackApproval(bend: Bend): void {
-    if (!(bend.id in this.local.scripts) || this.local.scripts[bend.id] === this.approvalOf(bend)) return
-    delete this.local.scripts[bend.id]
+    if (!(bend.id in this.local.approvals) || this.local.approvals[bend.id] === this.approvalOf(bend)) return
+    delete this.local.approvals[bend.id]
     this.store.saveLocal(this.local)
   }
 
   scriptState(bend: Bend | undefined): ScriptState {
     if (!bend?.script) return 'none'
     if ((this.local.failures[bend.id] ?? 0) >= MAX_FAILURES) return 'paused'
-    return bend.script.on && this.local.scripts[bend.id] === this.approvalOf(bend) ? 'on' : 'off'
+    return bend.script.on && this.local.approvals[bend.id] === this.approvalOf(bend) ? 'on' : 'off'
   }
 
-  /** For the address field: how many Bends change `page`, and whether one of them needs a look. */
   summaryOf(page: WebContents): { bends: number; bendsAttention: boolean } {
     const ids = this.shown.get(page) ?? []
     return { bends: ids.length, bendsAttention: ids.some((id) => this.lostZaps(id) > 0 || this.scriptState(this.library.get(id)) === 'paused') }
   }
 
   lostZaps(id: string): number {
-    const lost = this.local.lost[id]
+    const lost = this.local.lostSince[id]
     return lost ? (this.library.get(id)?.zaps.filter((zap) => zap.selector in lost).length ?? 0) : 0
   }
 
-  /** Which zaps of `bends` found nothing on the page just counted, and since when. */
   noteLost(bends: Bend[], counts: Record<string, number>): void {
-    const before = JSON.stringify(this.local.lost)
+    const before = JSON.stringify(this.local.lostSince)
     for (const bend of bends) {
-      const lost = { ...this.local.lost[bend.id] }
+      const lost = { ...this.local.lostSince[bend.id] }
       for (const zap of bend.zaps) {
         if (counts[zap.selector] === 0) lost[zap.selector] ??= Date.now()
         else delete lost[zap.selector]
       }
       for (const selector of Object.keys(lost)) if (!bend.zaps.some((zap) => zap.selector === selector)) delete lost[selector]
-      if (Object.keys(lost).length) this.local.lost[bend.id] = lost
-      else delete this.local.lost[bend.id]
+      if (Object.keys(lost).length) this.local.lostSince[bend.id] = lost
+      else delete this.local.lostSince[bend.id]
     }
-    if (JSON.stringify(this.local.lost) !== before) this.store.saveLocal(this.local)
+    if (JSON.stringify(this.local.lostSince) !== before) this.store.saveLocal(this.local)
   }
 
-  /** Has the pages a changed Bend covers, or covered, ask again. */
   private refresh(...changed: (Bend | undefined)[]): void {
     for (const page of this.pages) {
       const url = page.mainFrame.url
@@ -266,7 +249,6 @@ export class Bends implements BendHost {
     if (bend) this.store.save(bend)
   }
 
-  /** At quit, and before anything reads a Bend's files. */
   flush(): void {
     for (const id of [...this.unsaved.keys()]) this.saveNow(id)
   }
@@ -276,7 +258,6 @@ export class Bends implements BendHost {
     this.browser.emitAll()
   }
 
-  /** Every Bend goes in through the format's own check, so the same Bend always reads the same to the sync. */
   put(changed: Bend): void {
     const bend = validBend(changed)
     if (!bend) return
@@ -288,7 +269,6 @@ export class Bends implements BendHost {
     this.changed()
   }
 
-  /** Puts `bend` in place of the one it has the id of, from somewhere other than this computer's editor: sync, Arc, a file or an earlier version. */
   replace(bend: Bend): void {
     const mine = this.library.get(bend.id)
     if (mine) this.store.keepVersion(mine)
@@ -305,7 +285,7 @@ export class Bends implements BendHost {
     this.library.delete(id)
     this.store.remove(id)
     releaseWorld(id)
-    for (const part of [this.local.scripts, this.local.lost, this.local.failures]) delete part[id]
+    for (const part of [this.local.approvals, this.local.lostSince, this.local.failures]) delete part[id]
     this.store.saveLocal(this.local)
     this.index()
     this.refresh(bend)
@@ -330,14 +310,12 @@ export class Bends implements BendHost {
     return bend
   }
 
-  /** A Bends screen gave way to `next`: what it was holding open or holding back is let go. */
   screenLeft(browser: Browser, left: OverlayMode, next: OverlayMode): void {
     if (left.kind === 'bend-editor' && !(next.kind === 'bend-editor' && next.bendId === left.bendId)) this.editorClosed(left.bendId)
     if (left.kind === 'bend-review' && next.kind !== 'bend-review') this.files.sheetClosed()
     if ((left.kind === 'bend-editor' || left.kind === 'bends') && next.kind !== left.kind) this.showOriginal(browser, false)
   }
 
-  /** A Bend made a moment ago and left empty was never wanted. */
   private editorClosed(id: string): void {
     const bend = this.library.get(id)
     const abandoned = this.fresh.delete(id) && bend && bendParts(bend) === NOTHING_YET
@@ -346,11 +324,7 @@ export class Bends implements BendHost {
     if (bend) this.store.keepVersion(bend)
   }
 
-  /**
-   * An edit made on this computer, in YARC's editor or in the user's own: the Bend's id and the parts that changed (`script: null` for a
-   * script that is gone). The other parts stay as they are here, so what a sync brought a moment ago isn't written over by an older copy.
-   * Styles or a script too long for a Bend are refused whole, not cut down to nothing.
-   */
+  // Only the parts that changed are taken, so what a sync brought a moment ago isn't written over by an older copy.
   save(raw: unknown, browser?: Browser): void {
     const given = raw as { id?: unknown; css?: unknown; script?: { code?: unknown } | null } | null
     if ([given?.css, given?.script?.code].some((code) => typeof code === 'string' && code.length > LARGEST_CODE)) {
@@ -360,14 +334,13 @@ export class Bends implements BendHost {
     const before = this.library.get(String(given?.id))
     const edited = before && validBend({ ...before, ...given })
     if (!edited || !before) return
-    const ranHere = !!before.script?.on && this.local.scripts[before.id] === this.approvalOf(before)
+    const ranHere = !!before.script?.on && this.local.approvals[before.id] === this.approvalOf(before)
     this.put({ ...edited, from: before.from, order: before.order })
     const kept = this.library.get(edited.id)!
     // The edit is the user's own, so the yes moves with it.
-    if (ranHere && this.approvalOf(kept) !== this.local.scripts[kept.id]) this.runScriptHere(kept, !!kept.script)
+    if (ranHere && this.approvalOf(kept) !== this.local.approvals[kept.id]) this.runScriptHere(kept, !!kept.script)
   }
 
-  /** `ids`: Bends of one page in the order they should apply; they keep the places they had among all Bends. */
   private reorder(ids: string[]): void {
     const moved = ids.flatMap((id) => this.library.get(id) ?? [])
     const places = moved.map((bend) => bend.order).sort((one, other) => one - other)
@@ -376,7 +349,6 @@ export class Bends implements BendHost {
     moved.forEach((bend, index) => bend.order !== rising[index] && this.put({ ...bend, order: rising[index] }))
   }
 
-  /** What another computer says the Bends are. A script it brings stays off here until it is turned on here. */
   takeSynced(map: SidebarMap, links: Record<string, string>): void {
     const { bends, deleted } = syncedBends(map)
     for (const id of deleted) this.remove(id)

@@ -1,9 +1,7 @@
-// The colour wash of a Bend as one 3×3 matrix and an offset (docs/bends.md section 4): what an SVG feColorMatrix takes.
 import type { BendLook, BendWash } from './bends.ts'
 
 type Rgb = [number, number, number]
 
-/** `out = rows · in + offset`, channels from 0 to 1. */
 export interface ColorMatrix {
   rows: [Rgb, Rgb, Rgb]
   offset: Rgb
@@ -13,7 +11,7 @@ const LUMA: Rgb = [0.2126, 0.7152, 0.0722]
 const WHITE: Rgb = [1, 1, 1]
 const BLACK: Rgb = [0, 0, 0]
 const IDENTITY: ColorMatrix = { rows: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], offset: [0, 0, 0] }
-/** CSS hue-rotate(180deg): with an inversion it swaps light and dark and keeps each colour's hue. */
+// CSS hue-rotate(180deg): with an inversion it swaps light and dark and keeps each colour's hue.
 const HALF_TURN: [Rgb, Rgb, Rgb] = [[-0.574, 1.43, 0.144], [0.426, 0.43, 0.144], [0.426, 1.43, -0.856]]
 const SINGULAR = 1e-3
 const CHANNELS = [0, 1, 2] as const
@@ -25,7 +23,6 @@ export function hexToRgb(hex: string): Rgb {
 
 const mix = (from: Rgb, to: Rgb, share: number): Rgb => [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share, from[2] + (to[2] - from[2]) * share]
 
-/** Light parts of the page go to a tint of the main colour and dark parts to a shade of the second; flipped, light goes dark. */
 function washMatrix(wash: BendWash): ColorMatrix {
   const amount = Math.min(1, Math.max(0, wash.amount))
   const main = hexToRgb(wash.main)
@@ -38,7 +35,6 @@ function washMatrix(wash: BendWash): ColorMatrix {
   return { rows, offset }
 }
 
-/** The wash, then brightness, then contrast. Undefined when the look leaves colours alone. */
 export function lookMatrix(look: Pick<BendLook, 'wash' | 'brightness' | 'contrast'>): ColorMatrix | undefined {
   const brightness = look.brightness ?? 1
   const contrast = look.contrast ?? 1
@@ -52,7 +48,6 @@ export function lookMatrix(look: Pick<BendLook, 'wash' | 'brightness' | 'contras
   }
 }
 
-/** What undoes `matrix`, for pictures that keep their own colours. Undefined when the matrix flattens colours beyond recovery. */
 export function inverseMatrix(matrix: ColorMatrix): ColorMatrix | undefined {
   const cofactor = (row: number, column: number): number => {
     const [top, bottom] = CHANNELS.filter((other) => other !== row)
@@ -73,7 +68,7 @@ export function applyMatrix(matrix: ColorMatrix, color: Rgb): Rgb {
 
 const cell = (value: number): string => String(Math.round(value * 10000) / 10000)
 
-/** A CSS `filter` value: the matrix as an SVG filter in a data: URL, so nothing is added to the page's own document. */
+// As an SVG filter in a data: URL, so nothing is added to the page's own document.
 export function filterUrl(matrix: ColorMatrix): string {
   const values = [...matrix.rows.map((row, channel) => [...row, 0, matrix.offset[channel]].map(cell).join(' ')), '0 0 0 1 0'].join(' ')
   const svg = `<svg xmlns='http://www.w3.org/2000/svg'><filter id='wash' color-interpolation-filters='sRGB'><feColorMatrix type='matrix' values='${values}'/></filter></svg>`

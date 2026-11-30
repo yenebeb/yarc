@@ -11,7 +11,6 @@ export interface DownloadHost {
   startedByPage(page: WebContents): boolean
   changed(): void
   progressed(): void
-  /** A download is complete at `path`. `unasked`: a page started it by itself, with no click from the user. */
   finished?(path: string, unasked: boolean): void
 }
 

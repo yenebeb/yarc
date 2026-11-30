@@ -1,4 +1,3 @@
-// Runs in every frame of a web page before the page's own code: asks main for the frame's Bends once, inserts their stylesheet and, as the one exception to "fixed scripts only" (docs/architecture.md), runs each Bend's own script in an isolated world of its own.
 import { ipcRenderer, webFrame } from 'electron'
 import type { ZapAnchors } from '../shared/bends'
 import { PAGE_IPC } from '../shared/ipc'
@@ -9,7 +8,6 @@ interface FrameBends {
 }
 
 let insertedStyle: string | undefined
-/** Scripts waiting for the page to be ready or idle, by Bend id; each entry calls its wait off. */
 const waiting = new Map<string, () => void>()
 
 function restyle(css: string): void {
@@ -38,7 +36,6 @@ function schedule(script: FrameBends['scripts'][number]): void {
   else document.readyState === 'complete' ? whenIdle() : window.addEventListener('load', whenIdle, { once: true })
 }
 
-/** A Bend switched off, deleted or no longer allowed to run before its script's moment came: the script never starts. */
 function callOffAllBut(served: FrameBends['scripts']): void {
   for (const [id, callOff] of waiting) if (!served.some((script) => script.id === id)) callOff()
 }
@@ -56,7 +53,6 @@ const visible = (element: Element): boolean => {
   return box.width > 0 && box.height > 0
 }
 
-/** The element a lost zap's anchors describe: its tag or role, and the start of its text. */
 function anchored(anchors: ZapAnchors | null): { x: number; y: number } | null {
   if (!anchors || (!anchors.role && !anchors.tag)) return null
   const wanted = anchors.text?.trim().toLowerCase()
