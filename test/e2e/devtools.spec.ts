@@ -177,10 +177,7 @@ test('in split view, each pane docks its own Developer Tools, and focusing the o
   const leftId = await idOf('left')
   const rightId = await idOf('right')
   try {
-    for (const id of [leftId, rightId]) {
-      await dispatch({ type: 'activate', id })
-      await dispatch({ type: 'devtools' })
-    }
+    for (const id of [leftId, rightId]) await dispatch({ type: 'devtools', id })
     await expect.poll(async () => (await state()).layout.devtools?.length).toBe(2)
     const before = (await state()).layout
     const paneOf = (id: string) => before.views.find((view) => view.id === id)!
