@@ -1248,7 +1248,7 @@ export class Browser implements TabHost {
   private reviewDownloadedBend(path: string, unasked: boolean): void {
     if (this.incognito || (fileKind(path) !== 'bend' && !/\.zip$/i.test(path))) return
     this.ensureWindow()
-    void this.bends.files.reviewDownload(this, path, unasked)
+    this.bends.files.reviewDownload(this, path, unasked).catch((error: Error) => console.warn('bend download', error))
   }
 
   private static pathOf(url: string): string | undefined {

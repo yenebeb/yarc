@@ -14,7 +14,8 @@ const CHECKS: { what: string; pattern: RegExp }[] = [
   { what: 'Runs code it builds or fetches, so no one can read it beforehand', pattern: /\beval\s*\(|\bnew\s+Function\b|set(Timeout|Interval)\s*\(\s*['"`]|createElement\(\s*['"`]script|\batob\s*\(|String\.fromCharCode|(\\x[0-9a-f]{2}){8}|(\\u[0-9a-f]{4}){8}/i }
 ]
 
-const hostsNamed = (code: string): string[] => [...new Set([...code.matchAll(/(?:https?|wss?):\/\/((?:\[[0-9a-f:.]+\]|[a-z0-9_-]+(?:\.[a-z0-9_-]+)*)(?::\d+)?)/gi)].map((match) => match[1].toLowerCase()))]
+const hostOf = (authority: string): string => authority.slice(authority.lastIndexOf('@') + 1).toLowerCase()
+const hostsNamed = (code: string): string[] => [...new Set([...code.matchAll(/(?:https?|wss?):\/\/([^\s/?#'"`\\]+)/gi)].map((match) => hostOf(match[1])).filter(Boolean))]
 
 // A quick read, not a proof: a script can hide what it does from any scan.
 export function scanScript(code: string): ScriptFinding[] {

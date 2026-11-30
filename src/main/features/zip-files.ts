@@ -24,7 +24,7 @@ export function textFilesInZip(zip: Buffer, mostBytes: number): Map<string, stri
     const name = zip.toString('utf8', at + 46, at + 46 + nameLength)
     at += 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32)
     total += size
-    if (name.endsWith('/') || total > mostBytes || (method !== STORED && method !== DEFLATED) || local + 30 > zip.length || zip.readUInt32LE(local) !== LOCAL_ENTRY) continue
+    if (name.endsWith('/') || total > mostBytes || (method !== STORED && method !== DEFLATED) || (method === STORED && packed !== size) || local + 30 > zip.length || zip.readUInt32LE(local) !== LOCAL_ENTRY) continue
     const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28)
     const data = zip.subarray(start, start + packed)
     try {

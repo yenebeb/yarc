@@ -152,7 +152,7 @@ export function fromArcExtension(files: ReadonlyMap<string, string>, id: string,
   const folder = manifestPath.slice(0, -'manifest.json'.length)
   const manifest = jsonObject(files.get(manifestPath))
   const config = jsonObject(files.get(`${folder}boost.config.json`))
-  const scripts = (Array.isArray(manifest.content_scripts) ? manifest.content_scripts : []) as ContentScript[]
+  const scripts = (Array.isArray(manifest.content_scripts) ? manifest.content_scripts : []).filter((entry): entry is ContentScript => !!entry && typeof entry === 'object')
   const patterns = new Set(scripts.map((entry) => listOf(entry.matches).join()))
   const leavesPagesOut = scripts.some((entry) => [entry.exclude_matches, entry.include_globs, entry.exclude_globs].some((list) => listOf(list).length))
   if (patterns.size !== 1 || leavesPagesOut) return undefined
