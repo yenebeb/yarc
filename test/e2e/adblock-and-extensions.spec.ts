@@ -402,6 +402,13 @@ test("an extension's right-click menu opens under its button, from the sidebar s
       }
     })
     const button = page.locator(`button[is="browser-action"][id="${extId}"]`)
+    // The revealed sidebar slides in; measure the button once it has stopped moving, before the menu opens.
+    let box = (await button.boundingBox())!
+    await expect.poll(async () => {
+      const previous = box
+      box = (await button.boundingBox())!
+      return box.x === previous.x && box.y === previous.y
+    }).toBe(true)
     await button.click({ button: 'right' })
     await expect.poll(() => app.evaluate(() => !!(globalThis as any).menuAt)).toBe(true)
     const menuAt: { x: number; y: number } = await app.evaluate(() => {
@@ -411,7 +418,6 @@ test("an extension's right-click menu opens under its button, from the sidebar s
       return at
     })
     const view = page === overlay ? await app.evaluate(() => (globalThis as any).arcBrowser.window.overlay.getBounds()) : { x: 0, y: 0 }
-    const box = (await button.boundingBox())!
     expect(menuAt.x).toBeGreaterThanOrEqual(Math.floor(view.x + box.x))
     expect(menuAt.x).toBeLessThanOrEqual(view.x + box.x + box.width)
     expect(Math.abs(menuAt.y - (view.y + box.y + box.height))).toBeLessThanOrEqual(8)
