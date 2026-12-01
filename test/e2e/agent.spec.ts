@@ -403,6 +403,13 @@ test('a link or form the app uses that opens a new tab is held like its own tab'
   await answer('Allow Once')
   await expect.poll(() => hits).toContain('/agent-new-tab-landed')
   await pageWithUrl('/agent-new-tab-landed')
+
+  const opener = await pageWithUrl('/agent-new-tab')
+  await app.evaluate((_electron, id) => ((globalThis as any).arcBrowser.live.get(id).lastActivation = 0), tabId)
+  await opener.evaluate(() => [1, 2].forEach((each) => window.open(`/agent-new-tab-popup-${each}`)))
+  await expect.poll(() => hits.filter((hit) => hit.startsWith('/agent-new-tab-popup-'))).toEqual(['/agent-new-tab-popup-1'])
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  expect(hits.filter((hit) => hit.startsWith('/agent-new-tab-popup-'))).toEqual(['/agent-new-tab-popup-1'])
 })
 
 test('a form waiting for the user is not sent when Stop ends the session', async () => {

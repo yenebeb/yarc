@@ -222,13 +222,15 @@ export class AgentTools {
   private async openHeld(openerId: ID, url: string, client: string, postBody?: PostBody): Promise<void> {
     if (!isWebUrl(url) || !actableItem(this.browser.state, openerId)) return
     // A form's POST is asked about by the guard, once, as sending data.
+    const epoch = this.approvals.epoch
+    const stillAllowed = () => epoch === this.approvals.epoch && actableItem(this.browser.state, openerId)
     if (!postBody && !(await this.approvals.allow({ url, method: 'GET', navigation: true }, client))) return
-    const opener = actableItem(this.browser.state, openerId)
+    const opener = stillAllowed()
     if (!opener) return
     const item = this.browser.tabs.newTab('about:blank', { spaceId: opener.space.id, activate: false })
-    const page = await this.page(item.id, true)
-    this.show(item.id)
-    if (!(await this.approvals.guard(page, client))) return
+    const page = await this.page(item.id, true).catch(() => undefined)
+    if (page && stillAllowed()) this.show(item.id)
+    if (!page || !stillAllowed() || !(await this.approvals.guard(page, client)) || !stillAllowed()) return this.browser.tabs.close(item.id)
     this.approvals.inputSent(page)
     const contentType = postBody && `Content-Type: ${postBody.contentType}${postBody.boundary ? `; boundary=${postBody.boundary}` : ''}`
     await load(page, url, postBody && { postData: postBody.data, extraHeaders: contentType })

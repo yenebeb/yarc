@@ -30,6 +30,11 @@ export class AgentApprovals {
     this.changed = changed
   }
 
+  /** Changes when the session ends: work started before it must not go on. */
+  get epoch(): number {
+    return this.session
+  }
+
   get current(): AgentApproval | undefined {
     return this.asking[0]?.approval
   }
