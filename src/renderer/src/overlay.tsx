@@ -4,7 +4,7 @@ import { MAX_PANES, paneIds, placePane, previewRect, sideAt, type Side } from '.
 import { isFloating } from '../../shared/tour'
 import { findItem, tabTitle } from '../../shared/tree'
 import type { AppState, ID, Rect } from '../../shared/types'
-import { activeSpace, arc, cx, dispatch, displayHost, isMac, useAppState, useOverlayMode, useSpaceTheme, useToast } from './api'
+import { activeSpace, appearanceOf, arc, cx, dispatch, displayHost, isMac, useAppState, useOverlayMode, useSpaceTheme, useToast } from './api'
 import { Favicon, Icon } from './icons'
 import { ExtensionsPopover } from './panels/ExtensionsPopover'
 import { Tour, UpdateReady, WhatsNew } from './panels/Intro'
@@ -30,7 +30,7 @@ function App() {
   const state = useAppState()
   const { mode, opened } = useOverlayMode()
   const space = state ? activeSpace(state) : undefined
-  const appearanceOfRevealedSidebarOnly = mode.kind === 'sidebar' ? space?.appearance : undefined
+  const appearanceOfRevealedSidebarOnly = mode.kind === 'sidebar' && space ? appearanceOf(space) : undefined
   useSpaceTheme(space, appearanceOfRevealedSidebarOnly)
 
   if (!state || mode.kind === 'none') return null

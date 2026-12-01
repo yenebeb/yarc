@@ -124,18 +124,17 @@ test('Tab to Search: a site name, Tab, then a query searches that site, like Arc
   }
 })
 
-test('launching to an empty window opens the command bar for a new tab, and launching to a page does not', async () => {
+test('launching to an empty window shows the start surface, not the command bar, and its search field opens one', async () => {
   const withStartupScreens = { YARC_STARTUP_SCREENS: '1' }
-  const windowShown = () => app.evaluate(() => (globalThis as any).arcBrowser.window.win.isVisible())
   for (let closed = 0; (await space()).activeItemId && closed < 50; closed++) await dispatch({ type: 'close', id: (await space()).activeItemId! })
   expect((await space()).activeItemId).toBeUndefined()
   await restart(withStartupScreens)
+  const sidebar = await pageWithUrl('index.html')
+  await expect(sidebar.locator('.start-surface')).toBeVisible()
+  expect(await overlayKind()).toBe('none')
+  await sidebar.locator('.start-search').click({ force: true })
   await expect.poll(overlayKind).toBe('command')
   await dispatch({ type: 'overlay', mode: { kind: 'none' } })
-  await dispatch({ type: 'open', url: `${base}/launch-page`, where: 'tab' })
-  await restart(withStartupScreens)
-  await expect.poll(windowShown).toBe(true)
-  expect(await overlayKind()).toBe('none')
 })
 
 test('after Escape closes the command bar on an empty window, ⌘T opens it again', async () => {
@@ -219,8 +218,11 @@ test('the command bar sits centred on the window at 35% of its height, and moves
       await dispatch({ type: 'settings', patch: { sidebarVisible } })
       await openBar()
       await expect.poll(async () => Math.abs((await barInWindow())?.centreOffset ?? 99)).toBeLessThanOrEqual(1)
-      const bar = (await barInWindow())!
-      expect(Math.abs(bar.top - bar.wanted)).toBeLessThanOrEqual(1)
+      // The bar pops in from 97% around its centre, so its top settles after its centre does.
+      await expect.poll(async () => {
+        const bar = await barInWindow()
+        return bar ? Math.abs(bar.top - bar.wanted) : 99
+      }).toBeLessThanOrEqual(1)
     }
     await dispatch({ type: 'settings', patch: { sidebarVisible: true } })
     await resize(760, 600)

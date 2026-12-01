@@ -111,7 +111,9 @@ An animated sea behind the welcome, the start page and any space whose backgroun
 - **In step everywhere.** A wave's `animation-delay` is minus the time since the start of its loop (`wavePhase`), so the overlay, the window and the practice page show the same sea.
 - **Moving only when seen.** Waves and stars run only with `data-moving` on `.sea` (the sea shows in the active tab of the focused window); otherwise they are paused. Reduce Motion stops them.
 - **Gold** `--gold` `#f5c451` is the moon and the welcome's first button. `--logo-a-on-dark` `#b9adff` is the Captain's A lightened to read on the night sky.
-- **Frost.** On a Sea space the sidebar sits on `--sea-frost`, white-lilac at 72%: about as light as a colour background, with no `backdrop-filter`.
+- **A space's background** is Colour or Sea (`Space.background`, the space editor). A new install's first space starts on the Sea; new and imported spaces keep their colour. A Sea space is always light (`appearanceOf` in `src/shared/sea.ts`) and its colour is only the accent, so the editor hides Appearance and the second colour.
+- **Frost.** On a Sea space the sidebar sits on `--sea-frost`, white-lilac at 72%: about as light as a colour background, with no `backdrop-filter`. The revealed sidebar puts the frost over `--panel`, since a page is under it.
+- **The start surface** (`StartSurface.tsx`) is where the page would be when no tab is open: a search field that opens the command bar, "The good parts" cards on `--panel` with See it → and a shortcut, and links in `--white`. Its heading is `--sea-ink` `#36315f`, dark ink that reads on the sunrise sky in either appearance. It draws its own sunrise sea unless the space already does. "Hide these for good" leaves only the search field (`Settings.startSurfaceHidden`).
 
 ## Motion
 

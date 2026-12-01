@@ -5,9 +5,11 @@ import { dividers, dragBorder, SPLIT_GAP, type Divider } from '../../shared/spli
 import { findItem } from '../../shared/tree'
 import type { SwipeHint } from '../../shared/ipc'
 import type { AppState, Rect } from '../../shared/types'
-import { activeSpace, arc, cx, dispatch, displayHost, isMac, useAppState, useSpaceTheme, useToast } from './api'
+import { activeSpace, appearanceOf, arc, cx, dispatch, displayHost, isMac, useAppState, useSpaceTheme, useToast } from './api'
 import { Icon } from './icons'
+import { Sea } from './sea/Sea'
 import { Sidebar } from './Sidebar'
+import { StartSurface } from './StartSurface'
 import './styles.css'
 
 if (isMac) document.body.classList.add('vibrant')
@@ -15,7 +17,7 @@ if (isMac) document.body.classList.add('vibrant')
 function App() {
   const state = useAppState()
   const space = state ? activeSpace(state) : undefined
-  useSpaceTheme(space, space?.appearance)
+  useSpaceTheme(space, space && appearanceOf(space))
   const toast = useToast()
   if (!state || !space) return null
   const s = state.settings
@@ -24,6 +26,7 @@ function App() {
 
   return (
     <div className={cx(isMac ? 'mac' : 'win', hidden && 'sidebar-hidden', s.sidebarRight && 'sidebar-right', state.fullscreen && 'fullscreen')} style={{ height: '100%' }}>
+      {space.background === 'sea' ? <Sea time="sunrise" moving={state.seaMoving} /> : null}
       {!hidden && !fullscreenPage ? <Sidebar state={state} /> : null}
       {!isMac && !state.fullscreen && !fullscreenPage ? <CaptionStrip state={state} /> : null}
       {hidden ? (
@@ -191,9 +194,7 @@ function ContentDecor({ state }: { state: AppState }) {
   const drag = useRef<{ splitId: string; divider: Divider; start: number } | undefined>(undefined)
   const stills = useStills()
 
-  if (views.length === 0) {
-    return <div className="content-empty" style={{ left: content.x, top: content.y, width: content.width, height: content.height }} />
-  }
+  if (views.length === 0) return <StartSurface state={state} rect={content} />
   const elsewhere = views
     .filter((v) => v.elsewhere)
     .map((v) => (

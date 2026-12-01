@@ -34,7 +34,8 @@ export const DEFAULT_SETTINGS: Settings = {
   syncSpaces: true,
   syncReminderHidden: false,
   agentControl: false,
-  agentPort: AGENT_DEFAULT_PORT
+  agentPort: AGENT_DEFAULT_PORT,
+  startSurfaceHidden: false
 }
 
 export function defaultState(): PersistedState {

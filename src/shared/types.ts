@@ -94,6 +94,8 @@ export interface Space {
   color2?: string
   /** Sidebar text appearance over the theme color; unset follows the system. */
   appearance?: 'light' | 'dark'
+  /** Unset is the colour; the Sea draws its own light look. */
+  background?: 'sea'
   profileId: ID
   pinned: PinnedNode[]
   /** Newest first. */
@@ -152,6 +154,8 @@ export interface Settings {
   /** AI apps can reach YARC's MCP server on 127.0.0.1:`agentPort` (src/main/features/agent.ts). */
   agentControl: boolean
   agentPort: number
+  /** A window without a tab shows only the search field, not the good parts and links. */
+  startSurfaceHidden: boolean
 }
 
 export interface PersistedState {
@@ -279,6 +283,8 @@ export interface AppState extends PersistedState {
   tabDrag?: ID
   /** The command bar is open to make a new tab, so the sidebar highlights "New Tab". */
   newTabOpen: boolean
+  /** The window is in front and its start surface shows, so the sea's waves move. */
+  seaMoving: boolean
   peek?: LiveInfo
   /** `elsewhere`: live in another window, shown here as a still. `bar`: a split pane's bar above the page. */
   layout: { content: Rect; views: { id: ID; rect: Rect; bar?: Rect; elsewhere?: boolean }[]; splitId?: ID; devtools?: { id: ID; bar: Rect; rect: Rect }[] }

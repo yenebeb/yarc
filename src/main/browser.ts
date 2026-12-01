@@ -41,6 +41,7 @@ import { layoutPanes, PANE_BAR, paneIds, splitOf } from '../shared/split'
 import { isFloating, stepAfter, type TourEvent, type TourStep } from '../shared/tour'
 import { routeFor } from '../shared/link-routes'
 import { hostOf } from '../shared/url'
+import { appearanceOf, showsStartSurface } from '../shared/sea'
 import { AdBlock } from './net/adblock'
 import { BEND_SCREENS, Bends } from './features/bends'
 import { Canvases } from './features/canvas'
@@ -73,7 +74,7 @@ import { Agent } from './features/agent'
 import { Spaces } from './features/spaces'
 import { Splits } from './features/splits'
 import { Tabs } from './features/tabs'
-import { plainWindowForTests, WhatsNew } from './features/whats-new'
+import { WhatsNew } from './features/whats-new'
 import { Updater } from './update/updater'
 import { MainWindow, PAD, type ViewSlot } from './core/window'
 import { applyView, captureView, cascade, newView, stateForView, viewFromState } from './features/window-state'
@@ -281,15 +282,6 @@ export class Browser implements TabHost {
     void this.agent?.sync()
   }
 
-  openCommandBarIfBlank(): void {
-    const activeId = this.space.activeItemId
-    if ((activeId && this.hasItem(activeId)) || this.store.firstRun || plainWindowForTests()) return
-    const window = this.cur
-    const openCommandBar = () => window.main.overlayMode.kind === 'whats-new' || this.inWin(window, () => this.runCommand('newTab'))
-    if (window.main.win.isVisible()) openCommandBar()
-    else window.main.win.once('show', openCommandBar)
-  }
-
   tourEvent(event: TourEvent): void {
     const step = this.tour
     if (!step) return
@@ -357,6 +349,7 @@ export class Browser implements TabHost {
     win.on('blur', () =>
       this.inWin(window, () => {
         if (window.sidebarReveal && !window.tabDrag && window.main.overlayMode.kind === 'sidebar') this.setOverlay({ kind: 'none' }, false)
+        if (showsStartSurface(window.layout)) this.emitSoon()
       })
     )
     win.on('resize', () =>
@@ -610,6 +603,7 @@ export class Browser implements TabHost {
       sidebarReveal: window.sidebarReveal,
       tabDrag: window.tabDrag,
       newTabOpen: mode.kind === 'command' && (mode.target ?? 'tab') === 'tab',
+      seaMoving: open && win.isFocused() && !win.isMinimized() && showsStartSurface(window.layout),
       peek: window.peek && !window.peek.tab.destroyed ? window.peek.tab.info() : undefined,
       layout: window.layout,
       update: this.updater.status,
@@ -826,7 +820,7 @@ export class Browser implements TabHost {
     const fullscreen = this.cur.fullscreenTab
     const content = mainWindow.contentRect(settings.sidebarVisible, settings.sidebarWidth, settings.sidebarRight, !!fullscreen)
     this.syncTrafficLights()
-    mainWindow.setAppearance(this.space.appearance)
+    mainWindow.setAppearance(appearanceOf(this.space))
     const views: AppState['layout']['views'] = []
     let splitId: ID | undefined
     const devtools: NonNullable<AppState['layout']['devtools']> = []

@@ -1,4 +1,13 @@
+import type { AppState, Space } from './types'
+
 export type SeaTime = 'night' | 'dawn' | 'sunrise'
+
+/** The Sea is drawn light, so a space on it is too. */
+export function appearanceOf(space: Pick<Space, 'appearance' | 'background'>): Space['appearance'] {
+  return space.background === 'sea' ? 'light' : space.appearance
+}
+
+export const showsStartSurface = (layout: Pick<AppState['layout'], 'views'>): boolean => layout.views.length === 0
 
 /** Positions are percentages of the sea's box, so it fills any window. */
 export interface Wave {

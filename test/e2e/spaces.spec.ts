@@ -11,6 +11,35 @@ test('starts with a default space and the sidebar', async () => {
   await expect(ui.locator('.space-name')).toContainText('Personal')
 })
 
+test('a space on the Sea draws it behind the sidebar, and its waves move only while the window with the start surface is in front', async () => {
+  const ui = await pageWithUrl('index.html')
+  const current = await space()
+  const tabsBefore = current.today.map((tab) => tab.id)
+  const window = (call: 'showAndFocus' | 'hide') =>
+    app.evaluate((_electron, call) => {
+      const win = (globalThis as any).arcBrowser.window.win
+      if (call === 'hide') return win.hide()
+      win.show()
+      win.focus()
+    }, call)
+  try {
+    await dispatch({ type: 'updateSpace', id: current.id, background: 'sea' })
+    await expect(ui.locator('body')).toHaveClass(/\bsea-space\b/)
+    for (const id of tabsBefore) await dispatch({ type: 'close', id })
+    await expect(ui.locator('.start-surface')).toBeVisible()
+    await window('showAndFocus')
+    await expect(ui.locator('.sea[data-moving]')).toHaveCount(1)
+    await window('hide')
+    await expect(ui.locator('.sea[data-moving]')).toHaveCount(0)
+    await dispatch({ type: 'updateSpace', id: current.id, background: '' })
+    await expect(ui.locator('body')).not.toHaveClass(/\bsea-space\b/)
+    await expect(ui.locator('.start-surface .sea')).toHaveCount(1)
+  } finally {
+    await window('hide')
+    await dispatch({ type: 'updateSpace', id: current.id, background: current.background ?? '' })
+  }
+})
+
 test('a bookmarks file with only a restyled first space gives the new install\'s space that look', async () => {
   const file = join(userData, 'personal-look.html')
   writeFileSync(file, `<DL><p><DT><H3 YARC_SPACE="" YARC_EMOJI="📚" YARC_COLOR="#e8590c">📚 Personal</H3><DL><p></DL><p></DL><p>`)
@@ -36,6 +65,7 @@ test("clicking the current space's icon opens its menu", async () => {
 
 test("the space editor's own color picker sets a custom color, and a second color ends the sidebar's gradient", async () => {
   const original = await space()
+  await dispatch({ type: 'updateSpace', id: original.id, background: '' })
   await dispatch({ type: 'overlay', mode: { kind: 'space-editor', spaceId: original.id } })
   const overlay = await pageWithUrl('overlay.html')
   const first = overlay.locator('.color-row').first()
@@ -58,7 +88,7 @@ test("the space editor's own color picker sets a custom color, and a second colo
   const ui = await pageWithUrl('index.html')
   await expect.poll(() => ui.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--space-2'))).toBe('#3dbb8a')
 
-  await dispatch({ type: 'updateSpace', id: original.id, color: original.color, color2: '' })
+  await dispatch({ type: 'updateSpace', id: original.id, color: original.color, color2: '', background: original.background ?? '' })
   await expect.poll(() => ui.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--space-2'))).toBe(original.color)
 })
 
@@ -246,7 +276,7 @@ test('a filled button keeps readable text on a pale space color, in light and da
       // Panels follow the system's appearance, not the space's.
       await overlay.emulateMedia({ colorScheme: appearance })
       for (const { color, ...expected } of cases) {
-        await dispatch({ type: 'updateSpace', id: original.id, color, appearance })
+        await dispatch({ type: 'updateSpace', id: original.id, color, appearance, background: '' })
         for (const page of [ui, overlay])
           await expect
             .poll(() => page.evaluate(() => [getComputedStyle(document.documentElement).getPropertyValue('--space'), document.documentElement.dataset.appearance]))
@@ -263,6 +293,6 @@ test('a filled button keeps readable text on a pale space color, in light and da
   } finally {
     await overlay.emulateMedia({ colorScheme: null })
     await dispatch({ type: 'overlay', mode: { kind: 'none' } })
-    await dispatch({ type: 'updateSpace', id: original.id, color: original.color, appearance: original.appearance ?? '' })
+    await dispatch({ type: 'updateSpace', id: original.id, color: original.color, appearance: original.appearance ?? '', background: original.background ?? '' })
   }
 })
