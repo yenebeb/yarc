@@ -2,6 +2,7 @@ import { app, dialog } from 'electron'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { Browser } from '../browser'
+import { installedExtensions } from './installed-extensions'
 import { bendFiles, bookmarksHtml, extensionsHtml, historyCsv } from './export-files'
 
 const READ_ME = `Everything YARC keeps for you, ready for another browser.
@@ -22,7 +23,7 @@ export async function exportEverything(browser: Browser): Promise<void> {
   try {
     const { profiles } = owner.state
     const visits = profiles.flatMap((profile) => owner.profiles.history(profile.id).recent(-1).map((visit) => ({ ...visit, profile: profile.name })))
-    const extensions = Object.fromEntries(await Promise.all(profiles.map(async (profile) => [profile.id, await owner.extensions.installed(profile.id)] as const)))
+    const extensions = Object.fromEntries(await Promise.all(profiles.map(async (profile) => [profile.id, await installedExtensions(join(owner.profiles.dir(profile.id), 'Extensions'))] as const)))
     const bends = bendFiles(owner.bends.all())
     await mkdir(bends.length ? join(folder, 'Bends') : folder, { recursive: true })
     await Promise.all([

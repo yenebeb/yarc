@@ -3,7 +3,7 @@ import { ElectronChromeExtensions } from 'electron-chrome-extensions'
 import { installChromeWebStore, uninstallExtension, updateExtensions } from 'electron-chrome-web-store'
 import { join } from 'node:path'
 import { everyInstalledPinned } from '../../shared/extension-pins'
-import type { ExtensionInfo, ID } from '../../shared/types'
+import type { ID } from '../../shared/types'
 import type { Browser } from '../browser'
 import { NetRules } from './declarative-net-request'
 import { ExtensionGrants, type Grant } from './extension-grants'
@@ -29,7 +29,6 @@ interface ProfileExtensions {
 export class Extensions {
   private byProfile = new Map<ID, ProfileExtensions>()
   private selecting = false
-  private setups = new Map<ID, Promise<void>>()
 
   constructor(private browser: Browser) {}
 
@@ -38,20 +37,7 @@ export class Extensions {
     ElectronChromeExtensions.handleCRXProtocol(session.defaultSession)
   }
 
-  setup(rt: ProfileRuntime): Promise<void> {
-    const loading = this.load(rt)
-    this.setups.set(rt.id, loading)
-    return loading
-  }
-
-  /** Loads the profile's extensions first when none of its spaces has been opened yet. */
-  async installed(profileId: ID): Promise<ExtensionInfo[]> {
-    this.browser.profiles.get(profileId)
-    await this.setups.get(profileId)?.catch(() => undefined)
-    return this.browser.extensionList[profileId] ?? []
-  }
-
-  private async load(rt: ProfileRuntime): Promise<void> {
+  async setup(rt: ProfileRuntime): Promise<void> {
     const b = this.browser
     const firstStartWithPins = !b.store.profile(rt.id)?.pinnedExtensions
     const folder = join(b.profiles.dir(rt.id), 'Extensions')
