@@ -119,3 +119,14 @@ body.sea {
   border-radius: 4px;
   color: #0b0d17;
 }
+
+.sea .chip {
+  display: inline-block;
+  margin: 24px 0 0;
+  padding: 4px 12px;
+  border: 1px solid rgba(245, 196, 81, 0.45);
+  border-radius: 6px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
