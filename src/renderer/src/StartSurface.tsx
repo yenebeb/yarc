@@ -13,7 +13,7 @@ const GOOD_PARTS: { name: string; line: string; shortcut: CommandId; seeIt: Acti
     shortcut: 'settings',
     seeIt: { type: 'overlay', mode: { kind: 'settings', section: 'sync' } }
   },
-  { name: 'Split view', line: 'Drag a tab onto the page. Up to four tabs, side by side or stacked.', shortcut: 'splitAdd', seeIt: { type: 'command', id: 'tour' } },
+  { name: 'Split view', line: 'Drag a tab onto the page. Up to four tabs, side by side or stacked.', shortcut: 'splitAdd', seeIt: { type: 'startTour', step: 'split' } },
   { name: 'Canvases', line: 'Capture part of a page onto a board, and play it live.', shortcut: 'capture', seeIt: { type: 'command', id: 'newCanvas' } }
 ]
 

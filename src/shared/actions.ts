@@ -2,6 +2,7 @@ import type { AgentNote } from './agent'
 import type { BendOp } from './bend-views'
 import type { Side } from './split'
 import type { CloudDrive } from './sync'
+import type { TourStep } from './tour'
 import type { ID, LiveSource, OverlayMode, Rect, Settings, Space, SplitAt } from './types'
 
 /** `index` is within the target list. */
@@ -73,6 +74,10 @@ export type Action =
   /** After the welcome's waves sank. `tour`: Show Me Around. */
   | { type: 'finishOnboarding'; tour: boolean }
   | { type: 'endTour' }
+  /** On the practice tab; `step`: the card to start on (See it → on the start surface). */
+  | { type: 'startTour'; step?: TourStep }
+  /** The tour card's Skip this one and Back. */
+  | { type: 'moveTourCard'; to: 'next' | 'back' }
   | { type: 'settings'; patch: Partial<Settings> }
   /** While Settings records a shortcut, key presses reach it instead of running commands. */
   | { type: 'recordShortcut'; on: boolean }

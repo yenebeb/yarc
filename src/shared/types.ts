@@ -3,7 +3,7 @@ import type { LinkRoute } from './link-routes'
 import type { SitePermissionRow } from './permissions'
 import type { Side } from './split'
 import type { ImportSummary, OnboardingScreen } from './onboarding'
-import type { TourStep } from './tour'
+import type { TourProgress, TourStep } from './tour'
 import type { HistorySyncStatus, SyncLocation } from './sync'
 import type { BendEditorTab, BendsPanel } from './bend-views'
 
@@ -302,6 +302,8 @@ export interface AppState extends PersistedState {
   defaultBrowser?: DefaultBrowserState
   /** `waiting`: hidden under the welcome. `arriving`: just after it, sliding in once. */
   sidebarEntrance?: 'waiting' | 'arriving'
+  /** While the practice tour runs. */
+  tour?: TourProgress
   /** Tabs playing out of sight. `cards`: oldest first. `videos`: cards whose video can float again. */
   media: { cards: ID[]; floating?: ID; videos: ID[] }
   historySync: HistorySyncStatus

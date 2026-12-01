@@ -48,7 +48,7 @@ test('a new install is welcomed on the sea, brings Arc aboard, and skipping the 
   await expect(sidebar.locator('.sidebar.waiting')).toHaveCount(0)
 })
 
-test('starting fresh says so, leaves out what Arc keeps, and Show Me Around starts the tour, also with Reduce Motion', async () => {
+test('starting fresh says so, leaves out what Arc keeps, and Show Me Around starts the tour on a practice tab, also with Reduce Motion', async () => {
   await restartFresh(welcome)
   const overlay = await pageWithUrl('overlay.html')
   await expect.poll(overlayKind).toBe('onboarding')
@@ -63,5 +63,17 @@ test('starting fresh says so, leaves out what Arc keeps, and Show Me Around star
   await overlay.emulateMedia({ reducedMotion: 'reduce' })
   await overlay.getByRole('button', { name: 'Show Me Around' }).click()
   await expect.poll(overlayKind).toBe('tour')
+  await expect(overlay.locator('.tour-float h2')).toHaveText('Hide the sidebar')
+
+  const practice = await pageWithUrl('yarc://practice/')
+  await expect(practice.locator('h1')).toHaveText('Five things, one minute.')
+  await expect(practice.locator('.practice-card li').first().locator('kbd')).not.toBeEmpty()
+  expect(await practice.evaluate(() => 'arc' in window)).toBe(false)
+  await dispatch({ type: 'command', id: 'togglePin' })
+  await expect(practice.locator('.practice-progress')).toContainText('1 of 5')
+  await expect(practice.locator('.practice-card li.done')).toHaveText(/Pin this tab/)
+  await expect(overlay.locator('.tour-float h2')).toHaveText('Hide the sidebar')
+  await overlay.getByRole('button', { name: 'Skip this one' }).click()
+  await expect(overlay.locator('.tour-float h2')).toHaveText('The command bar')
   await dispatch({ type: 'endTour' })
 })

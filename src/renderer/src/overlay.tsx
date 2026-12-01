@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MAX_PANES, paneIds, placePane, previewRect, sideAt, type Side } from '../../shared/split'
-import { isFloating } from '../../shared/tour'
 import { findItem, tabTitle } from '../../shared/tree'
 import type { AppState, ID, Rect } from '../../shared/types'
 import { activeSpace, appearanceOf, arc, cx, dispatch, displayHost, isMac, useAppState, useOverlayMode, useSpaceTheme, useToast } from './api'
 import { Favicon, Icon } from './icons'
 import { ExtensionsPopover } from './panels/ExtensionsPopover'
-import { Tour, UpdateReady, WhatsNew } from './panels/Intro'
+import { UpdateReady, WhatsNew } from './panels/Intro'
+import { TourCard } from './panels/TourCard'
 import { Library } from './panels/Library'
 import { LiveFolderEditor } from './panels/LiveFolderEditor'
 import { Settings } from './panels/Settings'
@@ -126,13 +126,7 @@ function App() {
     case 'capture':
       return <Capture key={freshOnEachOpen} state={state} pageInOverlay={mode.page} close={close} />
     case 'tour':
-      if (isFloating(mode.step)) return <Tour state={state} step={mode.step} close={endTour} />
-      return (
-        <>
-          <div className="scrim intro-scrim" />
-          <Tour key={freshOnEachOpen} state={state} step={mode.step} close={endTour} />
-        </>
-      )
+      return <TourCard state={state} close={endTour} />
     case 'onboarding':
       return <Onboarding state={state} screen={mode.screen} />
     case 'update':

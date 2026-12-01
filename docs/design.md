@@ -60,7 +60,7 @@ One font is shipped: Space Grotesk 700, Latin only (`src/renderer/src/fonts/`, S
 | `--type-6xl` | 84 / 700, `--font-display` | "All aboard." |
 | `--type-5xl` | 60 / 700, `--font-display` | "Changing ships?" |
 | `--type-wordmark` | 44 / 700, `--font-display` | The "Y·RC" wordmark |
-| `--type-4xl` | 26 / 700 | Tour and About titles |
+| `--type-4xl` | 26 / 700 | About title |
 | `--type-3xl` | 20 | Command bar input, Settings section title |
 | `--type-2xl` | 16 / 600 | Sheet header |
 | `--type-xl` | 15 / 500 | Command bar result, permission prompt |
@@ -101,7 +101,7 @@ On a canvas: title 36/700, heading 24/600, body 16/400, line height 1.25.
 | `--radius-2xl` | 14 | Panel |
 | `--radius-pill` | 999 | Pills |
 
-Without a token: 3 favicon, 16 Settings and Library sheet, 20 tour panel.
+Without a token: 3 favicon, 16 Settings and Library sheet and the tour card.
 
 Shadows: `--active-shadow` for a selected row or tab, `--shadow-lg` for every floating panel, `--agent-edge` for the ring around a page an AI app works in, `0 1px 3px rgb(0 0 0 / 0.12)` for pills and media cards.
 
@@ -130,9 +130,13 @@ Text on the night and dawn sky is `--sea-light-text` `#f4f3f8` and `--sea-light-
 
 Leaving, the welcome sinks below the window edge in `--duration-sink`, then the sidebar slides in (`slide-in`), hidden until then. With Reduce Motion the welcome fades out instead.
 
+## The practice tour
+
+Show Me Around, Take the YARC Tour and See it → on the start surface open a practice tab (`yarc://practice`, `practice.tsx`) with five things to try in any order: hide and peek at the sidebar, the command bar, pin, split view, a Little Window. The page sits on the sunrise sea, lined up with the window's, and shows "Five things, one minute.", a checklist card on `--panel` with a `--success` progress bar, and Done badges that tick themselves. The floating tour card (`TourCard.tsx`) stays at the bottom of the page: the step, Try it with the user's own shortcut, Back and Skip this one, then Start Browsing when all five are done. The split step opens a second practice tab to drag.
+
 ## Motion
 
-Short and eased out (`--ease`): `--duration-fade` 0.12s fades, `--duration-pop` 0.14s panel pop, `--duration-slide` 0.16s floating sidebar, `--duration-toast` 0.18s toast. `--duration-sink` 0.6s for the waves sinking when the welcome ends, `--duration-twinkle` 4s for stars. Without a token: 0.22s tour panel, 0.35s space colour cross-fade. A toast stays 2.2s (`TOAST_MS`).
+Short and eased out (`--ease`): `--duration-fade` 0.12s fades, `--duration-pop` 0.14s panel pop, `--duration-slide` 0.16s floating sidebar, `--duration-toast` 0.18s toast. `--duration-sink` 0.6s for the waves sinking when the welcome ends, `--duration-twinkle` 4s for stars. Without a token: 0.2s tour card, 0.35s space colour cross-fade. A toast stays 2.2s (`TOAST_MS`).
 
 With Reduce Motion on, every page stops animating except the loading spinner, the progress bar and the welcome's fade.
 

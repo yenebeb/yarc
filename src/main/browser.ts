@@ -39,7 +39,7 @@ import type {
   WindowView
 } from '../shared/types'
 import { layoutPanes, PANE_BAR, paneIds, splitOf } from '../shared/split'
-import { isFloating, stepAfter, type TourEvent, type TourStep } from '../shared/tour'
+import { afterEvent, startTour, type TourEvent, type TourProgress } from '../shared/tour'
 import { routeFor } from '../shared/link-routes'
 import { hostOf } from '../shared/url'
 import { appearanceOf, showsStartSurface } from '../shared/sea'
@@ -77,6 +77,7 @@ import { Spaces } from './features/spaces'
 import { Splits } from './features/splits'
 import { Tabs } from './features/tabs'
 import { WhatsNew } from './features/whats-new'
+import { Practice } from './features/practice'
 import { Updater } from './update/updater'
 import { MainWindow, PAD, type ViewSlot } from './core/window'
 import { applyView, captureView, cascade, newView, stateForView, viewFromState } from './features/window-state'
@@ -134,6 +135,7 @@ export class Browser implements TabHost {
   readonly splits = new Splits(this)
   readonly spaces = new Spaces(this)
   readonly whatsNew = new WhatsNew(this)
+  readonly practice = new Practice(this)
   readonly liveFolders = new LiveFolders(this)
   readonly media = new Media(this)
   private readonly swipe = new PageSwipe((page) => this.swipeTarget(page))
@@ -157,7 +159,7 @@ export class Browser implements TabHost {
   openLittles(): LittleWindow[] {
     return [...this.littles].filter((little) => !little.win.isDestroyed())
   }
-  tour: TourStep | undefined
+  tour: TourProgress | undefined
   defaultBrowser: DefaultBrowserState = defaultBrowserState()
   lastImport: ImportSummary | undefined
   sidebarArrivesUntil = 0
@@ -288,19 +290,22 @@ export class Browser implements TabHost {
   }
 
   tourEvent(event: TourEvent): void {
-    const step = this.tour
-    if (!step) return
-    const next = stepAfter(step, event)
-    if (next === step) return
-    this.tour = next
+    const progress = this.tour
+    if (!progress) return
+    const next = afterEvent(progress, event)
+    if (next === progress) return
     const kind = this.window.overlayMode.kind
     const cardCanShow = kind === 'tour' || kind === 'none'
-    if (cardCanShow) this.setOverlay({ kind: 'tour', step: next }, false)
+    if (cardCanShow) this.practice.show(next)
+    else {
+      this.tour = next
+      this.emitSoon()
+    }
   }
 
   pageInFront(): boolean {
     const mode = this.window.overlayMode
-    return mode.kind === 'none' || mode.kind === 'notice' || (mode.kind === 'tour' && isFloating(mode.step))
+    return mode.kind === 'none' || mode.kind === 'notice' || mode.kind === 'tour'
   }
 
   panelInFront(): boolean {
@@ -568,7 +573,6 @@ export class Browser implements TabHost {
     if (bends) snap = { ...snap, bends }
     if (mode.kind === 'library') return { ...snap, archive: this.state.archive }
     if (mode.kind === 'settings') return { ...snap, agentConnect: this.agent?.connect(), sitePermissions: Object.fromEntries(this.state.profiles.map((profile) => [profile.id, this.profiles.decisions(profile.id).list()])) }
-    if (mode.kind === 'tour' && mode.step === 'import') return { ...snap, importChoices: this.imports.rows() }
     if (mode.kind === 'onboarding') return { ...snap, importChoices: this.imports.rows(), lastImport: this.lastImport, defaultBrowser: this.defaultBrowser }
     return snap
   }
@@ -621,6 +625,7 @@ export class Browser implements TabHost {
       newTabOpen: mode.kind === 'command' && (mode.target ?? 'tab') === 'tab',
       seaMoving: open && win.isFocused() && !win.isMinimized() && this.seaShows(window),
       sidebarEntrance: this.sidebarEntrance(window),
+      tour: this.tour,
       peek: window.peek && !window.peek.tab.destroyed ? window.peek.tab.info() : undefined,
       layout: window.layout,
       update: this.updater.status,
@@ -655,6 +660,7 @@ export class Browser implements TabHost {
       const mode = window.main.overlayMode
       if (mode.kind !== 'none') window.main.sendToOverlay(IPC.state, this.withPanelData(window, snap, mode))
     }
+    this.practice.tell()
   }
 
   emitSoon(): void {
@@ -981,12 +987,8 @@ export class Browser implements TabHost {
 
   setOverlay(mode: OverlayMode, refocus = true): void {
     const current = this.window.overlayMode
-    if (mode.kind === 'tour') this.tour = mode.step
-    else if (this.tour && mode.kind === 'none') {
-      const closingCenteredCard = current.kind === 'tour' && !isFloating(current.step)
-      if (closingCenteredCard) this.tour = undefined
-      else mode = { kind: 'tour', step: this.tour }
-    }
+    if (mode.kind === 'tour') this.tour = { ...(this.tour ?? startTour()), current: mode.step }
+    else if (this.tour && mode.kind === 'none') mode = { kind: 'tour', step: this.tour.current }
     if (current.kind === 'share-picker' && mode.kind !== 'share-picker') this.sharePicker.answer(current.id)
     if (mode.kind !== 'settings') this.recordingShortcut = false
     if (mode.kind !== 'peek') this.dropPeek()
@@ -1166,6 +1168,7 @@ export class Browser implements TabHost {
   }
 
   onTabChanged(tab: LiveTab, change: { url?: string; title?: string; favicon?: string; navigated?: boolean }): void {
+    if (tab.wc.isLoading()) this.practice.forget(tab.itemId)
     const item = findItem(this.state, tab.itemId)?.item
     if (!item) return
     let persist = false
@@ -1351,6 +1354,11 @@ export class Browser implements TabHost {
     if (space && space.id !== this.state.activeSpaceId) this.spaces.switchSpace(space.id)
     this.tabs.newTab(url)
     this.focusWindow()
+  }
+
+  /** The window whose page area shows this item now, not as a still. */
+  windowShowing(id: ID): WindowSession | undefined {
+    return this.wins.find((window) => window.open && window.layout.views.some((view) => view.id === id && !view.elsewhere))
   }
 
   private winFor(wc: WebContents): WindowSession | undefined {

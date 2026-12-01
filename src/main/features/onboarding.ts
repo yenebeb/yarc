@@ -38,5 +38,5 @@ export function finishOnboarding(browser: Browser, tour: boolean): void {
   if (!tour) return browser.setOverlay({ kind: 'none' })
   browser.state.getStartedUsed = [...new Set([...(browser.state.getStartedUsed ?? []), 'tour'])]
   browser.changed()
-  browser.setOverlay({ kind: 'tour', step: 'peek' }, false)
+  browser.practice.start()
 }

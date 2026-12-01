@@ -111,7 +111,7 @@ test("the space editor previews a color in the sidebar until it's saved, and put
   expect(await savedColor()).toBe(original.color)
 })
 
-test('the tour imports the ticked browsers, each into a space of its own', async () => {
+test('the welcome imports the ticked browsers, each into a space of its own', async () => {
   await dispatch({ type: 'open', url: `${base}/before-import`, where: 'tab' })
   const profile = join(userData, 'fake-chrome', 'Default')
   mkdirSync(profile, { recursive: true })
@@ -126,21 +126,21 @@ test('the tour imports the ticked browsers, each into a space of its own', async
   ]
   const before = (await state()).spaces.length
   await app.evaluate((_electron, found) => Object.assign((globalThis as any).arcBrowser.imports, { found, scan: Promise.resolve() }), found)
-  await dispatch({ type: 'overlay', mode: { kind: 'tour', step: 'import' } })
+  await dispatch({ type: 'overlay', mode: { kind: 'onboarding', screen: 'import' } })
   const overlay = await pageWithUrl('overlay.html')
-  const start = overlay.locator('.import-choices + .intro-buttons .btn')
-  await expect(start).toHaveText('Import 2')
-  await overlay.locator('.import-choices label', { hasText: 'Chrome' }).click()
-  await overlay.locator('.import-choices label', { hasText: 'Arc · Personal' }).click()
-  await expect(start).toHaveText('Import 2')
+  const start = overlay.locator('.import-card footer .btn.primary')
+  await expect(start).toHaveText('Bring 2 Aboard')
+  await overlay.locator('.import-card-list label', { hasText: 'Chrome' }).click()
+  await overlay.locator('.import-card-list label', { hasText: 'Arc · Personal' }).click()
+  await expect(start).toHaveText('Bring 2 Aboard')
   await start.click()
-  await expect(overlay.locator('.intro h1')).toHaveText('Make YARC your default browser')
+  await expect(overlay.locator('.all-aboard h1')).toHaveText('All aboard.')
   const snapshot = await state()
   const added = snapshot.spaces.slice(before)
   expect(added.map((addedSpace) => addedSpace.name)).toEqual(['Work', 'Chrome'])
   expect(new Set(snapshot.spaces.map((existing) => existing.profileId)).size).toBe(snapshot.spaces.length)
   expect(added[1].pinned).toMatchObject([{ kind: 'folder', name: 'Bookmarks', children: [{ url: `${base}/bookmarked`, title: 'Kept' }] }])
-  await dispatch({ type: 'endTour' })
+  await dispatch({ type: 'finishOnboarding', tour: false })
   for (const addedSpace of added) await dispatch({ type: 'deleteSpace', id: addedSpace.id })
 })
 

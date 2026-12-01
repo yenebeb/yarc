@@ -9,7 +9,7 @@ import { GET_STARTED } from '../../shared/get-started'
 import { commandForInput, type CommandId } from '../../shared/keymap'
 import { validSettingsPatch } from '../../shared/settings'
 import { resizeGroup, splitOf } from '../../shared/split'
-import { nextStep } from '../../shared/tour'
+import { previousStep, skipStep } from '../../shared/tour'
 import { findCanvas, findFolder, findItem, spaceItems } from '../../shared/tree'
 import type { ID } from '../../shared/types'
 import type { Browser } from '../browser'
@@ -41,7 +41,7 @@ const COMMAND_ACTIONS: Partial<Record<CommandId, Action>> = {
   historySync: { type: 'overlay', mode: { kind: 'settings', section: 'sync' } },
   agentSettings: { type: 'overlay', mode: { kind: 'settings', section: 'agents' } },
   newSpace: { type: 'overlay', mode: { kind: 'space-editor' } },
-  tour: { type: 'overlay', mode: { kind: 'tour', step: 'welcome' } },
+  tour: { type: 'startTour' },
   toggleSidebar: { type: 'toggleSidebar' },
   copyUrl: { type: 'copyUrl' },
   copyUrlMarkdown: { type: 'copyUrl', markdown: true },
@@ -395,6 +395,10 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
       return browser.emitSoon()
     case 'finishOnboarding':
       return finishOnboarding(browser, action.tour)
+    case 'startTour':
+      return browser.practice.start(action.step)
+    case 'moveTourCard':
+      return browser.tour && browser.practice.show(action.to === 'next' ? skipStep(browser.tour) : previousStep(browser.tour))
     case 'endTour':
       browser.tour = undefined
       return browser.setOverlay({ kind: 'none' })
@@ -470,7 +474,6 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
       const summary = await importChoices(browser, browser.imports.chosen(action.ids))
       if (summary) browser.toast(summary)
       browser.historySync?.profilesChanged()
-      if (browser.tour === 'import') browser.setOverlay({ kind: 'tour', step: nextStep('import')! }, false)
       return
     }
     case 'relaunchUpdate':
@@ -540,7 +543,7 @@ function toggleSidebar(browser: Browser): void {
   browser.cur.sidebarReveal = false
   if (browser.window.overlayMode.kind === 'sidebar') browser.window.setOverlay({ kind: 'none' }, undefined)
   browser.relayout()
-  if (browser.tour && browser.window.overlayMode.kind === 'none') browser.setOverlay({ kind: 'tour', step: browser.tour }, false)
+  if (browser.tour && browser.window.overlayMode.kind === 'none') browser.setOverlay({ kind: 'tour', step: browser.tour.current }, false)
   browser.tourEvent('toggleSidebar')
 }
 
