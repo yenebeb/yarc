@@ -200,6 +200,8 @@ test('the command bar sits centred on the window at 35% of its height, and moves
     app.evaluate((_electron, [width, height]) => (globalThis as any).arcBrowser.window.win.setContentSize(width, height), [width, height] as const)
   const original = await app.evaluate(() => (globalThis as any).arcBrowser.window.win.getContentSize() as [number, number])
   const barInWindow = async () => {
+    // A window that was shown and hidden again gets no animation frames, so the bar's pop-in would stay at its first frame.
+    await overlay.locator('.panel.command').evaluate((bar) => bar.getAnimations().forEach((animation) => animation.finish()))
     const box = await overlay.locator('.panel.command').boundingBox()
     const { bounds, size } = await app.evaluate(() => {
       const window = (globalThis as any).arcBrowser.window
@@ -218,11 +220,8 @@ test('the command bar sits centred on the window at 35% of its height, and moves
       await dispatch({ type: 'settings', patch: { sidebarVisible } })
       await openBar()
       await expect.poll(async () => Math.abs((await barInWindow())?.centreOffset ?? 99)).toBeLessThanOrEqual(1)
-      // The bar pops in from 97% around its centre, so its top settles after its centre does.
-      await expect.poll(async () => {
-        const bar = await barInWindow()
-        return bar ? Math.abs(bar.top - bar.wanted) : 99
-      }).toBeLessThanOrEqual(1)
+      const bar = (await barInWindow())!
+      expect(Math.abs(bar.top - bar.wanted)).toBeLessThanOrEqual(1)
     }
     await dispatch({ type: 'settings', patch: { sidebarVisible: true } })
     await resize(760, 600)

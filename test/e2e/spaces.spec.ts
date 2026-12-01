@@ -11,35 +11,6 @@ test('starts with a default space and the sidebar', async () => {
   await expect(ui.locator('.space-name')).toContainText('Personal')
 })
 
-test('a space on the Sea draws it behind the sidebar, and its waves move only while the window with the start surface is in front', async () => {
-  const ui = await pageWithUrl('index.html')
-  const current = await space()
-  const tabsBefore = current.today.map((tab) => tab.id)
-  const window = (call: 'showAndFocus' | 'hide') =>
-    app.evaluate((_electron, call) => {
-      const win = (globalThis as any).arcBrowser.window.win
-      if (call === 'hide') return win.hide()
-      win.show()
-      win.focus()
-    }, call)
-  try {
-    await dispatch({ type: 'updateSpace', id: current.id, background: 'sea' })
-    await expect(ui.locator('body')).toHaveClass(/\bsea-space\b/)
-    for (const id of tabsBefore) await dispatch({ type: 'close', id })
-    await expect(ui.locator('.start-surface')).toBeVisible()
-    await window('showAndFocus')
-    await expect(ui.locator('.sea[data-moving]')).toHaveCount(1)
-    await window('hide')
-    await expect(ui.locator('.sea[data-moving]')).toHaveCount(0)
-    await dispatch({ type: 'updateSpace', id: current.id, background: '' })
-    await expect(ui.locator('body')).not.toHaveClass(/\bsea-space\b/)
-    await expect(ui.locator('.start-surface .sea')).toHaveCount(1)
-  } finally {
-    await window('hide')
-    await dispatch({ type: 'updateSpace', id: current.id, background: current.background ?? '' })
-  }
-})
-
 test('a bookmarks file with only a restyled first space gives the new install\'s space that look', async () => {
   const file = join(userData, 'personal-look.html')
   writeFileSync(file, `<DL><p><DT><H3 YARC_SPACE="" YARC_EMOJI="📚" YARC_COLOR="#e8590c">📚 Personal</H3><DL><p></DL><p></DL><p>`)
@@ -294,5 +265,35 @@ test('a filled button keeps readable text on a pale space color, in light and da
     await overlay.emulateMedia({ colorScheme: null })
     await dispatch({ type: 'overlay', mode: { kind: 'none' } })
     await dispatch({ type: 'updateSpace', id: original.id, color: original.color, appearance: original.appearance ?? '', background: original.background ?? '' })
+  }
+})
+
+// Last: it shows and hides the window, and a window shown and hidden again gets no animation frames, which Playwright's click waits for.
+test('a space on the Sea draws it behind the sidebar, and its waves move only while the window with the start surface is in front', async () => {
+  const ui = await pageWithUrl('index.html')
+  const current = await space()
+  const tabsBefore = current.today.map((tab) => tab.id)
+  const window = (call: 'showAndFocus' | 'hide') =>
+    app.evaluate((_electron, call) => {
+      const win = (globalThis as any).arcBrowser.window.win
+      if (call === 'hide') return win.hide()
+      win.show()
+      win.focus()
+    }, call)
+  try {
+    await dispatch({ type: 'updateSpace', id: current.id, background: 'sea' })
+    await expect(ui.locator('body')).toHaveClass(/\bsea-space\b/)
+    for (const id of tabsBefore) await dispatch({ type: 'close', id })
+    await expect(ui.locator('.start-surface')).toBeVisible()
+    await window('showAndFocus')
+    await expect(ui.locator('.sea[data-moving]')).toHaveCount(1)
+    await window('hide')
+    await expect(ui.locator('.sea[data-moving]')).toHaveCount(0)
+    await dispatch({ type: 'updateSpace', id: current.id, background: '' })
+    await expect(ui.locator('body')).not.toHaveClass(/\bsea-space\b/)
+    await expect(ui.locator('.start-surface .sea')).toHaveCount(1)
+  } finally {
+    await window('hide')
+    await dispatch({ type: 'updateSpace', id: current.id, background: current.background ?? '' })
   }
 })
