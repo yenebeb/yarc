@@ -1,11 +1,10 @@
 import type { CommandId } from './keymap.ts'
+import type { PersistedState } from './types.ts'
 
-/** What an empty command bar suggests to someone new, in this order. */
 export const GET_STARTED: CommandId[] = ['importArc', 'setDefaultBrowser', 'tour', 'newSpace']
 
 export const GET_STARTED_SECTION = 'Get started'
 
-/** Shown under an empty command bar's results. */
 export const WORTH_KNOWING: { id: CommandId; label: string }[] = [
   { id: 'toggleSidebar', label: 'Hide the sidebar' },
   { id: 'togglePin', label: 'Pin a tab' },
@@ -20,4 +19,12 @@ export function stillToStart(used: readonly string[], facts: { isDefaultBrowser:
     if (id === 'newSpace') return facts.spaceCount < 2
     return true
   })
+}
+
+/** False when it isn't a suggestion, or was used before. */
+export function markGetStartedUsed(state: Pick<PersistedState, 'getStartedUsed'>, id: string): boolean {
+  const used = state.getStartedUsed ?? []
+  if (!GET_STARTED.some((step) => step === id) || used.includes(id)) return false
+  state.getStartedUsed = [...used, id]
+  return true
 }

@@ -1,4 +1,4 @@
-import type { AppState, Space } from './types'
+import type { Space } from './types'
 
 export type SeaTime = 'night' | 'dawn' | 'sunrise'
 
@@ -6,8 +6,6 @@ export type SeaTime = 'night' | 'dawn' | 'sunrise'
 export function appearanceOf(space: Pick<Space, 'appearance' | 'background'>): Space['appearance'] {
   return space.background === 'sea' ? 'light' : space.appearance
 }
-
-export const showsStartSurface = (layout: Pick<AppState['layout'], 'views'>): boolean => layout.views.length === 0
 
 /** Positions are percentages of the sea's box, so it fills any window. */
 export interface Wave {
@@ -38,8 +36,6 @@ export const DISCS: Record<SeaTime, Disc> = {
   dawn: { centerX: 50, centerY: 61, size: 140 },
   sunrise: { centerX: 50, centerY: 55, size: 200 }
 }
-
-export const STAR_OPACITY: Record<SeaTime, number> = { night: 1, dawn: 0.35, sunrise: 0 }
 
 export const STARS: [left: number, top: number][] = [
   [6.6, 7.5], [16.6, 16.5], [25.8, 5.5], [36.6, 12.3], [47, 3.8], [57.3, 18.8], [67.2, 8.8],

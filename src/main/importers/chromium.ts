@@ -37,13 +37,14 @@ export function searchHome(): string {
 }
 
 function localAppData(): string {
-  return (!process.env.YARC_TEST && process.env.LOCALAPPDATA) || join(searchHome(), 'AppData', 'Local')
+  if (process.env.YARC_TEST) return join(searchHome(), 'AppData', 'Local')
+  return process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local')
 }
 
 export function findArcRoot(): string | undefined {
   if (process.platform === 'darwin') {
-    const p = join(searchHome(), 'Library', 'Application Support', 'Arc')
-    return isDir(p) ? p : undefined
+    const arcFolder = join(searchHome(), 'Library', 'Application Support', 'Arc')
+    return isDir(arcFolder) ? arcFolder : undefined
   }
   if (process.platform === 'win32') {
     const pkgs = join(localAppData(), 'Packages')

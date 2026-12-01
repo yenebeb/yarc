@@ -1,27 +1,18 @@
 import type { CommandId } from './keymap'
 
-/** The practice tour: five things to try, in any order. */
 export type TourStep = 'peek' | 'command' | 'pin' | 'split' | 'little'
 
 export const TOUR_STEPS: TourStep[] = ['peek', 'command', 'pin', 'split', 'little']
 
 export type TourEvent = CommandId | 'split'
 
-/** The practice page's checklist, and the shortcut each line shows. */
-export const TOUR_CHECKLIST: Record<TourStep, { label: string; command?: CommandId }> = {
-  peek: { label: 'Hide the sidebar, then peek at it', command: 'toggleSidebar' },
-  command: { label: 'Open the command bar', command: 'newTab' },
-  pin: { label: 'Pin this tab', command: 'togglePin' },
-  split: { label: 'Put two tabs side by side' },
-  little: { label: 'Open a Little Window', command: 'littleArc' }
-}
-
-const COMPLETED_BY: Record<TourStep, TourEvent> = {
-  peek: 'toggleSidebar',
-  command: 'newTab',
-  pin: 'togglePin',
-  split: 'split',
-  little: 'littleArc'
+/** `doneBy`: what ticks the step; when it is a command, its shortcut is what the page and the card show. */
+export const TOUR_CHECKLIST: Record<TourStep, { label: string; doneBy: TourEvent }> = {
+  peek: { label: 'Hide the sidebar, then peek at it', doneBy: 'toggleSidebar' },
+  command: { label: 'Open the command bar', doneBy: 'newTab' },
+  pin: { label: 'Pin this tab', doneBy: 'togglePin' },
+  split: { label: 'Put two tabs side by side', doneBy: 'split' },
+  little: { label: 'Open a Little Window', doneBy: 'littleArc' }
 }
 
 /** `current`: the step the floating card explains. */
@@ -45,7 +36,7 @@ function nextOpen(done: TourStep[], from: TourStep): TourStep {
 
 /** Doing any step ticks it, whichever the card shows; the card moves on only when its own step was done. */
 export function afterEvent(progress: TourProgress, event: TourEvent): TourProgress {
-  const step = TOUR_STEPS.find((candidate) => COMPLETED_BY[candidate] === event)
+  const step = TOUR_STEPS.find((candidate) => TOUR_CHECKLIST[candidate].doneBy === event)
   if (!step || progress.done.includes(step)) return progress
   const done = TOUR_STEPS.filter((candidate) => candidate === step || progress.done.includes(candidate))
   return { done, current: step === progress.current ? nextOpen(done, step) : progress.current }

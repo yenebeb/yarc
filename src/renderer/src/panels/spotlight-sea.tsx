@@ -21,7 +21,6 @@ function StartPage() {
   )
 }
 
-/** The What's New card's picture, and on a board the window that plays it once: the last tab closes, the start page comes, the space goes on the Sea. */
 export function SeaPicture() {
   return (
     <div className="sea-pic-scene">

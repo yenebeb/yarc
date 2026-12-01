@@ -14,6 +14,7 @@
   --sea-wave-2: var(--sea-night-wave-2);
   --sea-wave-3: var(--sea-night-wave-3);
   --sea-wave-4: var(--sea-night-wave-4);
+  --star-opacity: 1;
 }
 
 .sea[data-time='dawn'] {
@@ -24,6 +25,7 @@
   --sea-wave-2: var(--sea-dawn-wave-2);
   --sea-wave-3: var(--sea-dawn-wave-3);
   --sea-wave-4: var(--sea-dawn-wave-4);
+  --star-opacity: 0.35;
 }
 
 .sea[data-time='sunrise'] {
@@ -34,6 +36,7 @@
   --sea-wave-2: var(--sea-sunrise-wave-2);
   --sea-wave-3: var(--sea-sunrise-wave-3);
   --sea-wave-4: var(--sea-sunrise-wave-4);
+  --star-opacity: 0;
 }
 
 .sea-star {

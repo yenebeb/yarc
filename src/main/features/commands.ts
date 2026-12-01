@@ -5,11 +5,10 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Action } from '../../shared/actions'
 import { IPC } from '../../shared/ipc'
-import { GET_STARTED } from '../../shared/get-started'
+import { markGetStartedUsed } from '../../shared/get-started'
 import { commandForInput, type CommandId } from '../../shared/keymap'
 import { validSettingsPatch } from '../../shared/settings'
 import { resizeGroup, splitOf } from '../../shared/split'
-import { previousStep, skipStep } from '../../shared/tour'
 import { findCanvas, findFolder, findItem, spaceItems } from '../../shared/tree'
 import type { ID } from '../../shared/types'
 import type { Browser } from '../browser'
@@ -145,7 +144,7 @@ export function handleDevtoolsInput(browser: Browser, event: Event, input: Input
 }
 
 export function runCommand(browser: Browser, cmd: CommandId | string): void {
-  noteGetStartedUse(browser, cmd)
+  if (markGetStartedUsed(browser.state, cmd)) browser.changed()
   const tab = browser.activeTab()
   const canvasId = tab ? undefined : browser.space.activeItemId
   if (canvasId && cmd in CANVAS_FIND_OPS && findCanvas(browser.state, canvasId)) return browser.canvases.find(canvasId, CANVAS_FIND_OPS[cmd as keyof typeof CANVAS_FIND_OPS])
@@ -234,13 +233,6 @@ export function runCommand(browser: Browser, cmd: CommandId | string): void {
     case 'floatingPlayerDemo':
       return void floatingPlayerDemo(browser)
   }
-}
-
-function noteGetStartedUse(browser: Browser, cmd: string): void {
-  const used = browser.state.getStartedUsed ?? []
-  if (!GET_STARTED.some((id) => id === cmd) || used.includes(cmd)) return
-  browser.state.getStartedUsed = [...used, cmd]
-  browser.changed()
 }
 
 const PANE_BAR_ACTIONS = new Set<Action['type']>(['back', 'forward', 'reload', 'stop', 'copyUrl', 'devtools', 'devtoolsPopOut'])
@@ -400,7 +392,7 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
     case 'startTour':
       return browser.practice.start(action.step)
     case 'moveTourCard':
-      return browser.tour && browser.practice.show(action.to === 'next' ? skipStep(browser.tour) : previousStep(browser.tour))
+      return browser.practice.move(action.to)
     case 'endTour':
       browser.tour = undefined
       return browser.setOverlay({ kind: 'none' })
@@ -545,7 +537,7 @@ function toggleSidebar(browser: Browser): void {
   browser.cur.sidebarReveal = false
   if (browser.window.overlayMode.kind === 'sidebar') browser.window.setOverlay({ kind: 'none' }, undefined)
   browser.relayout()
-  if (browser.tour && browser.window.overlayMode.kind === 'none') browser.setOverlay({ kind: 'tour', step: browser.tour.current }, false)
+  if (browser.tour && browser.window.overlayMode.kind === 'none') browser.setOverlay({ kind: 'tour' }, false)
   browser.tourEvent('toggleSidebar')
 }
 

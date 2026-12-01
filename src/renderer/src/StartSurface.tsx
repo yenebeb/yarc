@@ -17,7 +17,6 @@ const GOOD_PARTS: { name: string; line: string; shortcut: CommandId; seeIt: Acti
   { name: 'Canvases', line: 'Capture part of a page onto a board, and play it live.', shortcut: 'capture', seeIt: { type: 'command', id: 'newCanvas' } }
 ]
 
-/** What a window shows where the page would be when no tab is open. */
 export function StartSurface({ state, rect }: { state: AppState; rect: Rect }) {
   const spaceDrawsTheSea = activeSpace(state).background === 'sea'
   return (

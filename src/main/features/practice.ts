@@ -1,13 +1,12 @@
 import type { PracticeView } from '../../shared/practice'
 import { bindingLabel } from '../../shared/keymap'
-import { startTour, TOUR_CHECKLIST, type TourProgress, type TourStep } from '../../shared/tour'
+import { previousStep, skipStep, startTour, TOUR_CHECKLIST, type TourProgress, type TourStep } from '../../shared/tour'
 import { spaceItems } from '../../shared/tree'
 import type { ID } from '../../shared/types'
 import type { Browser } from '../browser'
 import { tellPracticePage } from '../core/page-scripts'
 import { isPracticeUrl, practiceUrl } from '../core/ui-origin'
 
-/** The tour runs on a practice tab: opened when it starts, told how far the tour got. */
 export class Practice {
   private readonly browser: Browser
   private readonly told = new Map<ID, string>()
@@ -24,14 +23,22 @@ export class Practice {
     this.show(startTour(current))
   }
 
-  /** The card's step: on the split step there is a second tab to drag. */
+  /** The card comes back only over the page, not over another panel. */
   show(progress: TourProgress): void {
-    this.browser.tour = progress
-    if (progress.current === 'split' && !this.tabs(true).length) this.browser.tabs.newTab(practiceUrl(true), { activate: false })
-    this.browser.setOverlay({ kind: 'tour', step: progress.current }, false)
+    const browser = this.browser
+    browser.tour = progress
+    if (progress.current === 'split' && !this.tabs(true).length) browser.tabs.newTab(practiceUrl(true), { activate: false })
+    const kind = browser.window.overlayMode.kind
+    if (kind === 'tour' || kind === 'none') browser.setOverlay({ kind: 'tour' }, false)
+    browser.emitSoon()
   }
 
-  /** On every emit; a page hears only what changed for it. */
+  move(to: 'next' | 'back'): void {
+    const progress = this.browser.tour
+    if (progress) this.show(to === 'next' ? skipStep(progress) : previousStep(progress))
+  }
+
+  /** This runs on every emit, so a page hears only what changed for it. */
   tell(): void {
     for (const [id, tab] of this.browser.live) {
       if (tab.destroyed || tab.wc.isLoading() || !isPracticeUrl(tab.wc.getURL())) continue
@@ -65,8 +72,8 @@ export class Practice {
   private keys(): PracticeView['keys'] {
     const shortcuts = this.browser.state.settings.shortcuts
     const keyFor = (step: TourStep) => {
-      const command = TOUR_CHECKLIST[step].command
-      return command ? bindingLabel(command, process.platform === 'darwin', shortcuts) : 'Drag a tab'
+      const doneBy = TOUR_CHECKLIST[step].doneBy
+      return doneBy === 'split' ? 'Drag a tab' : bindingLabel(doneBy, process.platform === 'darwin', shortcuts)
     }
     return { peek: keyFor('peek'), command: keyFor('command'), pin: keyFor('pin'), split: keyFor('split'), little: keyFor('little') }
   }

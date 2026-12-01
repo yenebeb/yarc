@@ -4,7 +4,6 @@ import { TOAST_MS, type ArcApi } from '../../shared/ipc'
 import { SIDEBAR_CSS_LENGTHS } from '../../shared/sidebar-geometry'
 import { bindingLabel, type CommandId, type Shortcuts } from '../../shared/keymap'
 import type { AppState, OverlayMode, Space } from '../../shared/types'
-export { appearanceOf } from '../../shared/sea'
 
 declare global {
   interface Window {

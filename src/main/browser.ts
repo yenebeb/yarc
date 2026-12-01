@@ -42,7 +42,7 @@ import { layoutPanes, PANE_BAR, paneIds, splitOf } from '../shared/split'
 import { afterEvent, startTour, type TourEvent, type TourProgress } from '../shared/tour'
 import { routeFor } from '../shared/link-routes'
 import { hostOf } from '../shared/url'
-import { appearanceOf, showsStartSurface } from '../shared/sea'
+import { appearanceOf } from '../shared/sea'
 import type { ImportSummary } from '../shared/onboarding'
 import { AdBlock } from './net/adblock'
 import { BEND_SCREENS, Bends } from './features/bends'
@@ -293,14 +293,7 @@ export class Browser implements TabHost {
     const progress = this.tour
     if (!progress) return
     const next = afterEvent(progress, event)
-    if (next === progress) return
-    const kind = this.window.overlayMode.kind
-    const cardCanShow = kind === 'tour' || kind === 'none'
-    if (cardCanShow) this.practice.show(next)
-    else {
-      this.tour = next
-      this.emitSoon()
-    }
+    if (next !== progress) this.practice.show(next)
   }
 
   pageInFront(): boolean {
@@ -583,7 +576,8 @@ export class Browser implements TabHost {
   }
 
   private seaShows(window: WindowSession): boolean {
-    return showsStartSurface(window.layout) || window.main.overlayMode.kind === 'onboarding'
+    const startSurface = window.layout.views.length === 0
+    return startSurface || window.main.overlayMode.kind === 'onboarding'
   }
 
   private bendsPanel(window: WindowSession, mode: OverlayMode): BendsPanel | undefined {
@@ -987,8 +981,8 @@ export class Browser implements TabHost {
 
   setOverlay(mode: OverlayMode, refocus = true): void {
     const current = this.window.overlayMode
-    if (mode.kind === 'tour') this.tour = { ...(this.tour ?? startTour()), current: mode.step }
-    else if (this.tour && mode.kind === 'none') mode = { kind: 'tour', step: this.tour.current }
+    if (mode.kind === 'tour') this.tour ??= startTour()
+    else if (this.tour && mode.kind === 'none') mode = { kind: 'tour' }
     if (current.kind === 'share-picker' && mode.kind !== 'share-picker') this.sharePicker.answer(current.id)
     if (mode.kind !== 'settings') this.recordingShortcut = false
     if (mode.kind !== 'peek') this.dropPeek()
@@ -1356,7 +1350,6 @@ export class Browser implements TabHost {
     this.focusWindow()
   }
 
-  /** The window whose page area shows this item now, not as a still. */
   windowShowing(id: ID): WindowSession | undefined {
     return this.wins.find((window) => window.open && window.layout.views.some((view) => view.id === id && !view.elsewhere))
   }

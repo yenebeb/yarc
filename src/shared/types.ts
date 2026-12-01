@@ -3,7 +3,7 @@ import type { LinkRoute } from './link-routes'
 import type { SitePermissionRow } from './permissions'
 import type { Side } from './split'
 import type { ImportSummary, OnboardingScreen } from './onboarding'
-import type { TourProgress, TourStep } from './tour'
+import type { TourProgress } from './tour'
 import type { HistorySyncStatus, SyncLocation } from './sync'
 import type { BendEditorTab, BendsPanel } from './bend-views'
 
@@ -386,7 +386,7 @@ export type OverlayMode =
   /** The overlay draws the dimmed backdrop and Peek's buttons beside `card`. */
   | { kind: 'peek'; card: Rect }
   | { kind: 'split-drop' }
-  | { kind: 'tour'; step: TourStep }
+  | { kind: 'tour' }
   /** The welcome on a new profile, over the whole window. */
   | { kind: 'onboarding'; screen: OnboardingScreen }
   /** Spotlight cards first, then the releases since the user's last version, newest first. */

@@ -1,3 +1,4 @@
+import { markGetStartedUsed } from '../../shared/get-started'
 import { walkPinned } from '../../shared/tree'
 import type { Browser } from '../browser'
 import { importChoices } from '../importers'
@@ -27,7 +28,7 @@ export async function importForWelcome(browser: Browser, ids: string[]): Promise
     browsers: [...new Set(chosen.map((choice) => choice.browser))],
     arc
   }
-  if (arc) browser.state.getStartedUsed = [...new Set([...(browser.state.getStartedUsed ?? []), 'importArc'])]
+  if (arc) markGetStartedUsed(browser.state, 'importArc')
   browser.changed()
   if (browser.window.overlayMode.kind === 'onboarding') browser.setOverlay({ kind: 'onboarding', screen: 'aboard' }, false)
 }
@@ -36,7 +37,6 @@ export function finishOnboarding(browser: Browser, tour: boolean): void {
   browser.lastImport = undefined
   browser.sidebarArrivesUntil = Date.now() + SIDEBAR_ARRIVES_MS
   if (!tour) return browser.setOverlay({ kind: 'none' })
-  browser.state.getStartedUsed = [...new Set([...(browser.state.getStartedUsed ?? []), 'tour'])]
-  browser.changed()
+  markGetStartedUsed(browser.state, 'tour')
   browser.practice.start()
 }

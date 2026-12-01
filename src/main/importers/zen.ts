@@ -10,13 +10,15 @@ export interface ZenProfile {
   path: string
 }
 
+const roamingAppData = (home: string) => (process.env.YARC_TEST ? join(home, 'AppData', 'Roaming') : process.env.APPDATA || join(home, 'AppData', 'Roaming'))
+
 export function findZenRoots(): string[] {
   const home = searchHome()
   const roots =
     process.platform === 'darwin'
       ? [join(home, 'Library', 'Application Support', 'zen')]
       : process.platform === 'win32'
-        ? [join((!process.env.YARC_TEST && process.env.APPDATA) || join(home, 'AppData', 'Roaming'), 'zen')]
+        ? [join(roamingAppData(home), 'zen')]
         : [join(home, '.zen'), join(home, '.var', 'app', 'app.zen_browser.zen', '.zen')]
   return roots.filter((root) => existsSync(join(root, 'profiles.ini')))
 }

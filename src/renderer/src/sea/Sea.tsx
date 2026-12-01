@@ -1,5 +1,5 @@
-import { useMemo, type CSSProperties } from 'react'
-import { DISCS, SEA_DRAWN_HEIGHT, STAR_OPACITY, STAR_STAGGER_SECONDS, STARS, WAVES, wavePath, wavePhase, type SeaTime } from '../../../shared/sea'
+import { useMemo } from 'react'
+import { DISCS, SEA_DRAWN_HEIGHT, STAR_STAGGER_SECONDS, STARS, WAVES, wavePath, wavePhase, type SeaTime } from '../../../shared/sea'
 import './sea.css'
 
 const percent = (value: number) => `${value}%`
@@ -7,17 +7,11 @@ const percent = (value: number) => `${value}%`
 export function Sea({ time, moving }: { time: SeaTime; moving: boolean }) {
   const phases = useMemo(() => WAVES.map((wave) => wavePhase(wave.periodSeconds)), [])
   const disc = DISCS[time]
-  const starOpacity = STAR_OPACITY[time]
   return (
     <div className="sea" data-time={time} data-moving={moving || undefined} aria-hidden="true">
-      {starOpacity > 0 &&
-        STARS.map(([left, top], index) => (
-          <span
-            key={index}
-            className="sea-star"
-            style={{ left: percent(left), top: percent(top), '--star-opacity': starOpacity, animationDelay: `${(index % 5) * STAR_STAGGER_SECONDS}s` } as CSSProperties}
-          />
-        ))}
+      {STARS.map(([left, top], index) => (
+        <span key={index} className="sea-star" style={{ left: percent(left), top: percent(top), animationDelay: `${(index % 5) * STAR_STAGGER_SECONDS}s` }} />
+      ))}
       <span className="sea-disc" style={{ left: percent(disc.centerX), top: percent(disc.centerY), width: disc.size, height: disc.size }} />
       {WAVES.map((wave, index) => (
         <svg
