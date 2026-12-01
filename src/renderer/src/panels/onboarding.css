@@ -309,7 +309,7 @@
   --onboarding-dot-on: var(--white);
 }
 
-.onboarding-aboard .lead {
+.onboarding-aboard :is(.lead, .onboarding-small) {
   color: var(--sea-ink);
 }
 

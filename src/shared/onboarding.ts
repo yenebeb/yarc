@@ -15,6 +15,8 @@ export interface ImportSummary {
   browsers: string[]
   /** Arc was among them, so the screen lists what Arc keeps. */
   arc: boolean
+  /** What the importers said when one of them failed. */
+  failure?: string
 }
 
 export function bringLabel(ticked: number): string {

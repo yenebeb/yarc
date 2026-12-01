@@ -15,22 +15,26 @@ const newSince = (before: Set<string>, after: Set<string>) => [...after].filter(
 
 /** The welcome's import: no toast, since All aboard says what came over. */
 export async function importForWelcome(browser: Browser, ids: string[]): Promise<void> {
+  const window = browser.cur
   const chosen = browser.imports.chosen(ids)
   const before = sidebarIds(browser)
-  await importChoices(browser, chosen)
+  const summary = await importChoices(browser, chosen)
   browser.historySync?.profilesChanged()
   const after = sidebarIds(browser)
-  const arc = chosen.some((choice) => choice.browser === 'Arc')
+  const counts = { spaces: newSince(before.spaces, after.spaces), pinnedTabs: newSince(before.pinnedTabs, after.pinnedTabs), bends: newSince(before.bends, after.bends) }
+  const broughtSomething = counts.spaces + counts.pinnedTabs + counts.bends > 0
+  const arc = broughtSomething && chosen.some((choice) => choice.browser === 'Arc')
   browser.lastImport = {
-    spaces: newSince(before.spaces, after.spaces),
-    pinnedTabs: newSince(before.pinnedTabs, after.pinnedTabs),
-    bends: newSince(before.bends, after.bends),
-    browsers: [...new Set(chosen.map((choice) => choice.browser))],
-    arc
+    ...counts,
+    browsers: broughtSomething ? [...new Set(chosen.map((choice) => choice.browser))] : [],
+    arc,
+    failure: summary.includes('Import failed') ? summary : undefined
   }
   if (arc) markGetStartedUsed(browser.state, 'importArc')
   browser.changed()
-  if (browser.window.overlayMode.kind === 'onboarding') browser.setOverlay({ kind: 'onboarding', screen: 'aboard' }, false)
+  browser.inWin(window, () => {
+    if (browser.window.overlayMode.kind === 'onboarding') browser.setOverlay({ kind: 'onboarding', screen: 'aboard' }, false)
+  })
 }
 
 export function finishOnboarding(browser: Browser, tour: boolean): void {

@@ -353,7 +353,7 @@ export class Browser implements TabHost {
     win.on('blur', () =>
       this.inWin(window, () => {
         if (window.sidebarReveal && !window.tabDrag && window.main.overlayMode.kind === 'sidebar') this.setOverlay({ kind: 'none' }, false)
-        if (this.seaShows(window)) this.emitSoon()
+        this.emitSoon()
       })
     )
     win.on('resize', () =>

@@ -121,6 +121,7 @@ function AllAboard({ state, leave }: { state: AppState; leave: (tour: boolean) =
     <main className="onboarding-screen all-aboard">
       <h1>All aboard.</h1>
       <p className="lead">{importedLine(state.lastImport)}</p>
+      {state.lastImport?.failure ? <p className="onboarding-small">{state.lastImport.failure}</p> : null}
       <div className="all-aboard-cards">
         <DefaultBrowserRow state={state} />
         {state.lastImport?.arc ? <LeftOnTheOldShip /> : null}

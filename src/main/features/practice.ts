@@ -80,8 +80,10 @@ export class Practice {
     return { peek: keyFor('peek'), command: keyFor('command'), pin: keyFor('pin'), split: keyFor('split'), little: keyFor('little') }
   }
 
+  /** In the space on screen, since the tour points at its sidebar. */
   private tabs(second: boolean): ID[] {
-    const state = this.browser.state
-    return state.spaces.flatMap((space) => spaceItems(state, space)).filter((item) => isPracticeUrl(item.url) && item.url.endsWith('?second') === second).map((item) => item.id)
+    return spaceItems(this.browser.state, this.browser.space)
+      .filter((item) => isPracticeUrl(item.url) && item.url.endsWith('?second') === second)
+      .map((item) => item.id)
   }
 }
