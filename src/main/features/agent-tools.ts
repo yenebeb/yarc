@@ -225,10 +225,15 @@ export class AgentTools {
   }
 
   private async openHeld(openerId: ID, url: string, client: string, postBody?: PostBody): Promise<void> {
-    if (!isWebUrl(url) || !actableItem(this.browser.state, openerId)) return
-    // A form's POST is asked about by the guard, once, as sending data.
     const epoch = this.approvals.epoch
-    const stillAllowed = () => epoch === this.approvals.epoch && actableItem(this.browser.state, openerId)
+    const profileId = actableItem(this.browser.state, openerId)?.space.profileId
+    if (!isWebUrl(url) || !profileId) return
+    // The page opens with the opener's own profile: a tab moved to another profile's space meanwhile would lend it other accounts.
+    const stillAllowed = () => {
+      const opener = epoch === this.approvals.epoch ? actableItem(this.browser.state, openerId) : undefined
+      return opener?.space.profileId === profileId ? opener : undefined
+    }
+    // A form's POST is asked about by the guard, once, as sending data.
     if (!postBody && !(await this.approvals.allow({ url, method: 'GET', navigation: true }, client))) return
     const opener = stillAllowed()
     if (!opener) return
