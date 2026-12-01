@@ -170,6 +170,8 @@ export interface PersistedState {
   /** So the next newer version shows What's New. */
   lastSeenVersion?: string
   seenSpotlights?: string[]
+  /** Get-started suggestions the empty command bar no longer shows, because they were used. */
+  getStartedUsed?: string[]
   /** The newest version whose changes the What's New board showed, or its pill was hidden for. */
   whatsNewSeenVersion?: string
   waitingUpdate?: WaitingUpdate
@@ -396,4 +398,12 @@ export interface SearchResult {
   /** For tabs and canvases: the item to activate. For commands: the command id. */
   target?: string
   spaceId?: ID
+  /** A heading the command bar shows above the first result of a group. */
+  section?: string
+}
+
+/** `name`: the app that opens web links now, as the system calls it; empty when it doesn't say. */
+export interface DefaultBrowserState {
+  name: string
+  isYarc: boolean
 }

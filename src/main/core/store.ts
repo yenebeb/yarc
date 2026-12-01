@@ -80,6 +80,7 @@ export function normalize(raw: Partial<PersistedState>): PersistedState {
     littleArc: { size: raw.littleArc?.size, profileByHost: raw.littleArc?.profileByHost ?? {} },
     lastSeenVersion: raw.lastSeenVersion,
     seenSpotlights: Array.isArray(raw.seenSpotlights) ? raw.seenSpotlights.filter((id) => typeof id === 'string') : undefined,
+    getStartedUsed: Array.isArray(raw.getStartedUsed) ? raw.getStartedUsed.filter((id) => typeof id === 'string') : undefined,
     whatsNewSeenVersion: raw.whatsNewSeenVersion,
     waitingUpdate: raw.waitingUpdate,
     windows: (raw.windows ?? []).filter((w) => w && typeof w.id === 'string').map((w) => ({ ...w, selected: w.selected ?? {}, splits: w.splits ?? {} }))
@@ -89,7 +90,7 @@ export function normalize(raw: Partial<PersistedState>): PersistedState {
 export function incognitoState(settings: Settings): PersistedState {
   const state = defaultState()
   state.profiles[0].name = 'Incognito'
-  Object.assign(state.spaces[0], { name: 'Incognito', emoji: '🥷', color: '#161616', appearance: 'dark' })
+  Object.assign(state.spaces[0], { name: 'Incognito', emoji: '🥷', color: '#161616', appearance: 'dark', background: undefined })
   state.settings = structuredClone(settings)
   return state
 }

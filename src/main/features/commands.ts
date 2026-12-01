@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Action } from '../../shared/actions'
 import { IPC } from '../../shared/ipc'
+import { GET_STARTED } from '../../shared/get-started'
 import { commandForInput, type CommandId } from '../../shared/keymap'
 import { validSettingsPatch } from '../../shared/settings'
 import { resizeGroup, splitOf } from '../../shared/split'
@@ -142,6 +143,7 @@ export function handleDevtoolsInput(browser: Browser, event: Event, input: Input
 }
 
 export function runCommand(browser: Browser, cmd: CommandId | string): void {
+  noteGetStartedUse(browser, cmd)
   const tab = browser.activeTab()
   const canvasId = tab ? undefined : browser.space.activeItemId
   if (canvasId && cmd in CANVAS_FIND_OPS && findCanvas(browser.state, canvasId)) return browser.canvases.find(canvasId, CANVAS_FIND_OPS[cmd as keyof typeof CANVAS_FIND_OPS])
@@ -228,6 +230,13 @@ export function runCommand(browser: Browser, cmd: CommandId | string): void {
     case 'floatingPlayerDemo':
       return void floatingPlayerDemo(browser)
   }
+}
+
+function noteGetStartedUse(browser: Browser, cmd: string): void {
+  const used = browser.state.getStartedUsed ?? []
+  if (!GET_STARTED.some((id) => id === cmd) || used.includes(cmd)) return
+  browser.state.getStartedUsed = [...used, cmd]
+  browser.changed()
 }
 
 const PANE_BAR_ACTIONS = new Set<Action['type']>(['back', 'forward', 'reload', 'stop', 'copyUrl', 'devtools', 'devtoolsPopOut'])

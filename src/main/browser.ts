@@ -29,6 +29,7 @@ import type { CommandId } from '../shared/keymap'
 import { findCanvas, findItem, profileOfItem } from '../shared/tree'
 import type {
   AppState,
+  DefaultBrowserState,
   ExtensionInfo,
   ID,
   OverlayMode,
@@ -67,7 +68,7 @@ import { setSwipeStage } from './core/swipe-nav'
 import { incognitoState, newId, Store } from './core/store'
 import { HistorySync } from './sync'
 import { adoptedTabView, LiveTab, type OpenDisposition, type TabHost } from './core/tab'
-import { becomeDefaultBrowser } from './core/default-browser'
+import { becomeDefaultBrowser, defaultBrowserState } from './core/default-browser'
 import { registerIpc } from './ipc'
 import { dispatch, handleDevtoolsInput, handleInput, runCommand } from './features/commands'
 import { Agent } from './features/agent'
@@ -156,6 +157,7 @@ export class Browser implements TabHost {
     return [...this.littles].filter((little) => !little.win.isDestroyed())
   }
   tour: TourStep | undefined
+  defaultBrowser: DefaultBrowserState = defaultBrowserState()
   readonly imports = new ImportScan(() => this.emitSoon())
   private legacyWindowFile: string | undefined
   private static readonly all = new Set<Browser>()
@@ -341,6 +343,7 @@ export class Browser implements TabHost {
     )
     win.on('focus', () => {
       this.use(window)
+      this.defaultBrowser = defaultBrowserState()
       this.saveAsLastFocused(window)
       // Takes back the pages it shares with other windows.
       this.layout()
