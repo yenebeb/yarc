@@ -666,7 +666,9 @@ export class Browser implements TabHost {
       const snap = this.snapshotWith(window, live)
       window.main.ui.send(IPC.state, snap)
       const { content } = window.layout
-      window.main.agentBar?.show((this.main ?? this).agent?.barState(), content)
+      const agent = (this.main ?? this).agent
+      const bar = agent?.barState()
+      window.main.agentBar?.show(window.assistantOpen ? agent?.barBeside(bar) : bar, content)
       const mode = window.main.overlayMode
       if (mode.kind !== 'none') window.main.sendToOverlay(IPC.state, this.withPanelData(window, snap, mode))
     }

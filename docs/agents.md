@@ -75,10 +75,13 @@ What this can't catch: once the app types something into a page, that page's own
 
 YARC has its own assistant in a panel right of the page (*Show / Hide Assistant*, ⇧⌘E / Ctrl+Shift+E), for people who don't run an AI app. It uses the user's own model, set in **Settings → AI Apps → Assistant**: the Claude API with a key from the Claude Console (default model `claude-opus-5-5`), or any OpenAI-compatible server by its address (OpenAI, or Ollama and LM Studio on this computer, where no key is needed).
 
-- It calls the same tools, through the same checks: the spaces' levels, Pause and Tell, and every question above. The bar names it *YARC Assistant*, and Stop stops it too. It works without *Let AI apps use YARC*: nothing listens for it.
+- It calls the same tools, through the same checks: the spaces' levels and every question above. It works without *Let AI apps use YARC*: nothing listens for it.
+- In a window whose panel is open, the panel is where it shows: its questions are a card in the conversation (Deny focused, Esc denies, Allow takes effect only half a second after the card appears), the page is covered with *Answer the assistant first* until then, and the bar at the top stays hidden while only the assistant is at work. Other windows show the bar as for any AI app, named *YARC Assistant*, and its Stop stops the assistant too.
+- Answers stream in and show Markdown (drawn as text, never HTML). A tab it names is a chip that selects the tab, and only a tab of a space it may read. Each run of tool calls folds into *Used N tools*; each opens to what it gave back. What you type while it works goes with its next step, or starts the next turn.
+- The first screen picks a model (the Claude API, a model on this computer, another server) and takes its key. Under the input, *Permissions* lists the spaces it may read or act in.
 - The key is a file per provider in YARC's app data folder, readable only by the user (`assistant-key-anthropic`, `assistant-key-openai`), never in `state.json`, and goes only to that provider's server: Anthropic's own host, or the address in Settings when it is https (http only on this computer).
 - What it reads goes to the model's server with the conversation. Pages are fenced as for any AI app.
-- One conversation for every window, kept until YARC quits or *New conversation*. Another provider, model or server starts it again (the formats differ). A reply is one request, no streaming; a turn stops after 40 tool calls.
+- One conversation for every window, kept until YARC quits or *New conversation*. Another provider, model or server starts it again (the formats differ). A turn stops after 40 tool calls.
 - With the Claude API, a model that declines is retried on another by the API itself (`fallbacks: "default"`) where the model takes it. An OpenAI-compatible model can't be shown screenshots: its tool results carry only text.
 
 ## Bends

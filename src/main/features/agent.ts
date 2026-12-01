@@ -2,7 +2,7 @@ import { app, clipboard, Notification, type PostBody, type WebContents } from 'e
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { ASSISTANT_CLIENT } from '../../shared/assistant'
-import { AGENT_ACTIVE_MS, AGENT_INSTRUCTIONS, noteBlocks, readableItem, type AgentBarOp, type AgentBarState, type AgentNote, type AgentPick } from '../../shared/agent'
+import { AGENT_ACTIVE_MS, AGENT_INSTRUCTIONS, noteBlocks, readableItem, type AgentApproval, type AgentBarOp, type AgentBarState, type AgentNote, type AgentPick } from '../../shared/agent'
 import { findItem } from '../../shared/tree'
 import type { AgentConnect, ID } from '../../shared/types'
 import { elementAt } from '../core/page-devtools'
@@ -21,6 +21,7 @@ export class Agent {
   private token: string | undefined
   private readonly approvals = new AgentApprovals(() => {
     this.browser.emitAll()
+    this.browser.assistantChanged()
     this.callIfAway()
   })
   private alerted: { approvalId: string; bounce?: number } | undefined
@@ -189,6 +190,19 @@ export class Agent {
     const notes = this.notes.splice(0).map((note) => (note.itemId && !readableItem(this.browser.state, note.itemId) ? { text: note.text, itemId: '', url: '' } : note))
     this.browser.emitSoon()
     return [...noteBlocks(notes, waited, randomUUID()).map((text): AgentContent => ({ type: 'text', text })), ...content]
+  }
+
+  assistantApproval(): AgentApproval | undefined {
+    const approval = this.approvals.current
+    return approval?.client === ASSISTANT_CLIENT ? approval : undefined
+  }
+
+  /** In a window whose assistant panel is open, the assistant's questions and status are in the panel. */
+  barBeside(state: AgentBarState | undefined): AgentBarState | undefined {
+    if (!state) return undefined
+    if (state.approval?.client === ASSISTANT_CLIENT) return { ...state, inPanel: true }
+    const onlyAssistant = state.clients.every((client) => client === ASSISTANT_CLIENT)
+    return !state.approval && onlyAssistant && !state.paused && !state.notes ? undefined : state
   }
 
   private assistantAtWork(): boolean {

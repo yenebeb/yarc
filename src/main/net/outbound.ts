@@ -30,15 +30,30 @@ export function imageOnPage(session: Session, url: string, pageUrl: string): Pro
   return session.fetch(url, { headers: { Referer: pageUrl } })
 }
 
-/** The assistant's model, with the user's own key; no cookies and no session. `url` comes from modelEndpoint (shared/assistant.ts). */
-export async function askModel(url: string, headers: Record<string, string>, body: object, signal: AbortSignal): Promise<unknown> {
-  const res = await net.fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal, credentials: 'omit' })
-  const text = await res.text()
-  if (res.ok) return JSON.parse(text)
-  let message = text.slice(0, 300)
-  try {
-    const error = JSON.parse(text).error
-    message = String(error?.message ?? error ?? message)
-  } catch {}
-  throw new Error(`The model’s server answered ${res.status}: ${message}`)
+/** The assistant's model, with the user's own key; no cookies and no session. `url` comes from modelEndpoint (shared/assistant.ts). Each server-sent event's JSON goes to `onEvent`. */
+export async function streamModel(url: string, headers: Record<string, string>, body: object, signal: AbortSignal, onEvent: (event: unknown) => void): Promise<void> {
+  const res = await net.fetch(url, { method: 'POST', headers: { ...headers, accept: 'text/event-stream' }, body: JSON.stringify(body), signal, credentials: 'omit' })
+  if (!res.ok || !res.body) {
+    const text = await res.text()
+    let message = text.slice(0, 300)
+    try {
+      const error = JSON.parse(text).error
+      message = String(error?.message ?? error ?? message)
+    } catch {}
+    throw new Error(`The model’s server answered ${res.status}: ${message}`)
+  }
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let pending = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    pending += decoder.decode(value, { stream: !done })
+    const lines = pending.split('\n')
+    pending = done ? '' : lines.pop()!
+    for (const line of lines) {
+      const data = line.startsWith('data:') ? line.slice(5).trim() : ''
+      if (data && data !== '[DONE]') onEvent(JSON.parse(data))
+    }
+    if (done) return
+  }
 }

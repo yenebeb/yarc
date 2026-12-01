@@ -6,11 +6,14 @@ import { handleUi } from './ui-origin'
 import { uiView } from './ui-view'
 
 const views = new Map<number, AssistantView>()
+/** As in the bar: a click meant for something else can't land on Allow. */
+const ALLOW_DELAY_MS = 500
 
 export class AssistantView {
   private created: WebContentsView | undefined
   private ready = false
   private state: AssistantState | undefined
+  private approvalShownAt = 0
   private readonly win: BrowserWindow
   private readonly onOp: (op: AssistantOp) => void
   private readonly wire: (wc: WebContents) => void
@@ -42,12 +45,16 @@ export class AssistantView {
   }
 
   show(state: AssistantState): void {
+    const asking = !!state.approval && state.approval.id !== this.state?.approval?.id
+    if (asking) this.approvalShownAt = Date.now()
     this.state = state
+    if (asking && this.created) this.focus()
     const wc = this.created?.webContents
     if (this.ready && wc && !wc.isDestroyed()) wc.send(IPC.assistant, state)
   }
 
   private op(op: AssistantOp): void {
+    if (op.kind === 'answer' && op.answer !== 'deny' && Date.now() - this.approvalShownAt < ALLOW_DELAY_MS) return
     if (op.kind !== 'sync') return this.onOp(op)
     this.ready = true
     if (this.state) this.show(this.state)

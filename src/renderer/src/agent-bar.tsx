@@ -40,6 +40,16 @@ function App() {
   const approval = state.approval
   const answer = (value: AgentAnswer) => approval && void arc.agentBar({ kind: 'answer', id: approval.id, answer: value })
 
+  if (approval && state.inPanel)
+    return (
+      <div className="agent-bar asking in-panel" ref={box}>
+        <span className="agent-bar-pointer" role="status">
+          Answer the assistant first
+          <Icon name="chevron" size={14} stroke={2.2} />
+        </span>
+      </div>
+    )
+
   return (
     <div className={approval ? 'agent-bar asking' : 'agent-bar'} ref={box}>
       <div className="agent-bar-pill" role="status" inert={!!approval}>
