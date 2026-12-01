@@ -20,7 +20,9 @@ export class Practice {
     const practice = this.tabs(false)[0]
     if (practice) browser.activate(practice)
     else browser.tabs.newTab(practiceUrl())
-    this.show(startTour(current))
+    browser.tour = startTour(current)
+    browser.setOverlay({ kind: 'tour' }, false)
+    this.show(browser.tour)
   }
 
   /** The card comes back only over the page, not over another panel. */
