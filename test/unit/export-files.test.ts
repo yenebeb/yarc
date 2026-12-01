@@ -81,6 +81,6 @@ test('historyCsv puts every profile’s visits newest first', () => {
 })
 
 test('bendFiles keeps a Bend named after a Windows device from becoming that device', () => {
-  const bend = { id: 'n', name: 'nul', sites: [], when: {}, look: {}, zaps: [], css: 'p {}', order: 0 } as unknown as Bend
-  assert.deepEqual(bendFiles([bend]).map((file) => file.name), ['Bend nul.user.css'])
+  const bend = (name: string) => ({ id: name, name, sites: [], when: {}, look: {}, zaps: [], css: 'p {}', order: 0 }) as unknown as Bend
+  assert.deepEqual(bendFiles([bend('nul'), bend('COM1.txt'), bend('Console')]).map((file) => file.name), ['Bend nul.user.css', 'Bend COM1.txt.user.css', 'Console.user.css'])
 })

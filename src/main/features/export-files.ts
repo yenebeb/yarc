@@ -81,7 +81,7 @@ export function historyCsv(visits: VisitRow[]): string {
 }
 
 // Windows opens the device, not a file, for these names whatever the extension.
-const WINDOWS_DEVICES = /^(con|prn|aux|nul|com\d|lpt\d)$/i
+const WINDOWS_DEVICES = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i
 
 export function bendFiles(bends: Bend[]): { name: string; content: string }[] {
   const taken = new Set<string>()
