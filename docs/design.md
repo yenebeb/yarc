@@ -50,10 +50,13 @@ Three surfaces keep their own colours:
 
 ## Type
 
-No font is shipped. `--font` is `-apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, sans-serif`, at a 13px base.
+`--font` is `-apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, sans-serif`, at a 13px base.
+
+One font is shipped: Space Grotesk 700, Latin only (`src/renderer/src/fonts/`, SIL Open Font License, credited in `NOTICE`). `--font-display` uses it for the welcome's titles and the "Y·RC" wordmark, whose A is the Captain logo. It is bundled and served from `yarc://ui/`, never fetched.
 
 | Token | Size / weight | Used for |
 |---|---|---|
+| `--type-5xl` | 60 / 700, `--font-display` | Welcome titles |
 | `--type-4xl` | 26 / 700 | Tour and About titles |
 | `--type-3xl` | 20 | Command bar input, Settings section title |
 | `--type-2xl` | 16 / 600 | Sheet header |
@@ -99,9 +102,20 @@ Without a token: 3 favicon, 16 Settings and Library sheet, 20 tour panel.
 
 Shadows: `--active-shadow` for a selected row or tab, `--shadow-lg` for every floating panel, `--agent-edge` for the ring around a page an AI app works in, `0 1px 3px rgb(0 0 0 / 0.12)` for pills and media cards.
 
+## The Sea
+
+An animated sea behind the welcome, the start page and any space whose background is Sea (`src/renderer/src/sea/`). Its shape is `src/shared/sea.ts`; its colours are `--sea-*` tokens.
+
+- **Three times of day**, one per welcome screen: `night` (navy sky, gold moon, stars), `dawn` (violet into peach, a low sun, faint stars) and `sunrise` (lilac, a large pale sun, no stars). Each has `--sea-<time>-sky` (a gradient), `-disc`, `-glow` and `-wave-1` (back) to `-wave-4` (front). Stars are `--sea-star`.
+- **Four waves**, each a sine path twice the box's width that slides left by half and loops: 38, 26, 18 and 12 seconds, back to front. Only `transform` animates; there is no blur over the waves.
+- **In step everywhere.** A wave's `animation-delay` is minus the time since the start of its loop (`wavePhase`), so the overlay, the window and the practice page show the same sea.
+- **Moving only when seen.** Waves and stars run only with `data-moving` on `.sea` (the sea shows in the active tab of the focused window); otherwise they are paused. Reduce Motion stops them.
+- **Gold** `--gold` `#f5c451` is the moon and the welcome's first button. `--logo-a-on-dark` `#b9adff` is the Captain's A lightened to read on the night sky.
+- **Frost.** On a Sea space the sidebar sits on `--sea-frost`, white-lilac at 72%: about as light as a colour background, with no `backdrop-filter`.
+
 ## Motion
 
-Short and eased out (`--ease`): `--duration-fade` 0.12s fades, `--duration-pop` 0.14s panel pop, `--duration-slide` 0.16s floating sidebar, `--duration-toast` 0.18s toast. Without a token: 0.22s tour panel, 0.35s space colour cross-fade. A toast stays 2.2s (`TOAST_MS`).
+Short and eased out (`--ease`): `--duration-fade` 0.12s fades, `--duration-pop` 0.14s panel pop, `--duration-slide` 0.16s floating sidebar, `--duration-toast` 0.18s toast. `--duration-sink` 0.6s for the waves sinking when the welcome ends, `--duration-twinkle` 4s for stars. Without a token: 0.22s tour panel, 0.35s space colour cross-fade. A toast stays 2.2s (`TOAST_MS`).
 
 With Reduce Motion on, every page stops animating except the loading spinner and the progress bar.
 
