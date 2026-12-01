@@ -227,6 +227,8 @@ export function runCommand(browser: Browser, cmd: CommandId | string): void {
       return browser.newCanvas()
     case 'capture':
       return browser.startCapture()
+    case 'editSpace':
+      return browser.setOverlay({ kind: 'space-editor', spaceId: browser.space.id })
     case 'whatsNew':
       return browser.whatsNew.openWhatsNew()
     case 'floatingPlayerDemo':
