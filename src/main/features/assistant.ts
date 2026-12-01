@@ -20,7 +20,7 @@ import { streamModel } from '../net/outbound'
 import type { Browser } from '../browser'
 import type { Agent } from './agent'
 
-const MAX_STEPS = 40
+const MAX_TOOL_CALLS = 40
 const REPLY_WAIT_MS = 10 * 60_000
 const MAX_LINES = 200
 /** A streaming answer redraws the panel at most this often. */
@@ -29,6 +29,8 @@ const REDRAW_MS = 60
 export class Assistant {
   private history: unknown[] = []
   private historyFor = ''
+  /** Goes up with New conversation: a turn still unwinding writes nothing into the new one. */
+  private conversation = 0
   private lines: AssistantLine[] = []
   /** What the user typed while it worked: it goes with the next step's results, or starts the next turn. */
   private queued: string[] = []
@@ -44,14 +46,21 @@ export class Assistant {
     this.changed = changed
   }
 
-  /** One file per provider, readable only by the user, so a key never goes to the other provider's server. */
+  /** One file per provider, readable only by the user, holding the server it was given for: a key goes only to that server, never to a server named later. */
   private keyFile(provider: AssistantProvider): string {
     return join(app.getPath('userData'), `assistant-key-${provider}`)
   }
 
+  private serverOf(provider: AssistantProvider): string {
+    const endpoint = modelEndpoint(provider, this.browser.state.settings.assistantBaseUrl)
+    return endpoint ? new URL(endpoint).origin : ''
+  }
+
   private key(provider: AssistantProvider): string {
     const file = this.keyFile(provider)
-    return existsSync(file) ? readFileSync(file, 'utf8').trim() : ''
+    if (!existsSync(file)) return ''
+    const [server, key = ''] = readFileSync(file, 'utf8').split('\n')
+    return server && server === this.serverOf(provider) ? key.trim() : ''
   }
 
   hasKey(): boolean {
@@ -59,10 +68,11 @@ export class Assistant {
   }
 
   setKey(key: string): void {
-    const file = this.keyFile(this.browser.state.settings.assistantProvider)
+    const provider = this.browser.state.settings.assistantProvider
+    const file = this.keyFile(provider)
     if (!key.trim()) rmSync(file, { force: true })
     else {
-      writeFileSync(file, key.trim(), { mode: 0o600 })
+      writeFileSync(file, `${this.serverOf(provider)}\n${key.trim()}`, { mode: 0o600 })
       chmodSync(file, 0o600)
     }
     this.browser.changed()
@@ -92,6 +102,7 @@ export class Assistant {
     if (op.kind === 'stop') return this.stop()
     if (op.kind === 'clear') {
       this.stop()
+      this.conversation++
       this.history = []
       this.lines = []
       this.queued = []
@@ -142,46 +153,61 @@ export class Assistant {
   private async turn(text: string, shown = false): Promise<void> {
     const { assistantProvider: provider, assistantModel: model, assistantBaseUrl: baseUrl } = this.browser.state.settings
     const api = MODEL_APIS[provider]
+    const endpoint = modelEndpoint(provider, baseUrl)!
+    const key = this.key(provider)
     // A conversation is in one API's format; another provider or model starts it again.
     if (this.historyFor !== `${provider} ${model} ${baseUrl}`) this.history = []
     this.historyFor = `${provider} ${model} ${baseUrl}`
+    const history = this.history
+    const conversation = this.conversation
+    const current = () => conversation === this.conversation
+    const say = (line: AssistantLine) => current() && this.say(line)
     const running = new AbortController()
     this.running = running
-    this.history.push(api.userMessage(text))
-    if (!shown) this.say({ kind: 'user', text })
+    history.push(api.userMessage(text))
+    if (!shown) say({ kind: 'user', text })
     const tools = this.agent.tools()
     const system = `${ASSISTANT_SYSTEM}\n\n${AGENT_INSTRUCTIONS}`
+    let callsLeft = MAX_TOOL_CALLS
     try {
-      for (let step = 0; step < MAX_STEPS && !running.signal.aborted; step++) {
+      while (!running.signal.aborted) {
         const collector = api.collector()
         const answer: AssistantLine = { kind: 'assistant', text: '', live: true }
         const signal = AbortSignal.any([running.signal, AbortSignal.timeout(REPLY_WAIT_MS)])
         try {
-          await streamModel(modelEndpoint(provider, baseUrl)!, api.headers(this.key(provider)), api.body(model, system, tools, this.history), signal, (event) => {
+          await streamModel(endpoint, api.headers(key), api.body(model, system, tools, history), signal, (event) => {
             collector.feed(event)
-            if (!collector.text.trim()) return
-            if (!this.lines.includes(answer)) this.say(answer)
+            if (!collector.text.trim() || !current()) return
+            if (!this.lines.includes(answer)) say(answer)
             answer.text = collector.text.trim()
             this.changedSoon()
           })
         } finally {
           answer.live = false
         }
+        if (!collector.complete) throw new Error('The model’s reply stopped before it finished.')
         const turn = collector.turn()
-        this.history.push(turn.message)
-        if (turn.problem) this.say({ kind: 'error', text: turn.problem })
+        history.push(turn.message)
+        if (turn.problem) say({ kind: 'error', text: turn.problem })
         if (!turn.calls.length) break
-        const steps = this.stepsLine()
+        const steps = this.stepsLine(current)
         const results: ToolResult[] = []
-        for (const call of turn.calls) results.push(await this.use(call, steps, running.signal))
-        this.history.push(...api.results(results))
-        if (this.queued.length) this.history.push(api.userMessage(this.queued.splice(0).join('\n\n')))
+        for (const call of turn.calls) {
+          results.push(callsLeft > 0 ? await this.use(call, steps, running.signal) : { id: call.id, content: [{ type: 'text', text: `Not run: ${MAX_TOOL_CALLS} tool calls in one turn is the limit.` }], isError: true })
+          callsLeft--
+        }
+        history.push(...api.results(results))
+        if (callsLeft <= 0) {
+          say({ kind: 'error', text: `Stopped after ${MAX_TOOL_CALLS} tool calls. Ask again to go on.` })
+          break
+        }
+        if (this.queued.length && current()) history.push(api.userMessage(this.queued.splice(0).join('\n\n')))
       }
     } catch (err) {
-      if (!running.signal.aborted) this.say({ kind: 'error', text: err instanceof Error ? err.message : String(err) })
+      if (!running.signal.aborted) say({ kind: 'error', text: err instanceof Error ? err.message : String(err) })
     } finally {
       this.running = undefined
-      if (running.signal.aborted) this.say({ kind: 'error', text: 'Stopped.' })
+      if (running.signal.aborted) say({ kind: 'error', text: 'Stopped.' })
       this.changed()
     }
     const next = this.queued.splice(0).join('\n\n')
@@ -189,11 +215,11 @@ export class Assistant {
   }
 
   /** Steps in a row, with no answer between them, show as one group. */
-  private stepsLine(): AssistantStep[] {
+  private stepsLine(current: () => boolean): AssistantStep[] {
     const last = this.lines.at(-1)
-    if (last?.kind === 'tools') return last.steps
+    if (current() && last?.kind === 'tools') return last.steps
     const line: AssistantLine = { kind: 'tools', steps: [] }
-    this.say(line)
+    if (current()) this.say(line)
     return line.steps
   }
 
@@ -205,7 +231,7 @@ export class Assistant {
     this.changed()
     let result: ToolResult
     try {
-      result = { id: call.id, content: await this.agent.callInside(call.name, call.args, () => !stopped.aborted), isError: false }
+      result = { id: call.id, content: await this.agent.callInside(call.name, call.args, stopped), isError: false }
     } catch (err) {
       result = { id: call.id, content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }], isError: true }
     }

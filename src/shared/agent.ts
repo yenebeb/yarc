@@ -199,6 +199,9 @@ export function approvalNeeded(request: { url: string; method: string; navigatio
   return undefined
 }
 
+/** How many rows an app asked for: 1 to 200, 30 when it didn't say. */
+export const rowLimit = (asked: unknown): number => Math.max(1, Math.min(Math.floor(Number(asked)) || 30, 200))
+
 export const isWebUrl = (url: string): boolean => /^https?:\/\//i.test(url)
 
 /** Keys an app may press: moving and submitting, never a shortcut that could reach YARC or the system. */

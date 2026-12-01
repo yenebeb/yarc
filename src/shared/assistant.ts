@@ -109,6 +109,8 @@ export interface ModelTurn {
 export interface ModelCollector {
   feed(event: unknown): void
   readonly text: string
+  /** The API said the reply ended; a stream that stops before that is cut off, and its calls aren't run. */
+  readonly complete: boolean
   turn(): ModelTurn
 }
 
@@ -153,6 +155,7 @@ const anthropic: ModelApi = {
     const blocks: Json[] = []
     const partial: string[] = []
     let stop = ''
+    let complete = false
     const text = () => blocks.filter((block) => block?.type === 'text').map((block) => String(block.text ?? '')).join('\n')
     return {
       feed: (raw) => {
@@ -171,9 +174,13 @@ const anthropic: ModelApi = {
           else if (delta.type === 'input_json_delta') partial[index] += delta.partial_json
         } else if (event.type === 'content_block_stop' && blocks[index] && partial[index]) blocks[index].input = parseArgs(partial[index])
         else if (event.type === 'message_delta') stop = event.delta?.stop_reason ?? stop
+        else if (event.type === 'message_stop') complete = true
       },
       get text() {
         return text()
+      },
+      get complete() {
+        return complete
       },
       turn: () => anthropic.reply({ content: blocks.filter(Boolean), stop_reason: stop })
     }
@@ -229,6 +236,9 @@ const openai: ModelApi = {
       },
       get text() {
         return content
+      },
+      get complete() {
+        return !!finish
       },
       turn: () => {
         const made = calls.filter(Boolean).map((call) => ({ id: call.id, type: 'function', function: { name: call.name, arguments: call.args } }))
@@ -288,6 +298,38 @@ export function modelLabel(model: string): string {
 }
 
 export const TAB_LINK = 'yarc-tab:'
+
+/** A server that never ends a line or an event isn't buffered past this. */
+const MAX_EVENT_CHARS = 2_000_000
+
+/** Server-sent events: each event's data lines, joined, as JSON. Feed it the text as it arrives; `done` with the last piece. */
+export function sseReader(): (text: string, done: boolean) => unknown[] {
+  let pending = ''
+  let data: string[] = []
+  let held = 0
+  return (text, done) => {
+    const events: unknown[] = []
+    const dispatch = () => {
+      const joined = data.join('\n')
+      data = []
+      held = 0
+      if (joined && joined !== '[DONE]') events.push(JSON.parse(joined))
+    }
+    const lines = (pending + text).split(/\r?\n/)
+    pending = done ? '' : lines.pop()!
+    for (const line of lines) {
+      if (!line) dispatch()
+      else if (line.startsWith('data:')) {
+        const value = line.slice(line.startsWith('data: ') ? 6 : 5)
+        data.push(value)
+        held += value.length
+      }
+    }
+    if (pending.length + held > MAX_EVENT_CHARS) throw new Error('The model’s server sent an event too large to read.')
+    if (done) dispatch()
+    return events
+  }
+}
 
 export const ASSISTANT_SYSTEM =
   'You are the assistant built into YARC, the user’s web browser. Use the tools to look at and work in the tabs of the spaces the user shares with you; ' +

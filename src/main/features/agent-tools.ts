@@ -1,6 +1,6 @@
 import type { LoadURLOptions, PostBody, WebContents } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { actableItem, AGENT_KEYS, type AxNode, AGENT_TOUCH_MS, agentSpaces, agentTabs, findInPage, historyReadable, isWebUrl, pageText, pageTree, readableItem, untrusted } from '../../shared/agent'
+import { actableItem, AGENT_KEYS, type AxNode, AGENT_TOUCH_MS, agentSpaces, agentTabs, findInPage, historyReadable, isWebUrl, rowLimit, pageText, pageTree, readableItem, untrusted } from '../../shared/agent'
 import type { ID } from '../../shared/types'
 import { clickAt, isGuarded, isSecretField, pressKey, scrollBy, typeInto } from '../core/page-control'
 import { accessibilityTree, elementChain, selectorsFor, viewportShot, type InspectedNode } from '../core/page-devtools'
@@ -125,7 +125,7 @@ export class AgentTools {
       return fromPages(JSON.stringify(rows, null, 1))
     }
     if (name === 'search_history') {
-      const limit = Math.min(Number(args.limit) || 30, 200)
+      const limit = rowLimit(args.limit)
       const profiles = state.profiles.filter((profile) => historyReadable(state, profile.id))
       if (!profiles.length) return text('History is only offered for a profile whose every space you may read, and there is none.')
       const rows = profiles.flatMap((profile) => this.browser.profiles.history(profile.id).search(String(args.query ?? ''), limit).map((entry) => ({ url: entry.url, title: entry.title, visits: entry.visitCount, last: new Date(entry.lastVisit).toISOString() })))

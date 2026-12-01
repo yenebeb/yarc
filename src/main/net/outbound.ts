@@ -1,5 +1,6 @@
 // Every request a feature makes that isn't a page's own: what goes out, to whom, with whose cookies. Updates and sync have their own folders.
 import { net, type Session } from 'electron'
+import { sseReader } from '../../shared/assistant'
 import type { Settings } from '../../shared/types'
 
 /** `incognito`: asked through its in-memory session, never the default one. */
@@ -30,9 +31,9 @@ export function imageOnPage(session: Session, url: string, pageUrl: string): Pro
   return session.fetch(url, { headers: { Referer: pageUrl } })
 }
 
-/** The assistant's model, with the user's own key; no cookies and no session. `url` comes from modelEndpoint (shared/assistant.ts). Each server-sent event's JSON goes to `onEvent`. */
+/** The assistant's model, with the user's own key; no cookies and no session. `url` comes from modelEndpoint (shared/assistant.ts), and no redirect is followed: it could carry the key and the conversation elsewhere. Each server-sent event's JSON goes to `onEvent`. */
 export async function streamModel(url: string, headers: Record<string, string>, body: object, signal: AbortSignal, onEvent: (event: unknown) => void): Promise<void> {
-  const res = await net.fetch(url, { method: 'POST', headers: { ...headers, accept: 'text/event-stream' }, body: JSON.stringify(body), signal, credentials: 'omit' })
+  const res = await net.fetch(url, { method: 'POST', headers: { ...headers, accept: 'text/event-stream' }, body: JSON.stringify(body), signal, credentials: 'omit', redirect: 'error' })
   if (!res.ok || !res.body) {
     const text = await res.text()
     let message = text.slice(0, 300)
@@ -44,16 +45,15 @@ export async function streamModel(url: string, headers: Record<string, string>, 
   }
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
-  let pending = ''
-  for (;;) {
-    const { done, value } = await reader.read()
-    pending += decoder.decode(value, { stream: !done })
-    const lines = pending.split('\n')
-    pending = done ? '' : lines.pop()!
-    for (const line of lines) {
-      const data = line.startsWith('data:') ? line.slice(5).trim() : ''
-      if (data && data !== '[DONE]') onEvent(JSON.parse(data))
+  const read = sseReader()
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      read(decoder.decode(value, { stream: !done }), done).forEach(onEvent)
+      if (done) return
     }
-    if (done) return
+  } catch (err) {
+    await reader.cancel().catch(() => {})
+    throw err
   }
 }

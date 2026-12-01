@@ -668,7 +668,9 @@ export class Browser implements TabHost {
       const { content } = window.layout
       const agent = (this.main ?? this).agent
       const bar = agent?.barState()
-      window.main.agentBar?.show(window.assistantOpen ? agent?.barBeside(bar) : bar, content)
+      // A fullscreen page hides the panel: its questions go back to the bar.
+      const panelShown = window.assistantOpen && !window.fullscreenTab
+      window.main.agentBar?.show(panelShown ? agent?.barBeside(bar) : bar, content)
       const mode = window.main.overlayMode
       if (mode.kind !== 'none') window.main.sendToOverlay(IPC.state, this.withPanelData(window, snap, mode))
     }

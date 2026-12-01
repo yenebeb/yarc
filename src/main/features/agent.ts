@@ -179,10 +179,15 @@ export class Agent {
     if (op.kind === 'tell') return from === this.browser ? this.openNote() : from.toast('AI apps can’t see incognito windows')
   }
 
-  async call(name: string, args: Record<string, unknown>, client: string, clientWaiting: () => boolean): Promise<AgentContent[]> {
+  /** `stopped`: the caller gave up, so a call held by Pause ends without waiting for Resume. */
+  async call(name: string, args: Record<string, unknown>, client: string, clientWaiting: () => boolean, stopped?: AbortSignal): Promise<AgentContent[]> {
     const waited = this.paused
     const servedBy = this.serving
-    while (this.paused) await new Promise<void>((resolve) => this.waiting.push(resolve))
+    while (this.paused && !stopped?.aborted)
+      await new Promise<void>((resolve) => {
+        this.waiting.push(resolve)
+        stopped?.addEventListener('abort', () => resolve(), { once: true })
+      })
     if (servedBy !== this.serving || !clientWaiting()) throw new Error('The app stopped waiting for this call, or AI apps were turned off.')
     const content = await this.toolbox.run(name, args, client, () => servedBy === this.serving && clientWaiting())
     if (!this.notes.length || !clientWaiting()) return content
@@ -210,10 +215,10 @@ export class Agent {
   }
 
   /** The built-in assistant's calls: the same checks, without the MCP server. */
-  callInside(name: string, args: Record<string, unknown>, waiting: () => boolean): Promise<AgentContent[]> {
+  callInside(name: string, args: Record<string, unknown>, stopped: AbortSignal): Promise<AgentContent[]> {
     this.assistantCalled = Date.now()
     this.sessionsChanged()
-    return this.call(name, args, ASSISTANT_CLIENT, waiting)
+    return this.call(name, args, ASSISTANT_CLIENT, () => !stopped.aborted, stopped)
   }
 
   setPaused(paused: boolean): void {

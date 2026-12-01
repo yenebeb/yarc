@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { assistantLayout, MODEL_APIS, modelEndpoint, modelLabel, resultPreview, stepOf } from '../../src/shared/assistant.ts'
+import { assistantLayout, MODEL_APIS, modelEndpoint, modelLabel, resultPreview, sseReader, stepOf } from '../../src/shared/assistant.ts'
+import { rowLimit } from '../../src/shared/agent.ts'
 import { inline, markdown } from '../../src/shared/markdown.ts'
 
 const tools = [{ name: 'list_tabs', description: 'Tabs', inputSchema: { type: 'object', properties: {} } }]
@@ -75,6 +76,9 @@ test('a streamed Claude reply is put back together block by block, thinking and 
   ]
   events.forEach((event) => collector.feed(event))
   assert.equal(collector.text, 'Looking.')
+  assert.equal(collector.complete, false)
+  collector.feed({ type: 'message_stop' })
+  assert.equal(collector.complete, true)
   const turn = collector.turn()
   assert.deepEqual(turn.calls, [{ id: 'tu1', name: 'read_page', args: { tab_id: 't1' } }])
   assert.deepEqual((turn.message as any).content, [
@@ -90,7 +94,10 @@ test('a streamed OpenAI-compatible reply collects its text and its calls in piec
   collector.feed({ choices: [{ delta: { role: 'assistant', content: 'One ' } }] })
   collector.feed({ choices: [{ delta: { content: 'moment' } }] })
   collector.feed({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'c1', type: 'function', function: { name: 'find', arguments: '{"tab_id":"t1",' } }] } }] })
-  collector.feed({ choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '"query":"price"}' } }] }, finish_reason: 'tool_calls' }] })
+  collector.feed({ choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '"query":"price"}' } }] } }] })
+  assert.equal(collector.complete, false)
+  collector.feed({ choices: [{ delta: {}, finish_reason: 'tool_calls' }] })
+  assert.equal(collector.complete, true)
   assert.equal(collector.text, 'One moment')
   const turn = collector.turn()
   assert.deepEqual(turn.calls, [{ id: 'c1', name: 'find', args: { tab_id: 't1', query: 'price' } }])
@@ -120,4 +127,16 @@ test('an answer in Markdown becomes paragraphs, lists, code and links, never HTM
   ])
   assert.deepEqual(inline('2 * 3 * 4 and snake_case_name'), [{ kind: 'text', text: '2 * 3 * 4 and snake_case_name' }])
   assert.deepEqual(inline('*so* _very_'), [{ kind: 'em', children: [{ kind: 'text', text: 'so' }] }, { kind: 'text', text: ' ' }, { kind: 'em', children: [{ kind: 'text', text: 'very' }] }])
+})
+
+test('server-sent events are read whole: lines split across pieces, data on several lines, comments and [DONE]', () => {
+  const read = sseReader()
+  assert.deepEqual(read('data: {"a":', false), [])
+  assert.deepEqual(read('1}\n\n: keep-alive\n\ndata: {"b":\ndata: 2}\r\n\r\n', false), [{ a: 1 }, { b: 2 }])
+  assert.deepEqual(read('data: [DONE]\n\ndata: {"c":3}', true), [{ c: 3 }])
+  assert.throws(() => sseReader()(`data: ${'x'.repeat(2_000_001)}`, false), /too large/)
+})
+
+test('an app asks for 1 to 200 rows, 30 when it says nothing useful', () => {
+  assert.deepEqual([rowLimit(undefined), rowLimit(-1), rowLimit(0), rowLimit(5.7), rowLimit(500)], [30, 1, 30, 5, 200])
 })

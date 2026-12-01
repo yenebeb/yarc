@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { actableItem, agentSpaces, readableArchive, untrusted } from '../../shared/agent'
-import { splitOf } from '../../shared/split'
+import { actableItem, agentSpaces, readableArchive, rowLimit, untrusted } from '../../shared/agent'
+import { MAX_PANES, paneIds, splitOf } from '../../shared/split'
 import { findItem } from '../../shared/tree'
 import type { ID } from '../../shared/types'
 import { objectSchema, type AgentContent, type AgentTool } from '../net/agent-server'
@@ -32,7 +32,7 @@ export class AgentOrganise {
   }
 
   run(name: string, args: Record<string, unknown>): AgentContent[] {
-    if (name === 'search_archive') return this.searchArchive(String(args.query ?? ''), Math.min(Number(args.limit) || 30, 200))
+    if (name === 'search_archive') return this.searchArchive(String(args.query ?? ''), rowLimit(args.limit))
     const id = String(args.tab_id ?? '')
     const allowed = this.actable(id)
     const state = this.browser.state
@@ -62,6 +62,9 @@ export class AgentOrganise {
     }
     const partner = String(args.with_tab_id)
     if (partner === id || this.actable(partner).space.id !== allowed.space.id) throw new Error('Split takes two different tabs of one space.')
+    const target = splitOf(allowed.space.splits, partner)
+    const panes = target ? paneIds(target.root) : [partner]
+    if (panes.length >= MAX_PANES && !panes.includes(id)) throw new Error(`Tab ${partner} is in a split of ${MAX_PANES} tabs already.`)
     this.inSpaceOf(partner, () => this.browser.splits.splitWith(id))
     return done(`Tabs ${partner} and ${id} are side by side.`)
   }

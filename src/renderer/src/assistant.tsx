@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { modelLabel, TAB_LINK, type AssistantLine, type AssistantOp, type AssistantProvider, type AssistantState, type AssistantStep } from '../../shared/assistant'
+import { ASSISTANT_DEFAULT_MODEL, modelLabel, TAB_LINK, type AssistantLine, type AssistantOp, type AssistantProvider, type AssistantState, type AssistantStep } from '../../shared/assistant'
 import { markdown, type Inline } from '../../shared/markdown'
 import { arc } from './api'
 import { Icon } from './icons'
@@ -110,7 +110,14 @@ function Setup({ state }: { state: AssistantState }) {
   const [model, setModel] = useState(state.setup.provider === 'anthropic' ? '' : state.setup.model)
   const [baseUrl, setBaseUrl] = useState(state.setup.baseUrl || 'http://127.0.0.1:11434/v1')
   const provider: AssistantProvider = choice === 'claude' ? 'anthropic' : 'openai'
-  const ready = choice === 'claude' ? !!key.trim() || state.setup.hasKey : !!model.trim() && !!baseUrl.trim()
+  const keySaved = state.setup.hasKey && provider === state.setup.provider
+  const ready = choice === 'claude' ? !!key.trim() || keySaved : !!model.trim() && !!baseUrl.trim()
+  const claudeModel = state.setup.provider === 'anthropic' && state.setup.model ? state.setup.model : ASSISTANT_DEFAULT_MODEL.anthropic
+  // A key typed for one provider never goes to another's server.
+  const choose = (value: typeof choice) => {
+    if (value !== choice) setKey('')
+    setChoice(value)
+  }
   const options: { value: typeof choice; title: string; hint: string }[] = [
     { value: 'claude', title: 'Claude API', hint: 'A key from the Claude Console' },
     { value: 'local', title: 'A model on this computer', hint: 'Ollama or LM Studio: no key, nothing leaves the computer' },
@@ -121,14 +128,14 @@ function Setup({ state }: { state: AssistantState }) {
       className="assistant-intro"
       onSubmit={(event) => {
         event.preventDefault()
-        send({ kind: 'setup', provider, key, model: choice === 'claude' ? state.setup.model || 'claude-opus-5-5' : model, baseUrl: choice === 'claude' ? '' : baseUrl })
+        send({ kind: 'setup', provider, key, model: choice === 'claude' ? claudeModel : model, baseUrl: choice === 'claude' ? '' : baseUrl })
       }}
     >
       <h3>Pick a model to talk to</h3>
       <p>The assistant uses your own model. Your messages and the pages it reads go to that model, nothing to YARC.</p>
       <div className="assistant-choices" role="radiogroup" aria-label="Model">
         {options.map((option) => (
-          <button key={option.value} type="button" role="radio" aria-checked={choice === option.value} className={choice === option.value ? 'on' : ''} onClick={() => setChoice(option.value)}>
+          <button key={option.value} type="button" role="radio" aria-checked={choice === option.value} className={choice === option.value ? 'on' : ''} onClick={() => choose(option.value)}>
             <strong>{option.title}</strong>
             <span>{option.hint}</span>
           </button>
@@ -141,7 +148,7 @@ function Setup({ state }: { state: AssistantState }) {
         </>
       )}
       {choice !== 'local' && (
-        <input className="text-input" type="password" aria-label="API key" value={key} onChange={(event) => setKey(event.target.value)} placeholder={state.setup.hasKey && provider === state.setup.provider ? '••••••••  (saved)' : choice === 'claude' ? 'sk-ant-…' : 'API key'} />
+        <input className="text-input" type="password" aria-label="API key" value={key} onChange={(event) => setKey(event.target.value)} placeholder={keySaved ? '••••••••  (saved)' : choice === 'claude' ? 'sk-ant-…' : 'API key'} />
       )}
       <button className="btn primary" type="submit" disabled={!ready}>
         Save
@@ -155,7 +162,7 @@ function Empty({ state, ask }: { state: AssistantState; ask: (text: string) => v
   return (
     <div className="assistant-intro">
       <h3>Ask about your tabs</h3>
-      <p>It reads and works only in the spaces you share, and asks you before it sends anything to a site.</p>
+      <p>It reads and works only in the spaces you share, and asks you before it goes to a new site or sends a form.</p>
       <div className="assistant-reach">
         <span className="assistant-label">It can reach</span>
         {state.reach.length ? (
