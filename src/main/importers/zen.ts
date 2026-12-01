@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { ImportedVisit } from '../core/history'
-import { readDatabaseCopy } from './chromium'
+import { readDatabaseCopy, searchHome } from './chromium'
 import { parseContainers, parsePrefs, parseProfilesIni, readMozLz4 } from './zen-session'
 
 export interface ZenProfile {
@@ -12,12 +11,12 @@ export interface ZenProfile {
 }
 
 export function findZenRoots(): string[] {
-  const home = homedir()
+  const home = searchHome()
   const roots =
     process.platform === 'darwin'
       ? [join(home, 'Library', 'Application Support', 'zen')]
       : process.platform === 'win32'
-        ? [join(process.env.APPDATA || join(home, 'AppData', 'Roaming'), 'zen')]
+        ? [join((!process.env.YARC_TEST && process.env.APPDATA) || join(home, 'AppData', 'Roaming'), 'zen')]
         : [join(home, '.zen'), join(home, '.var', 'app', 'app.zen_browser.zen', '.zen')]
   return roots.filter((root) => existsSync(join(root, 'profiles.ini')))
 }

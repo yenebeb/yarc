@@ -2,6 +2,7 @@ import type { Shortcuts } from './keymap'
 import type { LinkRoute } from './link-routes'
 import type { SitePermissionRow } from './permissions'
 import type { Side } from './split'
+import type { ImportSummary, OnboardingScreen } from './onboarding'
 import type { TourStep } from './tour'
 import type { HistorySyncStatus, SyncLocation } from './sync'
 import type { BendEditorTab, BendsPanel } from './bend-views'
@@ -294,8 +295,13 @@ export interface AppState extends PersistedState {
   /** While changes wait that the user hasn't looked at: the sidebar's What's New pill. Nothing opens by itself. */
   whatsNew?: { boards: FeatureBoard[] }
   sitePermissions: Record<ID, SitePermissionRow[]>
-  /** Only on the tour's import step; undefined while still looking. */
+  /** Only on the tour's and the welcome's import step; undefined while still looking. */
   importChoices?: ImportChoice[]
+  /** Only while the welcome shows: what its import brought, and which app opens links. */
+  lastImport?: ImportSummary
+  defaultBrowser?: DefaultBrowserState
+  /** `waiting`: hidden under the welcome. `arriving`: just after it, sliding in once. */
+  sidebarEntrance?: 'waiting' | 'arriving'
   /** Tabs playing out of sight. `cards`: oldest first. `videos`: cards whose video can float again. */
   media: { cards: ID[]; floating?: ID; videos: ID[] }
   historySync: HistorySyncStatus
@@ -379,6 +385,8 @@ export type OverlayMode =
   | { kind: 'peek'; card: Rect }
   | { kind: 'split-drop' }
   | { kind: 'tour'; step: TourStep }
+  /** The welcome on a new profile, over the whole window. */
+  | { kind: 'onboarding'; screen: OnboardingScreen }
   /** Spotlight cards first, then the releases since the user's last version, newest first. */
   | { kind: 'whats-new'; releases: ReleaseNotes[]; spotlights: string[]; /** The spotlights with a board to try the feature on (src/main/features/whats-new-boards.ts). */ boards: string[] }
   | { kind: 'update' }

@@ -30,13 +30,19 @@ const isDir = (p: string): boolean => {
   }
 }
 
+/** Where other browsers are looked for. A test run looks only in YARC_IMPORT_ROOTS, laid out like a home folder, and never at the real ones. */
+export function searchHome(): string {
+  if (!process.env.YARC_TEST) return homedir()
+  return process.env.YARC_IMPORT_ROOTS || join(tmpdir(), 'yarc-test-no-import-roots')
+}
+
 function localAppData(): string {
-  return process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local')
+  return (!process.env.YARC_TEST && process.env.LOCALAPPDATA) || join(searchHome(), 'AppData', 'Local')
 }
 
 export function findArcRoot(): string | undefined {
   if (process.platform === 'darwin') {
-    const p = join(homedir(), 'Library', 'Application Support', 'Arc')
+    const p = join(searchHome(), 'Library', 'Application Support', 'Arc')
     return isDir(p) ? p : undefined
   }
   if (process.platform === 'win32') {
@@ -57,7 +63,7 @@ export function findArcRoot(): string | undefined {
 }
 
 export function findChromiumBrowsers(): ChromiumBrowser[] {
-  const home = homedir()
+  const home = searchHome()
   const candidates: [string, string][] =
     process.platform === 'win32'
       ? [

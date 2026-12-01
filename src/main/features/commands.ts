@@ -17,6 +17,7 @@ import { openInChrome } from '../core/chrome'
 import { newId } from '../core/store'
 import type { LiveTab } from '../core/tab'
 import { importChoices, runImport } from '../importers'
+import { finishOnboarding, importForWelcome } from './onboarding'
 import { bookmarksHtml } from './export-files'
 import { exportEverything } from './export-everything'
 import { FLOATING_DEMO_URL } from './floating-demo'
@@ -124,6 +125,7 @@ export function handleInput(browser: Browser, event: Event, input: Input): void 
     event.preventDefault()
     const mode = browser.window.overlayMode
     if (mode.kind === 'bend-editor' && mode.picking) return browser.setOverlay({ ...mode, picking: false, repick: undefined })
+    if (mode.kind === 'onboarding') return finishOnboarding(browser, false)
     browser.setOverlay({ kind: 'none' })
     return
   }
@@ -391,6 +393,8 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
     case 'previewSpaceColors':
       browser.colorPreview = { window: browser.cur, spaceId: action.spaceId, color: action.color, color2: action.color2 || undefined }
       return browser.emitSoon()
+    case 'finishOnboarding':
+      return finishOnboarding(browser, action.tour)
     case 'endTour':
       browser.tour = undefined
       return browser.setOverlay({ kind: 'none' })
@@ -462,6 +466,7 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
       browser.setOverlay({ kind: 'none' }, false)
       return exportEverything(browser)
     case 'importChoices': {
+      if (browser.window.overlayMode.kind === 'onboarding') return importForWelcome(browser, action.ids)
       const summary = await importChoices(browser, browser.imports.chosen(action.ids))
       if (summary) browser.toast(summary)
       browser.historySync?.profilesChanged()

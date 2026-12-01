@@ -21,6 +21,7 @@ import { BendsPopover } from './panels/BendsPopover'
 import { AgentNote } from './panels/AgentNote'
 import { Capture } from './panels/Capture'
 import { CommandBar } from './panels/CommandBar'
+import { Onboarding } from './panels/Onboarding'
 import './styles.css'
 
 const close = () => dispatch({ type: 'overlay', mode: { kind: 'none' } })
@@ -132,6 +133,8 @@ function App() {
           <Tour key={freshOnEachOpen} state={state} step={mode.step} close={endTour} />
         </>
       )
+    case 'onboarding':
+      return <Onboarding state={state} screen={mode.screen} />
     case 'update':
       return (
         <>

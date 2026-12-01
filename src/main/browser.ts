@@ -43,6 +43,7 @@ import { isFloating, stepAfter, type TourEvent, type TourStep } from '../shared/
 import { routeFor } from '../shared/link-routes'
 import { hostOf } from '../shared/url'
 import { appearanceOf, showsStartSurface } from '../shared/sea'
+import type { ImportSummary } from '../shared/onboarding'
 import { AdBlock } from './net/adblock'
 import { BEND_SCREENS, Bends } from './features/bends'
 import { Canvases } from './features/canvas'
@@ -158,6 +159,8 @@ export class Browser implements TabHost {
   }
   tour: TourStep | undefined
   defaultBrowser: DefaultBrowserState = defaultBrowserState()
+  lastImport: ImportSummary | undefined
+  sidebarArrivesUntil = 0
   readonly imports = new ImportScan(() => this.emitSoon())
   private legacyWindowFile: string | undefined
   private static readonly all = new Set<Browser>()
@@ -352,7 +355,7 @@ export class Browser implements TabHost {
     win.on('blur', () =>
       this.inWin(window, () => {
         if (window.sidebarReveal && !window.tabDrag && window.main.overlayMode.kind === 'sidebar') this.setOverlay({ kind: 'none' }, false)
-        if (showsStartSurface(window.layout)) this.emitSoon()
+        if (this.seaShows(window)) this.emitSoon()
       })
     )
     win.on('resize', () =>
@@ -566,7 +569,17 @@ export class Browser implements TabHost {
     if (mode.kind === 'library') return { ...snap, archive: this.state.archive }
     if (mode.kind === 'settings') return { ...snap, agentConnect: this.agent?.connect(), sitePermissions: Object.fromEntries(this.state.profiles.map((profile) => [profile.id, this.profiles.decisions(profile.id).list()])) }
     if (mode.kind === 'tour' && mode.step === 'import') return { ...snap, importChoices: this.imports.rows() }
+    if (mode.kind === 'onboarding') return { ...snap, importChoices: this.imports.rows(), lastImport: this.lastImport, defaultBrowser: this.defaultBrowser }
     return snap
+  }
+
+  private sidebarEntrance(window: WindowSession): AppState['sidebarEntrance'] {
+    if (window.main.overlayMode.kind === 'onboarding') return 'waiting'
+    return Date.now() < this.sidebarArrivesUntil ? 'arriving' : undefined
+  }
+
+  private seaShows(window: WindowSession): boolean {
+    return showsStartSurface(window.layout) || window.main.overlayMode.kind === 'onboarding'
   }
 
   private bendsPanel(window: WindowSession, mode: OverlayMode): BendsPanel | undefined {
@@ -606,7 +619,8 @@ export class Browser implements TabHost {
       sidebarReveal: window.sidebarReveal,
       tabDrag: window.tabDrag,
       newTabOpen: mode.kind === 'command' && (mode.target ?? 'tab') === 'tab',
-      seaMoving: open && win.isFocused() && !win.isMinimized() && showsStartSurface(window.layout),
+      seaMoving: open && win.isFocused() && !win.isMinimized() && this.seaShows(window),
+      sidebarEntrance: this.sidebarEntrance(window),
       peek: window.peek && !window.peek.tab.destroyed ? window.peek.tab.info() : undefined,
       layout: window.layout,
       update: this.updater.status,

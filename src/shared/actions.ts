@@ -70,6 +70,8 @@ export type Action =
   | { type: 'toggleSidebar' }
   | { type: 'sidebarReveal'; show: boolean }
   | { type: 'overlay'; mode: OverlayMode }
+  /** After the welcome's waves sank. `tour`: Show Me Around. */
+  | { type: 'finishOnboarding'; tour: boolean }
   | { type: 'endTour' }
   | { type: 'settings'; patch: Partial<Settings> }
   /** While Settings records a shortcut, key presses reach it instead of running commands. */

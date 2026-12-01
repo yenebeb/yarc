@@ -53,7 +53,10 @@
   --type-2xl: 16px;
   --type-3xl: 20px;
   --type-4xl: 26px;
+  --type-wordmark: 44px;
   --type-5xl: 60px;
+  --type-6xl: 84px;
+  --type-7xl: 116px;
   --duration-fade: 0.12s;
   --duration-pop: 0.14s;
   --duration-slide: 0.16s;
@@ -62,9 +65,11 @@
   --duration-twinkle: 4s;
   --ease: ease-out;
   --gold: #f5c451;
-  --logo-a-on-dark: #b9adff;
   --sea-star: #f4f3f8;
   --sea-ink: #36315f;
+  --sea-ink-strong: #1b1840;
+  --sea-light-text: #f4f3f8;
+  --sea-light-text-2: #d4d1e6;
   --sea-frost: rgb(240 237 252 / 0.72);
   --sea-night-sky: linear-gradient(180deg, #0b0d17 0%, #10142b 40%, #1a2048 57%);
   --sea-night-disc: #f5c451;

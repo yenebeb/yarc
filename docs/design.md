@@ -56,7 +56,10 @@ One font is shipped: Space Grotesk 700, Latin only (`src/renderer/src/fonts/`, S
 
 | Token | Size / weight | Used for |
 |---|---|---|
-| `--type-5xl` | 60 / 700, `--font-display` | Welcome titles |
+| `--type-7xl` | 116 / 700, `--font-display` | "Hello." |
+| `--type-6xl` | 84 / 700, `--font-display` | "All aboard." |
+| `--type-5xl` | 60 / 700, `--font-display` | "Changing ships?" |
+| `--type-wordmark` | 44 / 700, `--font-display` | The "Y·RC" wordmark |
 | `--type-4xl` | 26 / 700 | Tour and About titles |
 | `--type-3xl` | 20 | Command bar input, Settings section title |
 | `--type-2xl` | 16 / 600 | Sheet header |
@@ -110,16 +113,28 @@ An animated sea behind the welcome, the start page and any space whose backgroun
 - **Four waves**, each a sine path twice the box's width that slides left by half and loops: 38, 26, 18 and 12 seconds, back to front. Only `transform` animates; there is no blur over the waves.
 - **In step everywhere.** A wave's `animation-delay` is minus the time since the start of its loop (`wavePhase`), so the overlay, the window and the practice page show the same sea.
 - **Moving only when seen.** Waves and stars run only with `data-moving` on `.sea` (the sea shows in the active tab of the focused window); otherwise they are paused. Reduce Motion stops them.
-- **Gold** `--gold` `#f5c451` is the moon and the welcome's first button. `--logo-a-on-dark` `#b9adff` is the Captain's A lightened to read on the night sky.
+- **Gold** `--gold` `#f5c451` is the moon and the welcome's first button.
 - **A space's background** is Colour or Sea (`Space.background`, the space editor). A new install's first space starts on the Sea; new and imported spaces keep their colour. A Sea space is always light (`appearanceOf` in `src/shared/sea.ts`) and its colour is only the accent, so the editor hides Appearance and the second colour.
 - **Frost.** On a Sea space the sidebar sits on `--sea-frost`, white-lilac at 72%: about as light as a colour background, with no `backdrop-filter`. The revealed sidebar puts the frost over `--panel`, since a page is under it.
 - **The start surface** (`StartSurface.tsx`) is where the page would be when no tab is open: a search field that opens the command bar, "The good parts" cards on `--panel` with See it → and a shortcut, and links in `--white`. Its heading is `--sea-ink` `#36315f`, dark ink that reads on the sunrise sky in either appearance. It draws its own sunrise sea unless the space already does. "Hide these for good" leaves only the search field (`Settings.startSurfaceHidden`).
+
+## The welcome
+
+A new profile opens on a full-window welcome in the overlay (`panels/Onboarding.tsx`, `onboarding.css`), three screens with three dots, one time of day each:
+
+- **Hello** (night): the wordmark, "Hello.", one line, a gold Let's Go (`--gold` with `--text`), "About a minute".
+- **Changing ships?** (dawn): the browsers found, in a card on `--panel` with the space's primary button; the Arc line changes on 22 December 2026 (`arcLine`).
+- **All aboard.** (sunrise): what came over, the default-browser row, and "Left on the old ship" after an Arc import; Skip the Tour (white outline) and Show Me Around (white, `--sea-ink-strong`).
+
+Text on the night and dawn sky is `--sea-light-text` `#f4f3f8` and `--sea-light-text-2` `#d4d1e6`; on the sunrise sky `--sea-ink-strong` `#1b1840` and `--sea-ink`. The wordmark's A is `panels/captain-on-dark.svg`: the Captain with his A lightened to `#b9adff` so it reads on the night sky, an artwork file like `build/icon.svg`.
+
+Leaving, the welcome sinks below the window edge in `--duration-sink`, then the sidebar slides in (`slide-in`), hidden until then. With Reduce Motion the welcome fades out instead.
 
 ## Motion
 
 Short and eased out (`--ease`): `--duration-fade` 0.12s fades, `--duration-pop` 0.14s panel pop, `--duration-slide` 0.16s floating sidebar, `--duration-toast` 0.18s toast. `--duration-sink` 0.6s for the waves sinking when the welcome ends, `--duration-twinkle` 4s for stars. Without a token: 0.22s tour panel, 0.35s space colour cross-fade. A toast stays 2.2s (`TOAST_MS`).
 
-With Reduce Motion on, every page stops animating except the loading spinner and the progress bar.
+With Reduce Motion on, every page stops animating except the loading spinner, the progress bar and the welcome's fade.
 
 ## Icons
 
