@@ -46,8 +46,14 @@ Set a space to **Act**, connect Claude Code, and ask it in plain words. Some pro
 | `navigate` | Act | A URL, back, forward or reload |
 | `click`, `type`, `press_key`, `scroll` | Act | Input by `ref` (or a point), through the DevTools protocol. A tab the app acts in is selected first if no window shows it, so the user sees what happens (and a hidden page may not take input); keyboard focus stays with the user. `press_key` takes Enter, Tab, Escape, the arrows and a few more, never a shortcut |
 | `write_bend` | Act | Makes a Bend for the Act spaces, or changes one whose spaces are all Act |
+| `search_archive` | Read | Tabs closed or archived from a space set to Read or Act (the archive knows each tab's space) |
+| `select_tab` | Act | Shows a tab in the user's window, switching to its space |
+| `close_tab` | Act | Closes a Today tab into the archive. Pinned tabs are the user's: refused |
+| `pin_tab` | Act | Pins a Today tab or unpins a pinned one |
+| `move_tab` | Act | Moves a tab to another Act space of the same profile (another profile is signed in to other accounts) |
+| `split` | Act | Two tabs of one space side by side, or a tab out of its split |
 
-It can't close tabs, run JavaScript, change settings, or see favorites (they show in every space of a profile, so no one space speaks for them), incognito windows, cookies, saved passwords or files. A password a page shows as text is part of the page, like anything else it shows. The tabs it opens are Today tabs and archive like any other.
+It can't close pinned tabs, run JavaScript, change settings, or see favorites (they show in every space of a profile, so no one space speaks for them), incognito windows, cookies, saved passwords or files. A password a page shows as text is part of the page, like anything else it shows. The tabs it opens are Today tabs and archive like any other.
 
 ## When it asks first
 
@@ -64,6 +70,16 @@ The question covers the page area, dimmed, with the app waiting until it is answ
 How: YARC holds the requests of a tab the app acts in (the DevTools protocol's request interception, on that tab only) and checks those in the second after the app's input, and all of a page's requests once the app has typed into it. A tab or window such a page opens then (a link or form with `target=_blank`, `window.open`) opens as a Today tab whose requests are held from the first one, like the app's own `open_tab`; it loses `window.opener`, and a pinned tab's link to another site opens in the tab rather than in Peek. A site is the exact host: allowing `alice.github.io` doesn't allow `bob.github.io`, nor `example.com` `www.example.com`.
 
 What this can't catch: once the app types something into a page, that page's own scripts can read it and send it however they like, an image request included, and no check on requests stops all of those. The question that holds is the one before the app goes to a new site after reading: only send an app to sites you trust with what it has read. Not caught either: anything the app passes to its other tools outside YARC (its own permissions cover those).
+
+## The assistant
+
+YARC has its own assistant in a panel right of the page (*Show / Hide Assistant*, ⇧⌘E / Ctrl+Shift+E), for people who don't run an AI app. It uses the user's own model, set in **Settings → AI Apps → Assistant**: the Claude API with a key from the Claude Console (default model `claude-opus-5-5`), or any OpenAI-compatible server by its address (OpenAI, or Ollama and LM Studio on this computer, where no key is needed).
+
+- It calls the same tools, through the same checks: the spaces' levels, Pause and Tell, and every question above. The bar names it *YARC Assistant*, and Stop stops it too. It works without *Let AI apps use YARC*: nothing listens for it.
+- The key is a file per provider in YARC's app data folder, readable only by the user (`assistant-key-anthropic`, `assistant-key-openai`), never in `state.json`, and goes only to that provider's server: Anthropic's own host, or the address in Settings when it is https (http only on this computer).
+- What it reads goes to the model's server with the conversation. Pages are fenced as for any AI app.
+- One conversation for every window, kept until YARC quits or *New conversation*. Another provider, model or server starts it again (the formats differ). A reply is one request, no streaming; a turn stops after 40 tool calls.
+- With the Claude API, a model that declines is retried on another by the API itself (`fallbacks: "default"`) where the model takes it. An OpenAI-compatible model can't be shown screenshots: its tool results carry only text.
 
 ## Bends
 
@@ -109,4 +125,4 @@ Found in review and left as they are for now:
 
 ## Code
 
-`net/agent-server.ts` (HTTP, token, JSON-RPC: a tools-only server written by hand, no SDK), `features/agent.ts` (sessions, pause, notes, the bar), `features/agent-tools.ts` and `agent-bends.ts` (the tools), `features/agent-approvals.ts` (what was allowed, the questions), `src/shared/agent.ts` (who may do what, when to ask, compacting a page), `core/page-devtools.ts` (reading a page) and `core/page-control.ts` (input and the request guard) through the DevTools protocol, `core/agent-bar-view.ts` (the bar). The level is `Space.agentAccess`, not synced: it is each computer's choice.
+`net/agent-server.ts` (HTTP, token, JSON-RPC: a tools-only server written by hand, no SDK), `features/agent.ts` (sessions, pause, notes, the bar), `features/agent-tools.ts` and `agent-bends.ts` (the tools), `features/agent-approvals.ts` (what was allowed, the questions), `src/shared/agent.ts` (who may do what, when to ask, compacting a page), `core/page-devtools.ts` (reading a page) and `core/page-control.ts` (input and the request guard) through the DevTools protocol, `core/agent-bar-view.ts` (the bar), `features/agent-organise.ts` (tabs: select, close, pin, move, split, the archive). The assistant: `features/assistant.ts` (the conversation and its loop), `src/shared/assistant.ts` (both APIs' formats, where a key may go, the panel's place), `net/outbound.ts` `askModel` (its one request), `core/assistant-view.ts` (the panel). The level is `Space.agentAccess`, not synced: it is each computer's choice.

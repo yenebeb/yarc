@@ -1,6 +1,7 @@
 import { app, clipboard, Notification, type PostBody, type WebContents } from 'electron'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { ASSISTANT_CLIENT } from '../../shared/assistant'
 import { AGENT_ACTIVE_MS, AGENT_INSTRUCTIONS, noteBlocks, readableItem, type AgentBarOp, type AgentBarState, type AgentNote, type AgentPick } from '../../shared/agent'
 import { findItem } from '../../shared/tree'
 import type { AgentConnect, ID } from '../../shared/types'
@@ -9,6 +10,7 @@ import { AgentServer, readOrCreateToken, type AgentContent, type AgentTool } fro
 import type { Browser } from '../browser'
 import { AgentApprovals } from './agent-approvals'
 import { AGENT_TOOLS, AgentTools } from './agent-tools'
+import { Assistant } from './assistant'
 
 export class Agent {
   private server: AgentServer | undefined
@@ -29,11 +31,14 @@ export class Agent {
   private serving = 0
   private readonly notes: AgentNote[] = []
   private readonly browser: Browser
+  readonly assistant: Assistant
+  private assistantCalled = 0
 
   /** Never on at launch: the user turns AI apps on for each run of YARC, so a forgotten switch doesn't leave the door open. */
   constructor(browser: Browser) {
     this.browser = browser
     this.toolbox = new AgentTools(browser, this.approvals)
+    this.assistant = new Assistant(browser, this, () => browser.assistantChanged())
     browser.state.settings.agentControl = false
   }
 
@@ -91,6 +96,8 @@ export class Agent {
   }
 
   stop(): void {
+    this.assistant.stop()
+    this.assistantCalled = 0
     this.notes.length = 0
     this.setPaused(false)
     this.browser.state.settings.agentControl = false
@@ -105,7 +112,8 @@ export class Agent {
 
   clients(): string[] {
     const now = Date.now()
-    return [...new Set([...(this.server?.sessions.values() ?? [])].filter((session) => now - session.lastCall < AGENT_ACTIVE_MS).map((session) => session.client))]
+    const inside = this.assistantAtWork() ? [ASSISTANT_CLIENT] : []
+    return [...new Set([...[...(this.server?.sessions.values() ?? [])].filter((session) => now - session.lastCall < AGENT_ACTIVE_MS).map((session) => session.client), ...inside])]
   }
 
   connect(): AgentConnect {
@@ -158,7 +166,7 @@ export class Agent {
   }
 
   barState(): AgentBarState | undefined {
-    if (!this.browser.state.settings.agentControl) return undefined
+    if (!this.browser.state.settings.agentControl && !this.assistantAtWork()) return undefined
     const state = { clients: this.clients(), paused: this.paused, notes: this.notes.length, approval: this.approvals.current }
     return state.clients.length || state.paused || state.notes || state.approval ? state : undefined
   }
@@ -181,6 +189,17 @@ export class Agent {
     const notes = this.notes.splice(0).map((note) => (note.itemId && !readableItem(this.browser.state, note.itemId) ? { text: note.text, itemId: '', url: '' } : note))
     this.browser.emitSoon()
     return [...noteBlocks(notes, waited, randomUUID()).map((text): AgentContent => ({ type: 'text', text })), ...content]
+  }
+
+  private assistantAtWork(): boolean {
+    return this.assistant.busy || Date.now() - this.assistantCalled < AGENT_ACTIVE_MS
+  }
+
+  /** The built-in assistant's calls: the same checks, without the MCP server. */
+  callInside(name: string, args: Record<string, unknown>, waiting: () => boolean): Promise<AgentContent[]> {
+    this.assistantCalled = Date.now()
+    this.sessionsChanged()
+    return this.call(name, args, ASSISTANT_CLIENT, waiting)
   }
 
   setPaused(paused: boolean): void {

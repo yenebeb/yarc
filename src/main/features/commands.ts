@@ -39,6 +39,7 @@ const COMMAND_ACTIONS: Partial<Record<CommandId, Action>> = {
   trafficControl: { type: 'overlay', mode: { kind: 'settings', section: 'traffic' } },
   historySync: { type: 'overlay', mode: { kind: 'settings', section: 'sync' } },
   agentSettings: { type: 'overlay', mode: { kind: 'settings', section: 'agents' } },
+  assistant: { type: 'toggleAssistant' },
   newSpace: { type: 'overlay', mode: { kind: 'space-editor' } },
   tour: { type: 'startTour' },
   toggleSidebar: { type: 'toggleSidebar' },
@@ -504,6 +505,10 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
       return browser.agent?.newToken()
     case 'agentCopyCommand':
       return browser.agent?.copyCommand()
+    case 'assistantKey':
+      return browser.agent?.assistant.setKey(String(action.key ?? ''))
+    case 'toggleAssistant':
+      return browser.toggleAssistant()
     case 'agentNote':
       browser.setOverlay({ kind: 'none' }, false)
       return browser.agent?.addNote(String(action.itemId), String(action.text), action.pick)

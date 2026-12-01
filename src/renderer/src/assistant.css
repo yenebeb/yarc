@@ -1,0 +1,106 @@
+body.page-assistant,
+body.page-assistant #root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+.assistant {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  color: var(--text);
+  border-radius: var(--radius-md);
+  font-size: var(--type-md);
+  overflow: hidden;
+}
+
+.assistant-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px 10px 12px;
+  border-bottom: 1px solid var(--panel-line);
+}
+
+.assistant-head strong {
+  flex: 1;
+}
+
+.assistant-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+}
+
+.assistant-icon:hover {
+  background: var(--hover);
+}
+
+.assistant-lines {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+
+.assistant-hint {
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
+.assistant-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  user-select: text;
+}
+
+.assistant-line.user {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 6px 10px;
+  border-radius: var(--radius-lg);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.assistant-line.step {
+  color: var(--text-3);
+  font-size: var(--type-sm);
+}
+
+.assistant-line.error {
+  color: var(--danger);
+}
+
+.assistant-missing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px 8px;
+  color: var(--text-2);
+}
+
+.assistant-compose {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 12px 12px;
+  border-top: 1px solid var(--panel-line);
+}
+
+.assistant-compose textarea {
+  flex: 1;
+  resize: none;
+  font: inherit;
+}

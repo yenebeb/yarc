@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { agentTabs, approvalNeeded, siteOf, findInPage, historyReadable, noteBlocks, pageText, pageTree, readableItem, untrusted, type AxNode } from '../../src/shared/agent.ts'
+import { agentTabs, approvalNeeded, siteOf, findInPage, historyReadable, readableArchive, noteBlocks, pageText, pageTree, readableItem, untrusted, type AxNode } from '../../src/shared/agent.ts'
 import { refusal } from '../../src/main/net/agent-server.ts'
 import type { PersistedState, Space } from '../../src/shared/types.ts'
 
@@ -30,6 +30,12 @@ test('only tabs of a readable space are reachable, never favorites', () => {
       ['read-today', 'today', undefined]
     ]
   )
+})
+
+test('the archive shows only what was closed in a readable space', () => {
+  const archived = (spaceId: string) => ({ id: `${spaceId}-gone`, url: 'https://example.com/', title: '', spaceId, archivedAt: 0 })
+  const withArchive = { ...state, archive: [archived('read'), archived('none'), archived('deleted')] } as unknown as PersistedState
+  assert.deepEqual(readableArchive(withArchive).map((entry) => entry.spaceId), ['read'])
 })
 
 test("history is offered only for a profile whose every space is readable", () => {

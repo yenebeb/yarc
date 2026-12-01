@@ -8,6 +8,7 @@ import { objectSchema, type AgentContent, type AgentTool } from '../net/agent-se
 import type { Browser } from '../browser'
 import type { AgentApprovals } from './agent-approvals'
 import { AgentBends, BEND_TOOLS } from './agent-bends'
+import { AgentOrganise, ORGANISE_TOOLS } from './agent-organise'
 
 const LOAD_WAIT_MS = 15_000
 const SETTLE_MS = 400
@@ -51,6 +52,7 @@ export const AGENT_TOOLS: AgentTool[] = [
     description: 'Waits until the tab stops loading and, if given, its text contains `text`. At most 30 s.',
     inputSchema: objectSchema({ ...tabId, text: { type: 'string' }, timeout_ms: { type: 'number' } }, ['tab_id'])
   },
+  ...ORGANISE_TOOLS,
   ...BEND_TOOLS
 ]
 
@@ -89,11 +91,13 @@ export class AgentTools {
   private readonly approvals: AgentApprovals
   private readonly touched = new Map<ID, number>()
   private readonly bends: AgentBends
+  private readonly organise: AgentOrganise
 
   constructor(browser: Browser, approvals: AgentApprovals) {
     this.browser = browser
     this.approvals = approvals
     this.bends = new AgentBends(browser)
+    this.organise = new AgentOrganise(browser)
   }
 
   actedOn(id: ID): boolean {
@@ -102,7 +106,8 @@ export class AgentTools {
 
   /** `live`: the call's app still waits and AI apps are still on; checked again after every wait, before anything happens in a page. */
   async run(name: string, args: Record<string, unknown>, client: string, live: () => boolean = () => true): Promise<AgentContent[]> {
-    const result = BEND_TOOLS.some((tool) => tool.name === name) ? this.bends.run(name, args) : ACTS.includes(name) ? await this.act(name, args, client, live) : await this.read(name, args, live)
+    const has = (tools: AgentTool[]) => tools.some((tool) => tool.name === name)
+    const result = has(BEND_TOOLS) ? this.bends.run(name, args) : has(ORGANISE_TOOLS) ? this.organise.run(name, args) : ACTS.includes(name) ? await this.act(name, args, client, live) : await this.read(name, args, live)
     if (name !== 'list_spaces') this.approvals.read()
     return result
   }
