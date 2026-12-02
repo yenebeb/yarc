@@ -12,6 +12,9 @@ import { AgentApprovals } from './agent-approvals'
 import { AGENT_TOOLS, AgentTools } from './agent-tools'
 import { Assistant } from './assistant'
 
+/** The built-in assistant's name decides where its questions are asked, so no AI app can take it. */
+const appName = (client: string) => (client === ASSISTANT_CLIENT ? 'An AI app' : client)
+
 export class Agent {
   private server: AgentServer | undefined
   private serverPort = 0
@@ -114,7 +117,7 @@ export class Agent {
   clients(): string[] {
     const now = Date.now()
     const inside = this.assistantAtWork() ? [ASSISTANT_CLIENT] : []
-    return [...new Set([...[...(this.server?.sessions.values() ?? [])].filter((session) => now - session.lastCall < AGENT_ACTIVE_MS).map((session) => session.client), ...inside])]
+    return [...new Set([...[...(this.server?.sessions.values() ?? [])].filter((session) => now - session.lastCall < AGENT_ACTIVE_MS).map((session) => appName(session.client)), ...inside])]
   }
 
   connect(): AgentConnect {
@@ -179,8 +182,12 @@ export class Agent {
     if (op.kind === 'tell') return from === this.browser ? this.openNote() : from.toast('AI apps can’t see incognito windows')
   }
 
+  call(name: string, args: Record<string, unknown>, client: string, clientWaiting: () => boolean): Promise<AgentContent[]> {
+    return this.run(name, args, appName(client), clientWaiting)
+  }
+
   /** `stopped`: the caller gave up, so a call held by Pause ends without waiting for Resume. */
-  async call(name: string, args: Record<string, unknown>, client: string, clientWaiting: () => boolean, stopped?: AbortSignal): Promise<AgentContent[]> {
+  private async run(name: string, args: Record<string, unknown>, client: string, clientWaiting: () => boolean, stopped?: AbortSignal): Promise<AgentContent[]> {
     const waited = this.paused
     const servedBy = this.serving
     while (this.paused && !stopped?.aborted)
@@ -195,6 +202,10 @@ export class Agent {
     const notes = this.notes.splice(0).map((note) => (note.itemId && !readableItem(this.browser.state, note.itemId) ? { text: note.text, itemId: '', url: '' } : note))
     this.browser.emitSoon()
     return [...noteBlocks(notes, waited, randomUUID()).map((text): AgentContent => ({ type: 'text', text })), ...content]
+  }
+
+  assistantStopped(): void {
+    this.approvals.withdraw(ASSISTANT_CLIENT)
   }
 
   assistantApproval(): AgentApproval | undefined {
@@ -218,7 +229,7 @@ export class Agent {
   callInside(name: string, args: Record<string, unknown>, stopped: AbortSignal): Promise<AgentContent[]> {
     this.assistantCalled = Date.now()
     this.sessionsChanged()
-    return this.call(name, args, ASSISTANT_CLIENT, () => !stopped.aborted, stopped)
+    return this.run(name, args, ASSISTANT_CLIENT, () => !stopped.aborted, stopped)
   }
 
   setPaused(paused: boolean): void {

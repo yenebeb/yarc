@@ -98,6 +98,8 @@ class WindowSession {
   sidebarRevealHide: ReturnType<typeof setTimeout> | undefined
   fullscreenTab: LiveTab | undefined
   assistantOpen = false
+  /** Open, and wide enough to be seen: a narrow page area leaves it no width. */
+  assistantShown = false
   switcher: { order: ID[]; index: number } | undefined
   layout: AppState['layout'] = { content: { x: 0, y: 0, width: 0, height: 0 }, views: [] }
 
@@ -668,9 +670,8 @@ export class Browser implements TabHost {
       const { content } = window.layout
       const agent = (this.main ?? this).agent
       const bar = agent?.barState()
-      // A fullscreen page hides the panel: its questions go back to the bar.
-      const panelShown = window.assistantOpen && !window.fullscreenTab
-      window.main.agentBar?.show(panelShown ? agent?.barBeside(bar) : bar, content)
+      // A fullscreen page or a narrow window hides the panel: its questions go back to the bar.
+      window.main.agentBar?.show(window.assistantShown ? agent?.barBeside(bar) : bar, content)
       const mode = window.main.overlayMode
       if (mode.kind !== 'none') window.main.sendToOverlay(IPC.state, this.withPanelData(window, snap, mode))
     }
@@ -859,6 +860,7 @@ export class Browser implements TabHost {
     const beside = this.cur.assistantOpen && !fullscreen && mainWindow.assistant ? assistantLayout(whole) : undefined
     const content = beside?.page ?? whole
     const panel = beside && mainWindow.assistant ? [{ view: mainWindow.assistant.view, rect: beside.panel }] : []
+    this.cur.assistantShown = !!beside && beside.panel.width > 0
     this.syncTrafficLights()
     mainWindow.setAppearance(appearanceOf(this.space))
     const views: AppState['layout']['views'] = []
@@ -934,7 +936,11 @@ export class Browser implements TabHost {
 
   assistantChanged(): void {
     const state = this.agent?.assistant.state
-    if (state) for (const window of this.wins) if (window.open) window.main.assistant?.show(state)
+    if (!state) return
+    for (const window of this.wins) {
+      const asking = window.open && window.main.assistant?.show(state)
+      if (asking && window.assistantShown && window.main.overlayMode.kind === 'none') window.main.assistant?.focus()
+    }
   }
 
   private waitsForPage(window: WindowSession): boolean {

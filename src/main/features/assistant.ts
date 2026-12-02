@@ -123,6 +123,7 @@ export class Assistant {
   stop(): void {
     this.queued = []
     this.running?.abort()
+    this.agent.assistantStopped()
   }
 
   private say(line: AssistantLine): void {
@@ -155,6 +156,10 @@ export class Assistant {
     const api = MODEL_APIS[provider]
     const endpoint = modelEndpoint(provider, baseUrl)!
     const key = this.key(provider)
+    const sameSetup = () => {
+      const now = this.browser.state.settings
+      return now.assistantProvider === provider && now.assistantModel === model && now.assistantBaseUrl === baseUrl && this.key(provider) === key
+    }
     // A conversation is in one API's format; another provider or model starts it again.
     if (this.historyFor !== `${provider} ${model} ${baseUrl}`) this.history = []
     this.historyFor = `${provider} ${model} ${baseUrl}`
@@ -171,6 +176,7 @@ export class Assistant {
     let callsLeft = MAX_TOOL_CALLS
     try {
       while (!running.signal.aborted) {
+        if (!sameSetup()) throw new Error('The assistant’s setup changed, so it stopped. Ask again.')
         const collector = api.collector()
         const answer: AssistantLine = { kind: 'assistant', text: '', live: true }
         const signal = AbortSignal.any([running.signal, AbortSignal.timeout(REPLY_WAIT_MS)])
@@ -193,15 +199,17 @@ export class Assistant {
         const steps = this.stepsLine(current)
         const results: ToolResult[] = []
         for (const call of turn.calls) {
-          results.push(callsLeft > 0 ? await this.use(call, steps, running.signal) : { id: call.id, content: [{ type: 'text', text: `Not run: ${MAX_TOOL_CALLS} tool calls in one turn is the limit.` }], isError: true })
+          const notRun = turn.cutOff ? 'the reply was cut off, so its arguments may be incomplete' : callsLeft <= 0 ? `${MAX_TOOL_CALLS} tool calls in one turn is the limit` : ''
+          results.push(notRun ? { id: call.id, content: [{ type: 'text', text: `Not run: ${notRun}.` }], isError: true } : await this.use(call, steps, running.signal))
           callsLeft--
         }
         history.push(...api.results(results))
+        if (turn.cutOff) break
         if (callsLeft <= 0) {
           say({ kind: 'error', text: `Stopped after ${MAX_TOOL_CALLS} tool calls. Ask again to go on.` })
           break
         }
-        if (this.queued.length && current()) history.push(api.userMessage(this.queued.splice(0).join('\n\n')))
+        if (this.queued.length && current() && !running.signal.aborted) history.push(api.userMessage(this.queued.splice(0).join('\n\n')))
       }
     } catch (err) {
       if (!running.signal.aborted) say({ kind: 'error', text: err instanceof Error ? err.message : String(err) })
@@ -211,7 +219,10 @@ export class Assistant {
       this.changed()
     }
     const next = this.queued.splice(0).join('\n\n')
-    if (next && !this.missing()) void this.turn(next, true)
+    if (!next) return
+    const missing = this.missing()
+    if (missing) this.say({ kind: 'error', text: missing })
+    else void this.turn(next, true)
   }
 
   /** Steps in a row, with no answer between them, show as one group. */

@@ -44,13 +44,14 @@ export class AssistantView {
     this.view.webContents.focus()
   }
 
-  show(state: AssistantState): void {
+  /** Says whether it brings a new question. */
+  show(state: AssistantState): boolean {
     const asking = !!state.approval && state.approval.id !== this.state?.approval?.id
     if (asking) this.approvalShownAt = Date.now()
     this.state = state
-    if (asking && this.created) this.focus()
     const wc = this.created?.webContents
     if (this.ready && wc && !wc.isDestroyed()) wc.send(IPC.assistant, state)
+    return asking
   }
 
   private op(op: AssistantOp): void {

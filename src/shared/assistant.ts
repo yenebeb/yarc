@@ -101,6 +101,8 @@ export interface ModelTurn {
   calls: ToolCall[]
   /** Why the model stopped, when it isn't the end of its turn or a tool call. */
   problem?: string
+  /** It hit its length limit: a tool call's arguments may be missing their end. */
+  cutOff?: boolean
   /** The reply as the API gave it, appended to the history unchanged. */
   message: unknown
 }
@@ -148,6 +150,7 @@ const anthropic: ModelApi = {
       text: blocks.filter((block) => block.type === 'text').map((block) => String(block.text)).join('\n'),
       calls: blocks.filter((block) => block.type === 'tool_use').map((block) => ({ id: String(block.id), name: String(block.name), args: (block.input ?? {}) as Record<string, unknown> })),
       problem: stop === 'refusal' ? 'The model declined.' : stop === 'max_tokens' ? 'The reply was cut off at its length limit.' : undefined,
+      cutOff: stop === 'max_tokens',
       message: { role: 'assistant', content }
     }
   },
@@ -212,7 +215,8 @@ const openai: ModelApi = {
     const choice = ((json as Json).choices ?? [])[0] ?? {}
     const message = (choice.message ?? { role: 'assistant', content: '' }) as Json
     const calls = ((message.tool_calls ?? []) as Json[]).map((call) => ({ id: String(call.id), name: String(call.function?.name), args: parseArgs(call.function?.arguments) }))
-    return { text: String(message.content ?? ''), calls, problem: choice.finish_reason === 'length' ? 'The reply was cut off at its length limit.' : undefined, message }
+    const cutOff = choice.finish_reason === 'length'
+    return { text: String(message.content ?? ''), calls, problem: cutOff ? 'The reply was cut off at its length limit.' : undefined, cutOff, message }
   },
   collector: () => {
     let content = ''
