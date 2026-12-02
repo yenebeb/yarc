@@ -89,7 +89,7 @@ jobs:
     uses: ./.github/workflows/e2e.yml
     with:
       os: macos-latest
-      shards: '["1/3", "2/3", "3/3"]'
+      shards: '["1/2", "2/2"]'
   # One check per OS under the name the branch ruleset requires: it passes only when every part of that OS passed.
   e2e-ubuntu-result:
     name: e2e (ubuntu-latest)
