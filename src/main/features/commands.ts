@@ -485,6 +485,15 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
       return
     case 'extensionPin':
       return browser.setExtensionPin(action.profileId, action.extensionId, action.pinned)
+    case 'adblockPopover': {
+      if (!tab) return
+      const origin = browser.sidebarOrigin(browser.window.win) ?? { x: 0, y: 0 }
+      return browser.setOverlay({ kind: 'adblock', itemId: tab.itemId, anchor: { ...action.anchor, x: action.anchor.x + origin.x, y: action.anchor.y + origin.y } })
+    }
+    case 'adblockOff':
+      browser.setOverlay({ kind: 'none' }, false)
+      changeSettings(browser, { adblock: false })
+      return browser.toast('Ad blocking is off. Turn it back on in Settings.')
     case 'extensionsPopover': {
       const origin = browser.sidebarOrigin(browser.window.win) ?? { x: 0, y: 0 }
       return browser.setOverlay({ kind: 'extensions', profileId: action.profileId, anchor: { ...action.anchor, x: action.anchor.x + origin.x, y: action.anchor.y + origin.y } })
