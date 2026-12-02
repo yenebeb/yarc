@@ -43,6 +43,14 @@ test('an OpenAI-compatible reply gives its calls with parsed arguments, and resu
   assert.deepEqual(api.headers(''), { 'content-type': 'application/json' })
 })
 
+test('a reply cut off at its length limit says so, from either API, so its calls aren’t run', () => {
+  const claude = MODEL_APIS.anthropic.reply({ content: [{ type: 'tool_use', id: 'c1', name: 'close_tab', input: {} }], stop_reason: 'max_tokens' })
+  const openai = MODEL_APIS.openai.reply({ choices: [{ message: { role: 'assistant', tool_calls: [{ id: 'c1', function: { name: 'close_tab', arguments: '{"tab_' } }] }, finish_reason: 'length' }] })
+  assert.equal(claude.cutOff, true)
+  assert.equal(openai.cutOff, true)
+  assert.equal(MODEL_APIS.openai.reply({ choices: [{ message: { role: 'assistant', content: 'done' }, finish_reason: 'stop' }] }).cutOff, false)
+})
+
 test('the panel keeps the page at least its minimum width', () => {
   const { page, panel } = assistantLayout({ x: 200, y: 10, width: 1000, height: 600 })
   assert.equal(panel.x + panel.width, 1200)
