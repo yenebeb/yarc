@@ -89,7 +89,7 @@ export function Sidebar({ state, floating }: { state: AppState; floating?: boole
       <div className="urlbar" onClick={() => void arc.dispatch({ type: 'command', id: 'editUrl' })} title={url}>
         <Icon name={!url ? 'search' : url.startsWith('https:') ? 'lock' : 'globe'} size={13} />
         <span className={cx('host', !url && 'placeholder')}>{url ? displayHost(url) : 'Search or Enter URL…'}</span>
-        {live && state.settings.adblock && /^https?:/.test(live.url) ? (
+        {live && state.adblockOn && /^https?:/.test(live.url) ? (
           <button
             className={cx('icon-btn shield', !live.shielded && 'off')}
             title={live.shielded ? `${live.blocked} ads & trackers blocked` : 'Ads allowed on this site'}

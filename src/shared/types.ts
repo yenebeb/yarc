@@ -297,6 +297,8 @@ export interface AppState extends PersistedState {
   sitePermissions: Record<ID, SitePermissionRow[]>
   /** Only while the shield's popover is open: what was blocked on its tab's page, most first. */
   blockedHosts: { host: string; count: number }[]
+  /** The blocker every window shares; an incognito window's settings are a copy. */
+  adblockOn: boolean
   /** Only on the tour's and the welcome's import step; undefined while still looking. */
   importChoices?: ImportChoice[]
   /** Only while the welcome shows: what its import brought, and which app opens links. */

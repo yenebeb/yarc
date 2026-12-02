@@ -8,10 +8,11 @@ const EDGE = 8
 export function Popover({ anchor, width, sidebarRight, close, children }: { anchor: Rect; width: number; sidebarRight: boolean; close: () => void; children: ReactNode }) {
   const wanted = sidebarRight ? anchor.x + anchor.width - width : anchor.x
   const left = Math.max(EDGE, Math.min(wanted, window.innerWidth - width - EDGE))
+  const top = anchor.y + anchor.height + GAP
   return (
     <>
       <div className="scrim clear" onMouseDown={close} />
-      <div className="popover" style={{ left, top: anchor.y + anchor.height + GAP, width }}>
+      <div className="popover" style={{ left, top, width, maxHeight: window.innerHeight - top - EDGE }}>
         {children}
       </div>
     </>

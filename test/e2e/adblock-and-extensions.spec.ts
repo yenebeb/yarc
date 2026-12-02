@@ -77,6 +77,22 @@ test('the shield’s popover lists what was blocked and turns blocking off every
   await dispatch({ type: 'settings', patch: { adblock: true } })
 })
 
+test('the shield in Peek allows ads on the Peek’s site with one click and leaves Peek open', async () => {
+  await expect.poll(adblockReady).toBe(true)
+  await openTab('/peek-owner')
+  await app.evaluate((_electron, url) => {
+    const browser = (globalThis as any).arcBrowser
+    browser.openPeek(browser.space.profileId, url)
+  }, `${base}/peeked`)
+  await expect.poll(async () => (await state()).peek?.loading).toBe(false)
+
+  await dispatch({ type: 'adblockPopover', anchor: { x: 10, y: 10, width: 28, height: 24 } })
+
+  await expect.poll(async () => (await state()).settings.adblockAllowlist).toContain('127.0.0.1')
+  expect((await state()).peek?.url).toBe(`${base}/peeked`)
+  expect(await overlayKind()).toBe('peek')
+})
+
 // Shaped like Ghostery's: helpers declared at top level, keeping state on the function, wrapping Function.prototype.toString.
 const SCRIPTLET = `class Helper {}
 function wrapToString() {

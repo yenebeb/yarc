@@ -634,6 +634,7 @@ export class Browser implements TabHost {
       archive: [],
       sitePermissions: {},
       blockedHosts: [],
+      adblockOn: this.adblock.enabled,
       media: this.media.snapshot(),
       historySync: (this.main ?? this).historySync?.status ?? { state: 'off', drives: [], icloud: false },
       agentClients: this.agent?.clients() ?? [],
