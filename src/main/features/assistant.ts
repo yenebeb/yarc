@@ -199,7 +199,13 @@ export class Assistant {
         const steps = this.stepsLine(current)
         const results: ToolResult[] = []
         for (const call of turn.calls) {
-          const notRun = turn.cutOff ? 'the reply was cut off, so its arguments may be incomplete' : callsLeft <= 0 ? `${MAX_TOOL_CALLS} tool calls in one turn is the limit` : ''
+          const notRun = turn.cutOff
+            ? 'the reply was cut off, so its arguments may be incomplete'
+            : callsLeft <= 0
+              ? `${MAX_TOOL_CALLS} tool calls in one turn is the limit`
+              : !sameSetup()
+                ? 'the assistant’s setup changed'
+                : ''
           results.push(notRun ? { id: call.id, content: [{ type: 'text', text: `Not run: ${notRun}.` }], isError: true } : await this.use(call, steps, running.signal))
           callsLeft--
         }
@@ -209,7 +215,7 @@ export class Assistant {
           say({ kind: 'error', text: `Stopped after ${MAX_TOOL_CALLS} tool calls. Ask again to go on.` })
           break
         }
-        if (this.queued.length && current() && !running.signal.aborted) history.push(api.userMessage(this.queued.splice(0).join('\n\n')))
+        if (this.queued.length && current() && !running.signal.aborted && sameSetup()) history.push(api.userMessage(this.queued.splice(0).join('\n\n')))
       }
     } catch (err) {
       if (!running.signal.aborted) say({ kind: 'error', text: err instanceof Error ? err.message : String(err) })
