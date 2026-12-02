@@ -3,6 +3,8 @@
 import { ElectronBlocker } from '@ghostery/adblocker-electron'
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import type { ChildProcess } from 'node:child_process'
+import { once } from 'node:events'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -19,7 +21,7 @@ export const hits: string[] = []
 let server: Server
 let feedPosts: string[] = []
 const downloads = new Map<string, string>()
-const launchedApps: ElectronApplication[] = []
+const appProcesses: ChildProcess[] = []
 const profileFolders: string[] = []
 
 export const serveDownload = (name: string, body: string) => downloads.set(`/${name}`, body)
@@ -113,15 +115,18 @@ async function launch(env: Record<string, string> = {}, profileFolder = userData
   })
   mark('electron.launch')
   runEvaluateOnTheEventLoop(launched)
-  launchedApps.push(launched)
+  appProcesses.push(launched.process())
   keepOutputOf(launched)
   await launched.firstWindow()
   mark('firstWindow')
-  await expect.poll(() => launched.evaluate(() => !!(globalThis as { arcBrowser?: unknown }).arcBrowser)).toBe(true)
   mark('arcBrowser')
   // The window shows on ready-to-show, and Chromium then sends a mouse move at the real cursor, which can end a test's drag or hover.
-  await expect.poll(() => launched.evaluate(() => (globalThis as any).arcBrowser.window.win.isVisible()), { message: 'the window has shown' }).toBe(true)
+  await expect
+    .poll(() => launched.evaluate(() => !!(globalThis as any).arcBrowser?.window.win.isVisible()), { message: 'the window has shown', intervals: [10] })
+    .toBe(true)
   mark('shown')
+  const inApp = await launched.evaluate(() => (globalThis as any).startupMarks)
+  console.log(`[timing] app ${Object.entries(inApp ?? {}).map(([name, at]) => `${name}=${at}`).join(' ')}`)
   console.log(`[timing] launch ${timing.slice(1).map(([name, at], index) => `${name}=${Math.round(at - timing[index][1])}`).join(' ')} total=${Math.round(performance.now() - timing[0][1])}`)
   return launched
 }
@@ -177,9 +182,17 @@ async function whereTheAppIs(): Promise<string> {
   return Promise.race([asked, new Promise<string>((_resolve, reject) => setTimeout(() => reject(new Error('no answer in 5 s')), 5000))])
 }
 
+// The profile is thrown away, so nothing the app would save while quitting matters, and quitting costs up to a second on CI.
+async function endProcess(appProcess: ChildProcess): Promise<void> {
+  if (appProcess.exitCode !== null || appProcess.signalCode !== null) return
+  const exited = once(appProcess, 'exit')
+  appProcess.kill('SIGKILL')
+  await exited
+}
+
 async function closeEverything(): Promise<void> {
   const closing = performance.now()
-  await Promise.all(launchedApps.splice(0).map((launched) => launched.close().catch(() => undefined)))
+  await Promise.all(appProcesses.splice(0).map(endProcess))
   const removing = performance.now()
   // Windows can hold a file in a just-closed profile for a moment; a folder left behind in the temp dir harms nothing.
   for (const dir of profileFolders.splice(0))
