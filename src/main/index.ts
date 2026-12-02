@@ -13,8 +13,6 @@ import { Profiles } from './core/profiles'
 import { registerUiScheme, serveUi } from './core/ui-origin'
 import { browserUserAgent, userAgentFor } from './core/useragent'
 
-const startupMarks: Record<string, number> = ((globalThis as any).startupMarks = { module: Math.round(performance.now()) })
-const markStartup = (name: string) => (startupMarks[name] = Math.round(performance.now()))
 // Another program could start YARC with a DevTools port and read every page and cookie.
 if (app.isPackaged && ['remote-debugging-port', 'remote-debugging-pipe'].some((s) => app.commandLine.hasSwitch(s))) {
   console.error('YARC does not allow remote debugging')
@@ -125,23 +123,16 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.whenReady().then(async () => {
-    markStartup('ready')
     Profiles.purgeDeleted()
     serveUi()
     Extensions.prepareUiSession()
-    markStartup('beforeBrowser')
     const b = new Browser()
-    markStartup('constructed')
     await b.restoreSessions()
-    markStartup('restored')
     browser = b
     if (process.env.YARC_TEST) Object.assign(globalThis, { arcBrowser: browser })
     installAppMenu(browser)
     installDockMenu(browser)
     browser.start()
-    markStartup('started')
-    browser.window.win.once('ready-to-show', () => markStartup('readyToShow'))
-    browser.window.win.webContents.once('did-finish-load', () => markStartup('uiLoaded'))
     installJumpList()
     if (pendingUrls.length) for (const url of pendingUrls.splice(0)) browser.openExternalUrl(url)
     else if (pendingTask) runTask(browser, pendingTask)
@@ -153,13 +144,7 @@ if (!app.requestSingleInstanceLock()) {
     })
   })
 
-  app.on('before-quit', () => {
-    const quitting = performance.now()
-    browser?.shutdown()
-    const shutDown = performance.now()
-    app.once('will-quit', () => console.log(`[quit-timing] shutdown=${Math.round(shutDown - quitting)} toWillQuit=${Math.round(performance.now() - quitting)}`))
-    process.once('exit', () => require('node:fs').writeSync(1, `[quit-timing] toExit=${Math.round(performance.now() - quitting)}\n`))
-  })
+  app.on('before-quit', () => browser?.shutdown())
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()
   })

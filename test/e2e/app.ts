@@ -101,8 +101,6 @@ const OFFLINE = '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLU
 async function launch(env: Record<string, string> = {}, profileFolder = userData): Promise<ElectronApplication> {
   // YARC_EXE runs the suite against a packaged app (e.g. release/win-unpacked/YARC.exe).
   const exe = process.env.YARC_EXE
-  const timing: [string, number][] = [['start', performance.now()]]
-  const mark = (name: string) => timing.push([name, performance.now()])
   const screen = await screenOfThisWorker()
   const { WAYLAND_DISPLAY: _onlyX, ...parentEnv } = process.env
   const launched = await electron.launch({
@@ -111,21 +109,13 @@ async function launch(env: Record<string, string> = {}, profileFolder = userData
     chromiumSandbox: true,
     env: { ...(screen ? { ...parentEnv, DISPLAY: screen } : process.env), YARC_USER_DATA: profileFolder, YARC_TEST: '1', ...env }
   })
-  mark('electron.launch')
   runEvaluateOnTheEventLoop(launched)
   launchedApps.push(launched)
   keepOutputOf(launched)
   await launched.firstWindow()
-  mark('firstWindow')
-  mark('arcBrowser')
+  await expect.poll(() => launched.evaluate(() => !!(globalThis as { arcBrowser?: unknown }).arcBrowser)).toBe(true)
   // The window shows on ready-to-show, and Chromium then sends a mouse move at the real cursor, which can end a test's drag or hover.
-  await expect
-    .poll(() => launched.evaluate(() => !!(globalThis as any).arcBrowser?.window.win.isVisible()), { message: 'the window has shown', intervals: [10] })
-    .toBe(true)
-  mark('shown')
-  const inApp = await launched.evaluate(() => (globalThis as any).startupMarks)
-  console.log(`[timing] app ${Object.entries(inApp ?? {}).map(([name, at]) => `${name}=${at}`).join(' ')}`)
-  console.log(`[timing] launch ${timing.slice(1).map(([name, at], index) => `${name}=${Math.round(at - timing[index][1])}`).join(' ')} total=${Math.round(performance.now() - timing[0][1])}`)
+  await expect.poll(() => launched.evaluate(() => (globalThis as any).arcBrowser.window.win.isVisible()), { message: 'the window has shown' }).toBe(true)
   return launched
 }
 
@@ -181,16 +171,12 @@ async function whereTheAppIs(): Promise<string> {
 }
 
 async function closeEverything(): Promise<void> {
-  const closing = performance.now()
   await Promise.all(launchedApps.splice(0).map((launched) => launched.close().catch(() => undefined)))
-  const removing = performance.now()
   // Windows can hold a file in a just-closed profile for a moment; a folder left behind in the temp dir harms nothing.
   for (const dir of profileFolders.splice(0))
     try {
       rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
     } catch {}
-  console.log(appOutput.filter((line) => line.includes('[quit-timing]')).join('\n'))
-  console.log(`[timing] close close=${Math.round(removing - closing)} remove=${Math.round(performance.now() - removing)}`)
 }
 
 /** Gives every test in the calling spec file a new app on a new profile; the file shares one web server. */
