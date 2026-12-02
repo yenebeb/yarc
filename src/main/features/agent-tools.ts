@@ -108,7 +108,7 @@ export class AgentTools {
   async run(name: string, args: Record<string, unknown>, client: string, live: () => boolean = () => true): Promise<AgentContent[]> {
     const has = (tools: AgentTool[]) => tools.some((tool) => tool.name === name)
     const result = has(BEND_TOOLS) ? this.bends.run(name, args) : has(ORGANISE_TOOLS) ? this.organise.run(name, args) : ACTS.includes(name) ? await this.act(name, args, client, live) : await this.read(name, args, live)
-    if (name !== 'list_spaces') this.approvals.read()
+    if (name !== 'list_spaces') this.approvals.read(client)
     return result
   }
 

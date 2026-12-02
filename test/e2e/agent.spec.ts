@@ -611,6 +611,21 @@ test('the assistant asks in its panel before it goes to a new site, and goes now
   expect(hits).not.toContain('/agent-assistant-elsewhere')
 })
 
+test('a site allowed for an AI app connected over MCP still has the assistant ask before it goes there', async () => {
+  const agent = await connectApp()
+  await shareSpace('act')
+  await openTab('/agent-assistant-page')
+  await agent.text('list_tabs')
+  const opened = agent.call('open_tab', { url: `${otherSite()}/agent-assistant-elsewhere` })
+  await expect(await question()).toContainText('wants to go to localhost')
+  await answer('Allow on localhost')
+  expect((await opened).isError).toBeFalsy()
+  const panel = await openAssistant()
+
+  await askAssistant(panel, 'Now open the other site')
+  await expect(panel.getByRole('alertdialog')).toContainText('Go to localhost?')
+})
+
 test('Stop while the assistant waits for the user’s answer takes the question back and goes nowhere', async () => {
   await shareSpace('act')
   await openTab('/agent-assistant-page')

@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { AgentAnswer, AgentBarState } from '../../shared/agent'
-import { ASSISTANT_CLIENT } from '../../shared/assistant'
 import { arc } from './api'
 import { Icon } from './icons'
 import './styles.css'
@@ -76,9 +75,7 @@ function App() {
           <p>
             <strong>{approval.client}</strong> wants to {approval.action}.
           </p>
-          <small>
-            It waits until you answer. Escape denies. Allow on a site and Allow All also count for {approval.client === ASSISTANT_CLIENT ? 'apps connected over MCP' : 'the assistant'}.
-          </small>
+          <small>It waits until you answer. Escape denies.</small>
           <div className="agent-bar-answers">
             <button autoFocus onClick={() => answer('deny')}>
               Deny

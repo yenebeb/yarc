@@ -1,6 +1,6 @@
 import type { WebContents } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { approvalNeeded, siteOf, type AgentAnswer, type AgentApproval, type AgentGrants } from '../../shared/agent'
+import { approvalNeeded, siteOf, type AgentAnswer, type AgentApproval, newAgentRecord, type AgentRecord } from '../../shared/agent'
 import { guardRequests, isGuarded, unguard, type GuardedRequest } from '../core/page-control'
 
 /** Requests this soon after the app's click or keystroke count as the app's. */
@@ -11,9 +11,7 @@ const ANSWER_WAIT_MS = 120_000
 const EVERYTHING_FOR_MS = 30 * 60_000
 
 export class AgentApprovals {
-  private grants: AgentGrants = { sites: new Set(), everythingUntil: 0 }
-  private readonly visited = new Set<string>()
-  private hasRead = false
+  private readonly records = new Map<string, AgentRecord>()
   private readonly asking: { approval: AgentApproval; resolve: (allowed: boolean) => void }[] = []
   private lastInput = new WeakMap<WebContents, number>()
   private readonly guarded = new Set<WebContents>()
@@ -39,8 +37,14 @@ export class AgentApprovals {
     return this.asking[0]?.approval
   }
 
-  read(): void {
-    this.hasRead = true
+  private recordOf(client: string): AgentRecord {
+    const record = this.records.get(client) ?? newAgentRecord()
+    this.records.set(client, record)
+    return record
+  }
+
+  read(client: string): void {
+    this.recordOf(client).hasRead = true
   }
 
   inputSent(page: WebContents): void {
@@ -61,9 +65,7 @@ export class AgentApprovals {
   reset(): void {
     this.session++
     this.asking.splice(0).forEach(({ resolve }) => resolve(false))
-    this.grants = { sites: new Set(), everythingUntil: 0 }
-    this.visited.clear()
-    this.hasRead = false
+    this.records.clear()
     this.lastInput = new WeakMap()
     this.typed = new WeakSet()
     this.appLoading = new WeakSet()
@@ -80,17 +82,18 @@ export class AgentApprovals {
     const index = this.asking.findIndex((entry) => entry.approval.id === id)
     if (index < 0) return
     const [{ approval, resolve }] = this.asking.splice(index, 1)
-    if (answer === 'site' && approval.site) this.grants.sites.add(approval.site)
-    if (answer === 'everything') this.grants.everythingUntil = Date.now() + EVERYTHING_FOR_MS
+    const { grants } = this.recordOf(approval.client)
+    if (answer === 'site' && approval.site) grants.sites.add(approval.site)
+    if (answer === 'everything') grants.everythingUntil = Date.now() + EVERYTHING_FOR_MS
     resolve(answer !== 'deny')
     this.changed()
   }
 
   async allow(request: Omit<GuardedRequest, 'canCarryData'> & { secretField?: boolean }, client: string): Promise<boolean> {
     const site = siteOf(request.url)
-    const action = approvalNeeded(request, { grants: this.grants, visited: this.visited, hasRead: this.hasRead, now: Date.now() })
+    const action = approvalNeeded(request, client, this.records, Date.now())
     const allowed = !action || (await this.ask({ id: randomUUID(), client, action, site }))
-    if (allowed && request.navigation && site) this.visited.add(site)
+    if (allowed && request.navigation && site) this.recordOf(client).visited.add(site)
     return allowed
   }
 

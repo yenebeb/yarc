@@ -179,23 +179,26 @@ export interface AgentGrants {
   everythingUntil: number
 }
 
-export interface AgentContext {
+/** What one app has been allowed and has done this session: an answer counts only for the app that asked. */
+export interface AgentRecord {
   grants: AgentGrants
   visited: Set<string>
   /** The app has read something of the user's, so a URL it builds can carry it away. */
   hasRead: boolean
-  now: number
 }
+
+export const newAgentRecord = (): AgentRecord => ({ grants: { sites: new Set(), everythingUntil: 0 }, visited: new Set(), hasRead: false })
 
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS']
 
 /** What the app would do that needs the user's yes, in words for the prompt; undefined when it may go ahead. */
-export function approvalNeeded(request: { url: string; method: string; navigation: boolean; secretField?: boolean }, context: AgentContext): string | undefined {
+export function approvalNeeded(request: { url: string; method: string; navigation: boolean; secretField?: boolean }, client: string, records: Map<string, AgentRecord>, now: number): string | undefined {
   const site = siteOf(request.url)
-  if (context.grants.everythingUntil > context.now || context.grants.sites.has(site)) return undefined
+  const record = records.get(client) ?? newAgentRecord()
+  if (record.grants.everythingUntil > now || record.grants.sites.has(site)) return undefined
   if (request.secretField) return `type into a password or payment field on ${site}`
   if (!SAFE_METHODS.includes(request.method.toUpperCase())) return `send data to ${site}`
-  if (request.navigation && context.hasRead && !context.visited.has(site)) return `go to ${site}`
+  if (request.navigation && record.hasRead && !record.visited.has(site)) return `go to ${site}`
   return undefined
 }
 

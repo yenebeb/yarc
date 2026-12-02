@@ -99,7 +99,7 @@ function Question({ state }: { state: AssistantState }) {
         {approval.site && <button onClick={() => answer('site')}>Allow on {approval.site}</button>}
         <button onClick={() => answer('everything')}>Allow All for 30 min</button>
       </div>
-      <small>Esc denies. Unanswered, it is denied in 2 minutes. Allow on a site and Allow All also count for apps connected over MCP.</small>
+      <small>Esc denies. Unanswered, it is denied in 2 minutes.</small>
     </div>
   )
 }

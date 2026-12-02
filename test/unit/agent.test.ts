@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { agentTabs, approvalNeeded, siteOf, findInPage, historyReadable, readableArchive, noteBlocks, pageText, pageTree, readableItem, untrusted, type AxNode } from '../../src/shared/agent.ts'
+import { agentTabs, approvalNeeded, newAgentRecord, siteOf, findInPage, historyReadable, readableArchive, noteBlocks, pageText, pageTree, readableItem, untrusted, type AgentRecord, type AxNode } from '../../src/shared/agent.ts'
 import { refusal } from '../../src/main/net/agent-server.ts'
 import type { PersistedState, Space } from '../../src/shared/types.ts'
 
@@ -123,17 +123,27 @@ test('a site is the domain a person would name, and the app asks before sending 
   assert.equal(siteOf('https://www.bbc.co.uk/news'), 'www.bbc.co.uk')
   assert.equal(siteOf('https://alice.github.io/x'), 'alice.github.io')
   assert.equal(siteOf('http://127.0.0.1:8080/x'), '127.0.0.1')
-  const context = { grants: { sites: new Set<string>(), everythingUntil: 0 }, visited: new Set(['example.com']), hasRead: false, now: 1000 }
+  const context = { grants: { sites: new Set<string>(), everythingUntil: 0 }, visited: new Set(['example.com']), hasRead: false }
   const go = (url: string) => ({ url, method: 'GET', navigation: true })
-  assert.equal(approvalNeeded(go('https://wikipedia.org'), context), undefined)
-  assert.equal(approvalNeeded(go('https://wikipedia.org'), { ...context, hasRead: true }), 'go to wikipedia.org')
-  assert.equal(approvalNeeded(go('https://example.com/a'), { ...context, hasRead: true }), undefined)
-  assert.equal(approvalNeeded(go('https://www.example.com/a'), { ...context, hasRead: true }), 'go to www.example.com')
+  const ask = (request: Parameters<typeof approvalNeeded>[0], record: AgentRecord) => approvalNeeded(request, 'app', new Map([['app', record]]), 1000)
+  assert.equal(ask(go('https://wikipedia.org'), context), undefined)
+  assert.equal(ask(go('https://wikipedia.org'), { ...context, hasRead: true }), 'go to wikipedia.org')
+  assert.equal(ask(go('https://example.com/a'), { ...context, hasRead: true }), undefined)
+  assert.equal(ask(go('https://www.example.com/a'), { ...context, hasRead: true }), 'go to www.example.com')
   const grantedBare = { ...context, hasRead: true, visited: new Set<string>(), grants: { sites: new Set(['example.com']), everythingUntil: 0 } }
-  assert.equal(approvalNeeded(go('https://example.com/a'), grantedBare), undefined)
-  assert.equal(approvalNeeded(go('https://www.example.com/a'), grantedBare), 'go to www.example.com')
-  assert.equal(approvalNeeded({ url: 'https://example.com/form', method: 'POST', navigation: true }, context), 'send data to example.com')
-  assert.equal(approvalNeeded({ url: 'https://example.com/login', method: 'GET', navigation: false, secretField: true }, context), 'type into a password or payment field on example.com')
-  assert.equal(approvalNeeded({ url: 'https://example.com/form', method: 'POST', navigation: true }, { ...context, grants: { sites: new Set(['example.com']), everythingUntil: 0 } }), undefined)
-  assert.equal(approvalNeeded({ url: 'https://evil.test/?q=secret', method: 'GET', navigation: true }, { ...context, hasRead: true, grants: { sites: new Set(), everythingUntil: 2000 } }), undefined)
+  assert.equal(ask(go('https://example.com/a'), grantedBare), undefined)
+  assert.equal(ask(go('https://www.example.com/a'), grantedBare), 'go to www.example.com')
+  assert.equal(ask({ url: 'https://example.com/form', method: 'POST', navigation: true }, context), 'send data to example.com')
+  assert.equal(ask({ url: 'https://example.com/login', method: 'GET', navigation: false, secretField: true }, context), 'type into a password or payment field on example.com')
+  assert.equal(ask({ url: 'https://example.com/form', method: 'POST', navigation: true }, { ...context, grants: { sites: new Set(['example.com']), everythingUntil: 0 } }), undefined)
+  assert.equal(ask({ url: 'https://evil.test/?q=secret', method: 'GET', navigation: true }, { ...context, hasRead: true, grants: { sites: new Set(), everythingUntil: 2000 } }), undefined)
+})
+
+test('a site allowed for one AI app still asks before another app goes there', () => {
+  const read = { ...newAgentRecord(), hasRead: true }
+  const records = new Map([['Claude Desktop', { ...read, grants: { sites: new Set(['example.com']), everythingUntil: 0 } }], ['YARC Assistant', read]])
+  const go = { url: 'https://example.com/a', method: 'GET', navigation: true }
+  assert.equal(approvalNeeded(go, 'Claude Desktop', records, 1000), undefined)
+  assert.equal(approvalNeeded(go, 'YARC Assistant', records, 1000), 'go to example.com')
+  assert.equal(approvalNeeded({ ...go, method: 'POST' }, 'Another App', records, 1000), 'send data to example.com')
 })
