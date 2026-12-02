@@ -75,7 +75,7 @@ function App() {
           <p>
             <strong>{approval.client}</strong> wants to {approval.action}.
           </p>
-          <small>It waits until you answer. Escape denies.</small>
+          <small>It waits until you answer. Escape denies. Allow on a site and Allow All count for every AI app, the assistant too.</small>
           <div className="agent-bar-answers">
             <button autoFocus onClick={() => answer('deny')}>
               Deny
