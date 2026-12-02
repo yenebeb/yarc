@@ -11,7 +11,7 @@ runs your Chrome extensions, and brings your Arc tabs along in one step.</p>
 <a href="https://yenebeb.nl/yarc">Website</a> · <a href="#moving-from-arc">Moving from Arc</a> · <a href="#features">Features</a> · <a href="#how-yarc-is-built">How it's built</a> · <a href="#contributing">Contributing</a>
 </p>
 
-![YARC browser: the sidebar with favorites, a pinned tab, a canvas and Today tabs, next to a Wikipedia page](docs/screenshots/sidebar.png)
+![YARC's start page on the Sea: slow waves behind the sidebar with favorites, a pinned tab, a canvas and Today tabs](docs/screenshots/start-page.webp)
 
 <table>
 <tr>
