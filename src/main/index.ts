@@ -153,7 +153,13 @@ if (!app.requestSingleInstanceLock()) {
     })
   })
 
-  app.on('before-quit', () => browser?.shutdown())
+  app.on('before-quit', () => {
+    const quitting = performance.now()
+    browser?.shutdown()
+    const shutDown = performance.now()
+    app.once('will-quit', () => console.log(`[quit-timing] shutdown=${Math.round(shutDown - quitting)} toWillQuit=${Math.round(performance.now() - quitting)}`))
+    process.once('exit', () => require('node:fs').writeSync(1, `[quit-timing] toExit=${Math.round(performance.now() - quitting)}\n`))
+  })
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()
   })

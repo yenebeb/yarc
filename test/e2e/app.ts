@@ -3,8 +3,6 @@
 import { ElectronBlocker } from '@ghostery/adblocker-electron'
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import type { ChildProcess } from 'node:child_process'
-import { once } from 'node:events'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -21,7 +19,7 @@ export const hits: string[] = []
 let server: Server
 let feedPosts: string[] = []
 const downloads = new Map<string, string>()
-const appProcesses: ChildProcess[] = []
+const launchedApps: ElectronApplication[] = []
 const profileFolders: string[] = []
 
 export const serveDownload = (name: string, body: string) => downloads.set(`/${name}`, body)
@@ -115,7 +113,7 @@ async function launch(env: Record<string, string> = {}, profileFolder = userData
   })
   mark('electron.launch')
   runEvaluateOnTheEventLoop(launched)
-  appProcesses.push(launched.process())
+  launchedApps.push(launched)
   keepOutputOf(launched)
   await launched.firstWindow()
   mark('firstWindow')
@@ -182,23 +180,16 @@ async function whereTheAppIs(): Promise<string> {
   return Promise.race([asked, new Promise<string>((_resolve, reject) => setTimeout(() => reject(new Error('no answer in 5 s')), 5000))])
 }
 
-// The profile is thrown away, so nothing the app would save while quitting matters, and quitting costs up to a second on CI.
-async function endProcess(appProcess: ChildProcess): Promise<void> {
-  if (appProcess.exitCode !== null || appProcess.signalCode !== null) return
-  const exited = once(appProcess, 'exit')
-  appProcess.kill('SIGKILL')
-  await exited
-}
-
 async function closeEverything(): Promise<void> {
   const closing = performance.now()
-  await Promise.all(appProcesses.splice(0).map(endProcess))
+  await Promise.all(launchedApps.splice(0).map((launched) => launched.close().catch(() => undefined)))
   const removing = performance.now()
   // Windows can hold a file in a just-closed profile for a moment; a folder left behind in the temp dir harms nothing.
   for (const dir of profileFolders.splice(0))
     try {
       rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
     } catch {}
+  console.log(appOutput.filter((line) => line.includes('[quit-timing]')).join('\n'))
   console.log(`[timing] close close=${Math.round(removing - closing)} remove=${Math.round(performance.now() - removing)}`)
 }
 
