@@ -258,11 +258,11 @@ test('pinned extensions that don’t fit in a narrow sidebar leave the address s
   const ids = []
   for (const name of ['one', 'two', 'three', 'four', 'five', 'six']) ids.push(await installExtension(popupExtension(name)))
   for (const id of ids) await pin(id)
-  await dispatch({ type: 'settings', patch: { sidebarWidth: 200 } })
+  await dispatch({ type: 'settings', patch: { sidebarWidth: 260 } })
   const ui = await sidebar()
   await openTab('/narrow-sidebar')
 
-  await expect(actionButton(ui, ids[0])).toBeInViewport()
+  await expect(actionButton(ui, ids[0])).toBeInViewport({ ratio: 1 })
   await expect(actionButton(ui, ids[5])).not.toBeInViewport()
   expect((await ui.locator('.urlbar .host').boundingBox())?.width).toBeGreaterThanOrEqual(64)
   await expect(puzzleButton(ui)).toBeInViewport()
