@@ -138,6 +138,7 @@
 
 .urlbar .host {
   flex: 1;
+  min-width: 64px;
   margin: 0 6px;
   overflow: hidden;
   text-overflow: ellipsis;

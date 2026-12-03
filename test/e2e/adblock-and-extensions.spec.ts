@@ -254,6 +254,22 @@ test('an extension pinned from the puzzle button’s list shows in the address f
   await expect(puzzleButton(ui)).toBeVisible()
 })
 
+test('pinned extensions that don’t fit in a narrow sidebar leave the address showing and are listed under the puzzle button', async () => {
+  const ids = []
+  for (const name of ['one', 'two', 'three', 'four', 'five', 'six']) ids.push(await installExtension(popupExtension(name)))
+  for (const id of ids) await pin(id)
+  await dispatch({ type: 'settings', patch: { sidebarWidth: 200 } })
+  const ui = await sidebar()
+  await openTab('/narrow-sidebar')
+
+  await expect(actionButton(ui, ids[0])).toBeInViewport()
+  await expect(actionButton(ui, ids[5])).not.toBeInViewport()
+  expect((await ui.locator('.urlbar .host').boundingBox())?.width).toBeGreaterThanOrEqual(64)
+  await expect(puzzleButton(ui)).toBeInViewport()
+  await puzzleButton(ui).click()
+  await expect((await overlay()).locator(`.popover-row[data-id="${ids[5]}"]`)).toBeVisible()
+})
+
 const badgeInMain = (extensionId: string): Promise<string | undefined> =>
   app.evaluate((_electron, id) => {
     const browser = (globalThis as any).arcBrowser

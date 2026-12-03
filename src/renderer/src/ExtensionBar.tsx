@@ -59,11 +59,13 @@ export function ExtensionBar({ state, profileId, tab }: { state: AppState; profi
   if (!profile || state.incognito) return null
   return (
     <>
-      {pinnedOf(profile, installed)
-        .filter((extension) => ready.has(extension.id))
-        .map((extension) => (
-          <ExtensionButton key={extension.id} id={extension.id} profileId={profileId} tab={tab} alignment={actionAlignment(state)} />
-        ))}
+      <span className="extension-pins">
+        {pinnedOf(profile, installed)
+          .filter((extension) => ready.has(extension.id))
+          .map((extension) => (
+            <ExtensionButton key={extension.id} id={extension.id} profileId={profileId} tab={tab} alignment={actionAlignment(state)} />
+          ))}
+      </span>
       <button
         className="icon-btn extensions-button"
         title="Extensions"
