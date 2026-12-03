@@ -1,10 +1,10 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { createServer, request, type IncomingHttpHeaders, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import type { Space } from '../../src/shared/types'
-import { activeTabId, app, base, dispatch, hits, openTab, overlay, overlayKind, pageWithUrl, restart, SLOW_REDIRECT_MS, sidebar, space, state, useApp, userData } from './app'
+import { activeTabId, app, base, dispatch, hits, inActiveTab, modelRequests, openTab, otherSite, overlay, overlayKind, pageWithUrl, restart, SLOW_REDIRECT_MS, sidebar, space, state, useApp, userData } from './app'
 
 useApp()
 
@@ -195,6 +195,80 @@ test('an AI app reads tabs in the background, even a sleeping one, without bring
   const shot = (await agent.call('screenshot', { tab_id: front })).content[0]
   expect(shot.type).toBe('image')
   expect(Buffer.from(shot.data!, 'base64').subarray(1, 4).toString()).toBe('PNG')
+})
+
+const DRAWN_RADIOS =
+  '<style>.choice input { position: absolute; opacity: 0; width: 1px; height: 1px; left: 0; top: 0 }</style>' +
+  '<label class="choice"><input type="radio" name="pick" value="one"><span>One</span></label><label class="choice"><input type="radio" name="pick" value="two"><span>Two</span></label>'
+
+test('an AI app clicks a radio button that the page draws itself, by its ref', async () => {
+  const agent = await connectApp()
+  await shareSpace('act')
+  const tabId = await openTab('/agent-radios')
+  const page = await pageWithUrl('/agent-radios')
+  await page.evaluate((html) => document.body.insertAdjacentHTML('beforeend', html), DRAWN_RADIOS)
+
+  const two = refOf(await agent.text('read_page', { tab_id: tabId }), 'radio', 'Two')
+  await agent.text('click', { tab_id: tabId, ref: two })
+  await expect(page.getByRole('radio', { name: 'Two' })).toBeChecked()
+})
+
+test('an AI app’s screenshot of a zoomed page has one pixel per CSS pixel, so a point from it clicks there', async () => {
+  const agent = await connectApp()
+  await shareSpace('act')
+  const tabId = await openTab('/agent-zoomed')
+  await dispatch({ type: 'zoom', delta: 1 })
+  await expect.poll(() => app.evaluate(() => (globalThis as any).arcBrowser.activeTab().wc.getZoomFactor() as number)).toBeGreaterThan(1)
+  const page = await pageWithUrl('/agent-zoomed')
+  await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<button style="position: fixed; left: 100px; top: 80px; width: 60px; height: 40px" onclick="this.textContent = \'Clicked\'">Target</button>'))
+
+  const shot = Buffer.from((await agent.call('screenshot', { tab_id: tabId })).content[0].data!, 'base64')
+  const cssWidth = await inActiveTab<number>('innerWidth')
+  expect(Math.abs(shot.readUInt32BE(16) - cssWidth), 'the PNG is as wide as the page in CSS pixels').toBeLessThanOrEqual(1)
+  await agent.text('click', { tab_id: tabId, x: 130, y: 100 })
+  await expect(page.getByRole('button', { name: 'Clicked' })).toBeVisible()
+})
+
+test('an AI app draws a line from one dot to another by dragging between their refs', async () => {
+  const agent = await connectApp()
+  await shareSpace('act')
+  const tabId = await openTab('/agent-matching')
+  const page = await pageWithUrl('/agent-matching')
+  await page.evaluate(() => {
+    const dot = (name: string, left: number, top: number) =>
+      `<div role="button" aria-label="${name}" style="position: fixed; left: ${left}px; top: ${top}px; width: 16px; height: 16px; border-radius: 50%; background: gray"></div>`
+    document.body.insertAdjacentHTML('beforeend', `${dot('Hammer', 40, 60)}${dot('Nail', 300, 160)}<p id="matched">Nothing matched</p>`)
+    let from = ''
+    for (const each of document.querySelectorAll('[role=button]')) {
+      const name = each.getAttribute('aria-label')!
+      each.addEventListener('pointerdown', () => (from = name))
+      each.addEventListener('pointerup', () => from && from !== name && (document.getElementById('matched')!.textContent = `${from} goes with ${name}`))
+    }
+  })
+
+  const tree = await agent.text('read_page', { tab_id: tabId })
+  await agent.text('drag', { tab_id: tabId, from_ref: refOf(tree, 'button', 'Hammer'), to_ref: refOf(tree, 'button', 'Nail') })
+  await expect(page.getByText('Hammer goes with Nail')).toBeVisible()
+})
+
+test('an AI app drags an item onto a drop zone, from one point to another', async () => {
+  const agent = await connectApp()
+  await shareSpace('act')
+  const tabId = await openTab('/agent-drop')
+  const page = await pageWithUrl('/agent-drop')
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="item" draggable="true" style="position: fixed; left: 40px; top: 100px; width: 60px; height: 30px">Item</div><div id="zone" style="position: fixed; left: 240px; top: 100px; width: 100px; height: 60px">Empty</div>')
+    const zone = document.getElementById('zone')!
+    document.getElementById('item')!.addEventListener('dragstart', (event) => event.dataTransfer!.setData('text/plain', 'Item'))
+    zone.addEventListener('dragover', (event) => event.preventDefault())
+    zone.addEventListener('drop', (event) => {
+      event.preventDefault()
+      zone.textContent = `Dropped ${event.dataTransfer!.getData('text/plain')}`
+    })
+  })
+
+  await agent.text('drag', { tab_id: tabId, from_x: 70, from_y: 115, to_x: 290, to_y: 130 })
+  await expect(page.getByText('Dropped Item')).toBeVisible()
 })
 
 test('a note from the user comes with an AI app’s next step, and while paused that step waits for the note, which can point at an element', async () => {
@@ -481,4 +555,187 @@ test('a form waiting for the user’s answer isn’t sent when they stop AI apps
   await pressed
   await expect.poll(() => loading(form.tabId), { message: 'the page gave up sending' }).toBe(false)
   expect(hits).not.toContain('/agent-posted')
+})
+
+const spaceNamed = async (name: string) => (await state()).spaces.find((each) => each.name === name)!
+
+test('an AI app selects a tab of its Act space and splits it with up to three others, then unsplits it', async () => {
+  const agent = await connectApp()
+  await shareSpace('act')
+  const one = await openTab('/agent-organise-one')
+  const others = [await openTab('/agent-organise-two'), await openTab('/agent-organise-three'), await openTab('/agent-organise-four'), await openTab('/agent-organise-five')]
+
+  await agent.text('select_tab', { tab_id: one })
+  expect(await activeTabId()).toBe(one)
+  for (const other of others.slice(0, 3)) expect((await agent.call('split', { tab_id: other, with_tab_id: one })).isError).toBeFalsy()
+  expect((await space()).splits).toHaveLength(1)
+  expect((await agent.call('split', { tab_id: others[3], with_tab_id: one })).isError, 'a fifth tab doesn’t fit').toBe(true)
+
+  for (const other of others.slice(1, 3)) await agent.text('close_tab', { tab_id: other })
+  await agent.text('split', { tab_id: others[0] })
+  expect((await space()).splits).toHaveLength(0)
+})
+
+test('an AI app unpins and closes only a tab it pinned itself, never one the user pinned', async () => {
+  const agent = await connectApp()
+  await shareSpace('act')
+  const tab = await openTab('/agent-organise-pinned')
+
+  await agent.text('pin_tab', { tab_id: tab, pinned: true })
+  expect((await space()).pinned.some((node) => node.id === tab)).toBe(true)
+  expect((await agent.call('close_tab', { tab_id: tab })).isError).toBe(true)
+  await agent.text('pin_tab', { tab_id: tab, pinned: false })
+  await agent.text('close_tab', { tab_id: tab })
+  expect((await space()).today.some((node) => node.id === tab)).toBe(false)
+
+  const usersPin = await openTab('/agent-organise-users-pin')
+  await dispatch({ type: 'togglePin', id: usersPin })
+  expect((await agent.call('pin_tab', { tab_id: usersPin, pinned: false })).isError, 'the user’s pinned tab stays pinned').toBe(true)
+  expect((await space()).pinned.some((node) => node.id === usersPin)).toBe(true)
+})
+
+test('an AI app moves a tab only to another Act space of the same profile', async () => {
+  const agent = await connectApp()
+  await shareSpace('act')
+  const home = await space()
+  const tab = await openTab('/agent-organise-moved')
+  await dispatch({ type: 'createSpace', name: 'Other profile', color: '#3fa7d6', profileId: 'new' })
+  await dispatch({ type: 'createSpace', name: 'Elsewhere', color: '#3fa7d6', profileId: home.profileId })
+  const other = await spaceNamed('Other profile')
+  const elsewhere = await spaceNamed('Elsewhere')
+
+  expect((await agent.call('move_tab', { tab_id: tab, space_id: elsewhere.id })).isError, 'Elsewhere isn’t shared').toBe(true)
+  await dispatch({ type: 'updateSpace', id: other.id, agentAccess: 'act' })
+  expect((await agent.call('move_tab', { tab_id: tab, space_id: other.id })).content[0].text).toContain('of one profile')
+  await dispatch({ type: 'updateSpace', id: elsewhere.id, agentAccess: 'act' })
+  await agent.text('move_tab', { tab_id: tab, space_id: elsewhere.id })
+  expect((await spaceNamed('Elsewhere')).today.some((node) => node.id === tab)).toBe(true)
+})
+
+test('an AI app finds a tab it closed in the archive, only while the space is shared with it', async () => {
+  const agent = await connectApp()
+  await shareSpace('act')
+  const tab = await openTab('/agent-organise-archived')
+
+  await agent.text('close_tab', { tab_id: tab })
+  expect(await agent.text('search_archive', { query: 'agent-organise-archived' })).toContain('/agent-organise-archived')
+  await shareSpace('')
+  expect(await agent.text('search_archive', { query: 'agent-organise-archived' })).not.toContain('/agent-organise-archived')
+})
+
+const pageWidth = () => app.evaluate(() => (globalThis as any).arcBrowser.cur.layout.content.width as number)
+
+/** Opens the assistant beside the page and sets it up with the test server as its OpenAI-compatible model. */
+async function openAssistant(): Promise<Page> {
+  await dispatch({ type: 'toggleAssistant' })
+  const panel = await pageWithUrl('assistant.html')
+  await expect(panel.getByRole('heading', { name: 'Pick a model to talk to' })).toBeVisible()
+  await panel.getByRole('radio', { name: /Another OpenAI-compatible server/ }).click()
+  await panel.getByLabel('Server address').fill(`${base}/v1`)
+  await panel.getByLabel('Model name').fill('test-model')
+  await panel.getByLabel('API key').fill('test-key')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(panel.getByRole('heading', { name: 'Ask about your tabs' })).toBeVisible()
+  return panel
+}
+
+async function askAssistant(panel: Page, text: string): Promise<void> {
+  await panel.getByLabel('Message to the assistant').fill(text)
+  await panel.getByLabel('Message to the assistant').press('Enter')
+}
+
+test('the assistant beside the page answers with the user’s own model and key, and a tab it names comes to the front on a click', async () => {
+  await shareSpace('act')
+  const pageTab = await openTab('/agent-assistant-page')
+  const fullWidth = await pageWidth()
+  const panel = await openAssistant()
+  expect(await pageWidth()).toBeLessThan(fullWidth)
+  await expect(panel.getByText('Permissions')).toBeVisible()
+
+  await askAssistant(panel, 'What tabs do I have?')
+  await expect(panel.locator('.assistant-answer')).toHaveText('Seen: the page in Assistant page.')
+  await expect(panel.locator('.assistant-steps')).toContainText('Used 1 tool')
+  expect(modelRequests.map((sent) => sent.auth)).toEqual(['Bearer test-key', 'Bearer test-key'])
+  expect(modelRequests[0].body.model).toBe('test-model')
+  const barBesidePanel = await app.evaluate(() => {
+    const agent = (globalThis as any).arcBrowser.agent
+    return agent.barBeside(agent.barState()) ?? null
+  })
+  expect(barBesidePanel, 'the bar doesn’t repeat what the panel shows').toBeNull()
+
+  await openTab('/agent-assistant-other')
+  await panel.getByRole('button', { name: 'Assistant page' }).click()
+  await expect.poll(activeTabId).toBe(pageTab)
+
+  await dispatch({ type: 'toggleAssistant' })
+  expect(await pageWidth()).toBe(fullWidth)
+  await expect((await agentBar()).locator('.agent-bar-pill')).toContainText('YARC Assistant')
+})
+
+test('the assistant asks in its panel before it goes to a new site, and goes nowhere when the user denies', async () => {
+  await shareSpace('act')
+  await openTab('/agent-assistant-page')
+  const panel = await openAssistant()
+
+  await askAssistant(panel, 'Now open the other site')
+  await expect(panel.getByRole('alertdialog')).toContainText('Go to localhost?')
+  await expect((await agentBar()).locator('.agent-bar-pointer')).toContainText('Answer the assistant first')
+  await expect((await agentBar()).getByRole('alertdialog')).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Deny' }).click()
+  await expect(panel.getByRole('alertdialog')).toHaveCount(0)
+  await expect(panel.locator('.assistant-answer')).toHaveCount(1)
+  expect(hits).not.toContain('/agent-assistant-elsewhere')
+})
+
+test('Stop while the assistant waits for the user’s answer takes the question back and goes nowhere', async () => {
+  await shareSpace('act')
+  await openTab('/agent-assistant-page')
+  const panel = await openAssistant()
+
+  await askAssistant(panel, 'Now open the other site')
+  await expect(panel.getByRole('alertdialog')).toBeVisible()
+  await panel.getByRole('button', { name: 'Stop' }).click()
+  await expect(panel.getByRole('alertdialog')).toHaveCount(0)
+  await expect(panel.locator('.assistant-error').last()).toHaveText('Stopped.')
+  await expect(panel.getByRole('button', { name: 'Send' })).toBeVisible()
+  expect(await askedNow()).toBeUndefined()
+  expect(hits).not.toContain('/agent-assistant-elsewhere')
+})
+
+test('Stop ends an assistant step held by Pause', async () => {
+  await shareSpace('act')
+  const panel = await openAssistant()
+
+  await setPaused(true)
+  await askAssistant(panel, 'Which tabs?')
+  await expect.poll(heldSteps).toBe(1)
+  await panel.getByRole('button', { name: 'Stop' }).click()
+  await expect(panel.locator('.assistant-error').last()).toHaveText('Stopped.')
+  await expect(panel.getByRole('button', { name: 'Send' })).toBeVisible()
+})
+
+test('the assistant’s key goes only to the server it was given for', async () => {
+  await shareSpace('act')
+  const panel = await openAssistant()
+
+  await dispatch({ type: 'settings', patch: { assistantBaseUrl: `${otherSite()}/v1` } })
+  await askAssistant(panel, 'Hello again')
+  await expect(panel.locator('.assistant-answer')).toBeVisible()
+  expect(modelRequests.map((sent) => sent.auth)).toEqual(['', ''])
+})
+
+test('a message typed while the assistant’s setup changes goes to the new server, without the old key', async () => {
+  await shareSpace('act')
+  const panel = await openAssistant()
+
+  await setPaused(true)
+  await askAssistant(panel, 'Which tabs?')
+  await expect.poll(heldSteps).toBe(1)
+  await dispatch({ type: 'settings', patch: { assistantBaseUrl: `${otherSite()}/v1` } })
+  await askAssistant(panel, 'And now?')
+  await setPaused(false)
+  await expect(panel.getByText('The assistant’s setup changed, so it stopped. Ask again.')).toBeVisible()
+  await expect(panel.locator('.assistant-answer')).toBeVisible()
+  expect(modelRequests.map((sent) => sent.auth)).toEqual(['Bearer test-key', '', ''])
+  expect(modelRequests[1].body.messages.at(-1)).toEqual({ role: 'user', content: 'And now?' })
 })
