@@ -1,0 +1,9 @@
+{
+  "reviews": [],
+  "exception": {
+    "sha": "2f5fe640c5f8a9fa67448d8113919b04be9ef8a3",
+    "by": "yenebeb",
+    "at": "2026-12-03T17:59:30.971Z",
+    "reason": "sidebar fix is approved but didnt run the ledger"
+  }
+}
