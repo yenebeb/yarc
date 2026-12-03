@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { release } from 'node:os'
 import {
   activeTabId,
@@ -395,4 +395,60 @@ test('a toast sent while the sidebar is loading shows once it has loaded', async
 
   await reloaded
   await expect(ui.locator('.notices .toast', { hasText: 'Sent while loading' })).toBeVisible()
+})
+
+async function peekingSidebar(): Promise<Page> {
+  await moveWindowOffThePointer()
+  await revealHiddenSidebar()
+  const floating = await overlay()
+  await expect(floating.locator('.revealed-sidebar .sidebar.floating')).toBeVisible()
+  return floating
+}
+
+async function openExtensionsList(floating: Page): Promise<void> {
+  await floating.getByRole('button', { name: 'Extensions', exact: true }).click()
+  await expect.poll(overlayKind).toBe('extensions')
+  await expect(floating.locator('.popover')).toBeVisible()
+}
+
+test('the extensions list opens over the peeking sidebar without redrawing it, and closing it leaves the sidebar out and the page with the keyboard', async () => {
+  await openTab('/keyboard-after-popover')
+  const floating = await peekingSidebar()
+  await floating.evaluate(() => ((document.querySelector('.revealed-sidebar') as any).drawnBeforeTheList = true))
+
+  await openExtensionsList(floating)
+  expect(await floating.evaluate(() => (document.querySelector('.revealed-sidebar') as any)?.drawnBeforeTheList), 'the same sidebar, not a new one sliding in').toBe(true)
+
+  await dispatch({ type: 'overlay', mode: { kind: 'none' } })
+  expect(await overlayKind()).toBe('sidebar')
+  await expect(floating.locator('.revealed-sidebar .sidebar.floating')).toBeVisible()
+  const focused = () =>
+    app.evaluate(() => {
+      const browser = (globalThis as any).arcBrowser
+      return { page: browser.activeTab().wc.isFocused(), overlay: browser.window.overlay.webContents.isFocused() }
+    })
+  await expect.poll(focused).toEqual({ page: true, overlay: false })
+})
+
+test('the peeking sidebar’s grain stays inside it while the extensions list covers the window', async () => {
+  const floating = await peekingSidebar()
+  await openExtensionsList(floating)
+  await expect.poll(() => floating.evaluate(() => document.getAnimations().length)).toBe(0)
+  const png = await floating.screenshot({ omitBackground: true })
+  const mostOpaqueOverThePage = await app.evaluate(({ nativeImage }, encoded) => {
+    const image = nativeImage.createFromBuffer(Buffer.from(encoded, 'base64'))
+    const { width, height } = image.getSize()
+    const pixels = image.toBitmap()
+    let most = 0
+    for (let y = Math.round(height / 2); y < height / 2 + 40; y++) for (let x = width - 80; x < width - 40; x++) most = Math.max(most, pixels[(y * width + x) * 4 + 3])
+    return most
+  }, png.toString('base64'))
+  expect(mostOpaqueOverThePage).toBe(0)
+})
+
+test('showing the sidebar while the extensions list is open over the peeking one closes both', async () => {
+  await openExtensionsList(await peekingSidebar())
+  await dispatch({ type: 'toggleSidebar' })
+  expect((await state()).settings.sidebarVisible).toBe(true)
+  await expect.poll(overlayKind).toBe('none')
 })

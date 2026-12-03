@@ -24,6 +24,8 @@
 
 .sidebar.floating {
   isolation: isolate;
+  /* Its noise layer (base.css) is position: fixed; this keeps it inside the sidebar when the overlay covers the whole window. */
+  contain: paint;
   left: var(--floating-sidebar-inset) !important;
   top: var(--floating-sidebar-inset);
   bottom: var(--floating-sidebar-inset);

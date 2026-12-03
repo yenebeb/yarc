@@ -796,7 +796,7 @@ export class Browser implements TabHost {
     this.changed()
   }
 
-  private focusWhatIsShown(): void {
+  focusWhatIsShown(): void {
     const tab = this.activeTab()
     if (tab) return tab.wc.focus()
     const canvasId = this.space.activeItemId
@@ -818,7 +818,12 @@ export class Browser implements TabHost {
   }
 
   private syncTrafficLights(): void {
-    this.window.setTrafficLights(this.state.settings.sidebarVisible || this.window.overlayMode.kind === 'sidebar', trafficLightsAt(this.frame()))
+    this.window.setTrafficLights(this.state.settings.sidebarVisible || this.overlayShowsSidebar(), trafficLightsAt(this.frame()))
+  }
+
+  overlayShowsSidebar(): boolean {
+    const mode = this.window.overlayMode
+    return mode.kind === 'sidebar' || (mode.kind === 'extensions' && !!mode.overSidebar)
   }
 
   private peekArea(): Rect {
@@ -834,7 +839,7 @@ export class Browser implements TabHost {
       content: this.cur.layout.content,
       peekArea: this.peekArea(),
       settings,
-      sidebarRevealed: !settings.sidebarVisible && this.window.overlayMode.kind === 'sidebar',
+      sidebarRevealed: !settings.sidebarVisible && this.overlayShowsSidebar(),
       captionHeight: this.window.captionHeight()
     }
   }

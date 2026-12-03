@@ -10,7 +10,7 @@ import { commandForInput, type CommandId } from '../../shared/keymap'
 import { validSettingsPatch } from '../../shared/settings'
 import { resizeGroup, splitOf } from '../../shared/split'
 import { findCanvas, findFolder, findItem, spaceItems } from '../../shared/tree'
-import type { ID } from '../../shared/types'
+import type { ID, OverlayMode } from '../../shared/types'
 import type { Browser } from '../browser'
 import { openInChrome } from '../core/chrome'
 import { newId } from '../core/store'
@@ -386,7 +386,7 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
       return browser.setOverlay(action.show ? { kind: 'sidebar' } : { kind: 'none' }, false)
     }
     case 'overlay':
-      return browser.setOverlay(action.mode)
+      return closesPopoverOverRevealedSidebar(browser, action.mode) ? backToRevealedSidebar(browser) : browser.setOverlay(action.mode)
     case 'previewSpaceColors':
       browser.colorPreview = { window: browser.cur, spaceId: action.spaceId, color: action.color, color2: action.color2 || undefined }
       return browser.emitSoon()
@@ -499,7 +499,8 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
       return browser.toast('Ad blocking is off. Turn it back on in Settings.')
     case 'extensionsPopover': {
       const origin = browser.sidebarOrigin(browser.window.win) ?? { x: 0, y: 0 }
-      return browser.setOverlay({ kind: 'extensions', profileId: action.profileId, anchor: { ...action.anchor, x: action.anchor.x + origin.x, y: action.anchor.y + origin.y } })
+      const anchor = { ...action.anchor, x: action.anchor.x + origin.x, y: action.anchor.y + origin.y }
+      return browser.setOverlay({ kind: 'extensions', profileId: action.profileId, anchor, overSidebar: browser.window.overlayMode.kind === 'sidebar' })
     }
     case 'itemMenu':
       return buildItemMenu(browser, action.id)?.popup({ window: browser.window.win })
@@ -546,11 +547,24 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
   }
 }
 
+function closesPopoverOverRevealedSidebar(browser: Browser, next: OverlayMode): boolean {
+  const current = browser.window.overlayMode
+  return next.kind === 'none' && current.kind === 'extensions' && !!current.overSidebar && !browser.state.settings.sidebarVisible
+}
+
+/** The pointer may still be over the sidebar: the reveal watcher decides when it goes. The page gets the keyboard back from the popover, as it has it under a sidebar revealed by hovering. */
+function backToRevealedSidebar(browser: Browser): void {
+  const popoverHadKeyboard = browser.window.overlay.webContents.isFocused()
+  browser.setOverlay({ kind: 'sidebar' }, false)
+  browser.cur.sidebarReveal = true
+  if (popoverHadKeyboard) browser.focusWhatIsShown()
+}
+
 function toggleSidebar(browser: Browser): void {
   const settings = browser.state.settings
   settings.sidebarVisible = !settings.sidebarVisible
   browser.cur.sidebarReveal = false
-  if (browser.window.overlayMode.kind === 'sidebar') browser.window.setOverlay({ kind: 'none' }, undefined)
+  if (browser.overlayShowsSidebar()) browser.window.setOverlay({ kind: 'none' }, undefined)
   browser.relayout()
   if (browser.tour && browser.window.overlayMode.kind === 'none') browser.setOverlay({ kind: 'tour' }, false)
   browser.tourEvent('toggleSidebar')

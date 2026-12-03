@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { appearanceOf } from '../../shared/sea'
 import { createRoot } from 'react-dom/client'
 import { MAX_PANES, paneIds, placePane, previewRect, sideAt, type Side } from '../../shared/split'
+import { SIDEBAR_PAD } from '../../shared/sidebar-geometry'
 import { findItem, tabTitle } from '../../shared/tree'
 import type { AppState, ID, Rect } from '../../shared/types'
 import { activeSpace, arc, cx, dispatch, displayHost, isMac, useAppState, useOverlayMode, useSpaceTheme, useToast } from './api'
@@ -33,7 +34,8 @@ function App() {
   const state = useAppState()
   const { mode, opened } = useOverlayMode()
   const space = state ? activeSpace(state) : undefined
-  const appearanceOfRevealedSidebarOnly = mode.kind === 'sidebar' && space ? appearanceOf(space) : undefined
+  const showsRevealedSidebar = mode.kind === 'sidebar' || (mode.kind === 'extensions' && !!mode.overSidebar)
+  const appearanceOfRevealedSidebarOnly = showsRevealedSidebar && space ? appearanceOf(space) : undefined
   useSpaceTheme(space, appearanceOfRevealedSidebarOnly)
 
   if (!state || mode.kind === 'none') return null
@@ -41,11 +43,10 @@ function App() {
   switch (mode.kind) {
     case 'sidebar':
       return (
-        <div className={cx(isMac ? 'mac' : 'win', state.fullscreen && 'fullscreen', state.settings.sidebarRight && 'sidebar-right')} style={{ height: '100%' }}>
+        <RevealedSidebar state={state}>
           {/* Zones first so the sidebar stays on top: only over the page does a drag make a split. */}
           {state.tabDrag ? <SplitDropZones state={state} overlayInWindow={{ x: 0, y: 0 }} /> : null}
-          <Sidebar state={state} floating />
-        </div>
+        </RevealedSidebar>
       )
     case 'find':
       return <FindBar key={freshOnEachOpen} />
@@ -65,7 +66,10 @@ function App() {
         </>
       )
     case 'extensions':
-      return <ExtensionsPopover key={freshOnEachOpen} state={state} profileId={mode.profileId} anchor={mode.anchor} close={close} />
+      if (!mode.overSidebar) return <ExtensionsPopover key={freshOnEachOpen} state={state} profileId={mode.profileId} anchor={mode.anchor} close={close} />
+      return (
+        <RevealedSidebar state={state} above={<ExtensionsPopover key={freshOnEachOpen} state={state} profileId={mode.profileId} anchor={mode.anchor} close={close} />} />
+      )
     case 'adblock':
       return <AdblockPopover key={freshOnEachOpen} state={state} itemId={mode.itemId} anchor={mode.anchor} close={close} />
     case 'settings':
@@ -335,6 +339,20 @@ function Toast() {
   return (
     <div className="notices overlay-notices">
       <div className="toast">{toast}</div>
+    </div>
+  )
+}
+
+/** On its own side, also while the overlay covers the whole window. The same tree with or without the popover: React rebuilds what's under a changed element, replaying the slide-in and losing the tab list's scroll. */
+function RevealedSidebar({ state, children, above }: { state: AppState; children?: ReactNode; above?: ReactNode }) {
+  const { sidebarWidth, sidebarRight } = state.settings
+  return (
+    <div className={cx(isMac ? 'mac' : 'win', state.fullscreen && 'fullscreen', sidebarRight && 'sidebar-right')} style={{ height: '100%' }}>
+      {children}
+      <div className="revealed-sidebar" style={{ width: sidebarWidth + SIDEBAR_PAD, [sidebarRight ? 'right' : 'left']: 0 }}>
+        <Sidebar state={state} floating />
+      </div>
+      {above}
     </div>
   )
 }

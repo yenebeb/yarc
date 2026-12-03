@@ -357,7 +357,7 @@ async function revealHiddenSidebar(side: 'left' | 'right'): Promise<Page> {
   return overlay()
 }
 
-test('an extension opened from the puzzle button’s list opens inside the window, with the sidebar on the left, on the right, and hidden on the right', async () => {
+test('an extension opened from the puzzle button’s list opens inside the window, with the sidebar on the left, on the right, and hidden on the right, where the list keeps the sidebar out', async () => {
   const id = await installExtension(popupExtension('popover open'))
   await openTab('/popover-open')
   const ui = await sidebar()
@@ -377,11 +377,16 @@ test('an extension opened from the puzzle button’s list opens inside the windo
     await expect.poll(overlayKind, 'the list closed').toBe('none')
   }
 
+  await dispatch({ type: 'updateSpace', id: (await space()).id, background: '', appearance: 'dark' })
   const revealed = await revealHiddenSidebar('right')
   await puzzleButton(revealed).click()
   await expect.poll(overlayKind).toBe('extensions')
+  const revealedWidth = await revealed.evaluate(() => window.innerWidth)
   const card = (await revealed.locator('.popover').boundingBox())!
-  expect(card.x, 'the list opens beside the hidden sidebar').toBeGreaterThan((await revealed.evaluate(() => window.innerWidth)) / 2)
+  expect(card.x, 'the list opens beside the hidden sidebar').toBeGreaterThan(revealedWidth / 2)
+  const floatingSidebar = (await revealed.locator('.sidebar.floating').boundingBox())!
+  expect(floatingSidebar.x + floatingSidebar.width, 'the sidebar stays out on the right under the list').toBeGreaterThan(revealedWidth - 20)
+  expect(await revealed.evaluate(() => document.documentElement.dataset.appearance), 'the sidebar keeps its space’s dark look').toBe('dark')
   await openFromList(revealed)
 })
 
