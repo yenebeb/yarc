@@ -79,3 +79,17 @@
   height: 100%;
   margin-right: -2px;
 }
+
+.extensions-button:has(.hidden-pins) {
+  width: auto;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.extensions-button .hidden-pins {
+  font-size: var(--type-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
