@@ -132,8 +132,8 @@ export class LiveTab {
   /** A load that neither ends nor fails shows only a spinner and would leave no trace of which site hung. */
   private noteIfLoadIsSlow(): void {
     clearTimeout(this.slowLoad)
-    // Not for incognito: the log would keep the name of a site visited there.
-    if (!this.session.isPersistent()) return
+    // Only while measuring (YARC_PERF), and never for incognito: the log would keep the name of a site that was visited.
+    if (!perf || !this.session.isPersistent()) return
     this.slowLoad = setTimeout(() => {
       const wc = this.wc
       if (wc.isDestroyed() || !wc.isLoading()) return

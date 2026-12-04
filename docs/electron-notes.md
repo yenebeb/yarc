@@ -1011,7 +1011,7 @@ Gaps seen in the extensions' logs, none of which stopped them: `contextMenus.upd
 `windows.getCurrent()` returns `null` from a service worker until the library knows a tab. At launch the
 web store library logs *"Failed to start worker for extension …"* for every extension with a service worker,
 working or not: it asks for the worker the moment it loaded the extension, before Chromium has registered it
-(seen with a one-line test extension, 2026-12-04). Ten seconds later YARC asks again and logs the real answer:
+(seen with a one-line test extension, 2026-12-04). Started with `YARC_PERF`, YARC asks again ten seconds later and logs the real answer:
 *"[extensions] the background of … runs"*, or that it does not, with Electron's reason (`net/extensions.ts`).
 
 **Native messaging** (patched in `patches/electron-chrome-extensions.patch`):

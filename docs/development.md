@@ -75,7 +75,7 @@ Where each of these lives, which folders are security-sensitive and what checks 
 
 ## Measuring speed
 
-YARC measures nothing by itself. Started with `YARC_PERF=<file>`, it times its own startup and the work that runs often (sending the state to the sidebar, laying out the views, a command-bar search, saving `state.json`, and every time the main process was busy for over 50 ms), and writes the numbers to that file when it quits ([`src/main/core/perf.ts`](../src/main/core/perf.ts)). The file stays on this computer; without the variable none of it runs.
+YARC measures nothing by itself. Started with `YARC_PERF=<file>`, it times its own startup and the work that runs often (sending the state to the sidebar, laying out the views, a command-bar search, saving `state.json`, and every time the main process was busy for over 50 ms), and writes the numbers to that file when it quits ([`src/main/core/perf.ts`](../src/main/core/perf.ts)). The file stays on this computer; without the variable none of it runs. With it, the log (`main.log`) also gets a line for every load still going after 30 seconds (the site's origin, and whether the page itself or something on it hasn't arrived; never for incognito) and, ten seconds after launch, one per extension saying whether its background runs.
 
 ```sh
 pnpm build

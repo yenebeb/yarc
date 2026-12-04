@@ -8,6 +8,7 @@ import type { Browser } from '../browser'
 import { NetRules } from './declarative-net-request'
 import { ExtensionGrants, type Grant } from './extension-grants'
 import { logInfo } from '../core/log'
+import { perf } from '../core/perf'
 import { listenBeforeSendHeaders, type ProfileRuntime } from '../core/profiles'
 import type { LiveTab } from '../core/tab'
 
@@ -132,13 +133,13 @@ export class Extensions {
       console.error('[extensions] web store setup failed', err)
     }
     refresh()
-    setTimeout(() => void this.reportBackgrounds(rt.session), BACKGROUNDS_SETTLED_AFTER)
+    if (perf) setTimeout(() => void this.reportBackgrounds(rt.session), BACKGROUNDS_SETTLED_AFTER)
     const update = () => updateExtensions(rt.session).catch((err: unknown) => console.warn('[extensions] update failed', err))
     setTimeout(update, 60_000)
     setInterval(update, UPDATE_EVERY)
   }
 
-  /** The web store library asks for each background the moment it loaded the extension, before Chromium has registered it, and logs "Failed to start worker" for every one. Asked once things settled, the answer is real. */
+  /** The web store library asks for each background the moment it loaded the extension, before Chromium has registered it, and logs "Failed to start worker" for every one. Asked once things settled, the answer is real. Only while measuring (YARC_PERF): the log would name the extensions. */
   private async reportBackgrounds(ses: Session): Promise<void> {
     for (const extension of ses.extensions.getAllExtensions()) {
       if (!extension.manifest.background?.service_worker) continue
