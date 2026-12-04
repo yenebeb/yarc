@@ -44,6 +44,7 @@ const UNREQUESTED_POPUP_MS = 30_000
 const LOAD_RETRIES = 3
 const LOAD_RETRY_MS = 1500
 const PAINT_DELAY_MS = 200
+const SLOW_LOAD_MS = 30_000
 
 const WEB_SCHEMES = /^(https?|file|about|data|blob|chrome-extension|view-source|devtools|chrome):/i
 
@@ -115,6 +116,23 @@ export class LiveTab {
       // Right after waking or unlocking, the Mac's network is often still coming back and the first load fails.
       if (this.neverLoaded && this.loadAttempts++ < LOAD_RETRIES) setTimeout(() => this.loadIfEmpty(), LOAD_RETRY_MS * this.loadAttempts)
     }
+  }
+
+  /** The page a navigation is on its way to, until it arrives. */
+  private goingTo?: string
+  private slowLoad: NodeJS.Timeout | undefined
+
+  /** A load that neither ends nor fails shows only a spinner and would leave no trace of which site hung. */
+  private noteIfLoadIsSlow(): void {
+    clearTimeout(this.slowLoad)
+    // Not for incognito: the log would keep the name of a site visited there.
+    if (!this.session.isPersistent()) return
+    this.slowLoad = setTimeout(() => {
+      const wc = this.wc
+      if (wc.isDestroyed() || !wc.isLoading()) return
+      const waitingFor = this.goingTo ? 'the page itself has not arrived' : 'the page is there, something on it is not'
+      console.warn(`[tab] still loading after ${SLOW_LOAD_MS / 1000} s:`, originOf(this.goingTo ?? wc.getURL()), `(${waitingFor})`)
+    }, SLOW_LOAD_MS)
   }
 
   get neverLoaded(): boolean {
@@ -199,13 +217,20 @@ export class LiveTab {
         this.host.onTabChanged(this, { favicon })
       })
     })
-    wc.on('did-start-loading', () => this.host.onTabChanged(this, {}))
+    wc.on('did-start-loading', () => {
+      this.noteIfLoadIsSlow()
+      this.host.onTabChanged(this, {})
+    })
     wc.on('did-stop-loading', () => {
       perf?.mark('first page loaded')
+      clearTimeout(this.slowLoad)
       this.host.onTabChanged(this, {})
       if (this.sampledFor !== undefined) this.sampleBarColor(true)
     })
-    wc.on('did-navigate', (_e, url) => this.host.onTabChanged(this, { url, navigated: true }))
+    wc.on('did-navigate', (_e, url) => {
+      this.goingTo = undefined
+      this.host.onTabChanged(this, { url, navigated: true })
+    })
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (isMainFrame) this.host.onTabChanged(this, { url })
     })
@@ -213,7 +238,9 @@ export class LiveTab {
     wc.on('media-started-playing', () => this.setPlaying(true))
     wc.on('media-paused', () => this.setPlaying(false))
     wc.on('did-start-navigation', (details) => {
-      if (details.isMainFrame && !details.isSameDocument) this.setPlaying(false)
+      if (!details.isMainFrame || details.isSameDocument) return
+      this.goingTo = details.url
+      this.setPlaying(false)
     })
     wc.on('before-input-event', (e, input) => this.host.onTabInput(this, e, input))
     wc.on('focus', () => this.host.onTabFocus(this))
