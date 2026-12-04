@@ -114,9 +114,9 @@ export class LiveTab {
       await this.wc.loadURL(url)
       this.loadAttempts = 0
     } catch (err) {
-      const code = (err as { errno?: number }).errno
-      // The origin only: a URL can hold tokens, and an incognito tab's shouldn't reach any log.
-      console.warn('[tab] load failed', originOf(url), code, (err as Error).message)
+      const { errno: code, code: name } = err as { errno?: number; code?: string }
+      // Never the error's message: Electron puts the whole address in it. The site is named only while measuring (YARC_PERF), an incognito tab's never.
+      console.warn('[tab] load failed', code, name ?? '', perf && this.session.isPersistent() ? originOf(url) : '')
       // Right after waking or unlocking, the Mac's network is often still coming back and the first load fails.
       if (this.neverLoaded && this.loadAttempts++ < LOAD_RETRIES) {
         this.setProblem(undefined)

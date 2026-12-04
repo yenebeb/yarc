@@ -74,7 +74,8 @@ export class Profiles {
       try {
         stored = JSON.parse(readFileSync(file, 'utf8'))
       } catch (err) {
-        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error('[profiles] could not read the saved site permissions, starting without them', err)
+        // Not the error itself: one from reading JSON quotes a piece of the file, which names sites.
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error('[profiles] could not read the saved site permissions, starting without them:', (err as NodeJS.ErrnoException).code ?? (err as Error).name)
       }
       d = new SiteDecisions(stored, (data) => {
         try {
