@@ -115,12 +115,16 @@ export type FloatOp =
   | { kind: 'drag'; phase: 'start' | 'move' | 'end'; x: number; y: number }
 
 /** 'sync' asks for the toasts sent before the stack listened; 'size' is the stack's size with room for its shadow, 0 by 0 once it's empty. */
-export type ToastOp = { kind: 'sync' } | { kind: 'size'; width: number; height: number } | { kind: 'undo'; step: number }
+export type ToastOp = { kind: 'sync' } | { kind: 'size'; width: number; height: number } | { kind: 'press'; press: ToastPress }
 
-/** `undoStep`: the toast offers to take back the sidebar change it tells of. */
+/** What pressing a toast does: Undo is a button on it for the sidebar change it tells of; a download's toast is pressed as a whole. */
+export type ToastPress = { kind: 'undo'; step: number } | { kind: 'download'; id: string }
+
+/** `key`: a later toast with the same key takes this one's place, as "Downloaded" does of "Downloading". */
 export interface ToastMessage {
   text: string
-  undoStep?: number
+  key?: string
+  press?: ToastPress
 }
 
 /** A page being swiped `offset` points away from its `rect` (window points); at `progress` 1 letting go goes. */

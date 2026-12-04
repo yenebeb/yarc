@@ -257,7 +257,7 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
   await perform(browser, action)
   const step = browser.sidebarUndo.remember(before)
   const said = SAYS_IT_CAN_BE_UNDONE[action.type]
-  if (step !== undefined && said) browser.toast(said, step)
+  if (step !== undefined && said) browser.toast(said, { press: { kind: 'undo', step } })
 }
 
 async function perform(browser: Browser, action: Action): Promise<void> {

@@ -24,7 +24,7 @@ import type { Action } from '../shared/actions'
 import { fileKind } from '../shared/bend-formats'
 import type { BendsPanel } from '../shared/bend-views'
 import { withPin } from '../shared/extension-pins'
-import { IPC } from '../shared/ipc'
+import { IPC, type ToastMessage, type ToastPress } from '../shared/ipc'
 import type { CommandId } from '../shared/keymap'
 import { findCanvas, findItem, profileOfItem } from '../shared/tree'
 import type {
@@ -149,7 +149,7 @@ export class Browser implements TabHost {
   private mirror = new Mirror((wc, still) => this.sendStill(wc, still))
   recordingShortcut = false
   readonly downloads = new DownloadList({
-    toast: (text) => this.toast(text),
+    toast: (text, downloadId) => this.toast(text, downloadId ? { key: downloadId, press: { kind: 'download', id: downloadId } } : {}),
     startedByPage: (page) => [...this.live.values()].some((tab) => tab.wc === page && !tab.userActivated),
     changed: () => this.emitSoon(),
     progressed: () => this.emitSlowly(),
@@ -707,12 +707,21 @@ export class Browser implements TabHost {
     for (const browser of Browser.all) browser.emitSoon()
   }
 
-  toast(text: string, undoStep?: number): void {
+  toast(text: string, extras: Omit<ToastMessage, 'text'> = {}): void {
     const window = this.cur
     const win = this.window?.win
     if (!win || win.isDestroyed()) return
-    this.window.toasts ??= new ToastView(win, this.windowInput(window), (step) => this.resumeIn(window, () => this.sidebarUndo.undoStep(step)))
-    this.window.toasts.show({ text, undoStep }, window.layout.content)
+    this.window.toasts ??= new ToastView(win, this.windowInput(window), (press) => this.resumeIn(window, () => this.toastPressed(press)))
+    this.window.toasts.show({ text, ...extras }, window.layout.content)
+  }
+
+  /** A finished download opens; one still coming shows where its progress is. */
+  private toastPressed(press: ToastPress): void {
+    if (press?.kind === 'undo') return this.sidebarUndo.undoStep(Number(press.step))
+    if (press?.kind !== 'download') return
+    const download = this.downloads.items.find((item) => item.id === press.id)
+    if (download?.state === 'completed') void this.downloads.open(download.id, false, this.window.win)
+    else this.setOverlay({ kind: 'library', tab: 'downloads' })
   }
 
   private showNotice(text: string, closeAfterMs: number): void {

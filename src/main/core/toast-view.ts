@@ -1,6 +1,6 @@
 // Its own view, above the tabs, Peek and the overlay, so a toast shows whatever is open and never closes it.
 import type { BrowserWindow, Event, Input, Rectangle, WebContentsView } from 'electron'
-import { IPC, type ToastMessage, type ToastOp } from '../../shared/ipc'
+import { IPC, type ToastMessage, type ToastOp, type ToastPress } from '../../shared/ipc'
 import { handleUi } from './ui-origin'
 import { uiView } from './ui-view'
 
@@ -18,7 +18,7 @@ export class ToastView {
   constructor(
     private win: BrowserWindow,
     private onShortcut: (e: Event, input: Input) => void,
-    private onUndo: (step: number) => void
+    private onPress: (press: ToastPress) => void
   ) {
     ToastView.registerIpc()
   }
@@ -89,8 +89,8 @@ export class ToastView {
         this.sendWidth()
         for (const toast of this.waiting.splice(0)) this.view?.webContents.send(IPC.toast, toast)
         return
-      case 'undo':
-        return this.onUndo(Number(op.step))
+      case 'press':
+        return this.onPress(op.press)
       case 'size':
         this.size = { width: op.width, height: op.height }
         return this.fit()
