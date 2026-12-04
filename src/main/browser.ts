@@ -67,6 +67,8 @@ import { overlayRect, peekRects, promptAnchor, trafficLightsAt, type WindowFrame
 import { PageSwipe, type SwipeTarget } from './features/page-swipe'
 import { AgentBarView } from './core/agent-bar-view'
 import { PromptView } from './core/prompt-view'
+import { QuestionView } from './core/question-view'
+import type { Question } from './features/questions'
 import { ToastView } from './core/toast-view'
 import { SharePicker } from './core/share-picker'
 import { setSwipeStage } from './core/swipe-nav'
@@ -717,6 +719,19 @@ export class Browser implements TabHost {
     this.window.toasts.show({ text, ...extras }, window.layout.content)
   }
 
+  /** In a card over the current window, in its space's colours; no without a window to ask in. */
+  ask(question: Question): Promise<boolean> {
+    const window = this.cur
+    const win = this.window?.win
+    if (!win || win.isDestroyed()) return Promise.resolve(false)
+    window.main.questions ??= new QuestionView(win, {
+      waitingChanged: () => this.resumeIn(window, () => this.syncPrompts()),
+      failed: () => this.resumeIn(window, () => this.toast('YARC couldn’t ask its question, so nothing was changed. Try again.'))
+    })
+    const { color, color2 } = this.space
+    return window.main.questions.ask({ ...question, theme: { color, color2, appearance: appearanceOf(this.space) } })
+  }
+
   private toastedDownloads = new Map<ID, WindowSession>()
 
   /** In the window its first toast showed in, so "Downloaded" takes the place of "Downloading" there even when another window is current by then. */
@@ -1087,6 +1102,8 @@ export class Browser implements TabHost {
     const mainWindow = this.window
     if (!mainWindow.prompt || mainWindow.win.isDestroyed()) return
     const kind = mainWindow.overlayMode.kind
+    // A question has the window's keys until it is answered: a site's request waits behind it, so no key meant for one lands on the other.
+    if (mainWindow.questions?.waiting) return mainWindow.prompt.show(undefined)
     if (kind !== 'none' && kind !== 'sidebar' && kind !== 'find' && kind !== 'peek') return mainWindow.prompt.show(undefined)
     mainWindow.prompt.show(queue.next(this.pagesOnScreen()), promptAnchor(this.frame(), !!this.cur.fullscreenTab))
   }

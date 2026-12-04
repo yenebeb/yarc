@@ -418,10 +418,7 @@ function Extensions({ state }: { state: AppState }) {
   const space = activeSpace(state)
   const profile = state.profiles.find((profile) => profile.id === space.profileId)
   const list = state.extensions[space.profileId] ?? []
-  const remove = (extension: ExtensionInfo) => {
-    const asked = `Remove “${extension.name}”? It is removed from the profile “${profile?.name ?? 'this profile'}”, along with its data.`
-    if (window.confirm(asked)) dispatch({ type: 'removeExtension', profileId: space.profileId, id: extension.id })
-  }
+  const remove = (extension: ExtensionInfo) => dispatch({ type: 'removeExtension', profileId: space.profileId, id: extension.id, ask: true })
   return (
     <>
       <Group>
