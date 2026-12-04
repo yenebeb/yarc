@@ -475,6 +475,11 @@ export class Browser implements TabHost {
     }
   }
 
+  /** After an await another window may be the current one: carry on in the window the work began in, unless it closed meanwhile. */
+  resumeIn(window: WindowSession, run: () => void): void {
+    if (window.open) this.inWin(window, run)
+  }
+
   useFocused(): void {
     const focused = BrowserWindow.getFocusedWindow()
     const window = this.wins.find((candidate) => candidate.main.win === focused)
@@ -913,6 +918,7 @@ export class Browser implements TabHost {
       }
     }
     this.cur.layout = { content: pageArea ?? content, views, splitId, devtools }
+    this.tabs.hidden.shown(views.map((view) => view.id))
     mainWindow.toasts?.place(pageArea ?? content)
     if (this.cur.peek) mainWindow.setTop(this.cur.peek.tab.view, peekRects(content).card)
     const mode = mainWindow.overlayMode.kind === 'peek' ? this.peekMode() : this.placed(mainWindow.overlayMode)

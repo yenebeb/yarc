@@ -91,16 +91,19 @@ async function exportBookmarks(browser: Browser): Promise<void> {
 
 async function floatingPlayerDemo(browser: Browser): Promise<void> {
   if (!browser.state.settings.floatVideos) return browser.toast('Turn on floating videos in Settings first')
+  const window = browser.cur
   const from = browser.space.activeItemId
   const demo = browser.tabs.newTab(FLOATING_DEMO_URL)
   demo.title = 'Floating Player Demo'
   const tab = browser.live.get(demo.id)
   for (let attempt = 0; attempt < 50 && tab && !tab.playing && !tab.destroyed; attempt++) await sleep(100)
-  if (!tab?.playing || browser.space.activeItemId !== demo.id) return
+  if (!tab?.playing) return
   await sleep(1200)
-  if (browser.space.activeItemId !== demo.id) return
-  if (from && findItem(browser.state, from)) browser.activate(from)
-  else browser.toast('Switch to another tab to see the video float')
+  browser.resumeIn(window, () => {
+    if (browser.space.activeItemId !== demo.id) return
+    if (from && findItem(browser.state, from)) browser.activate(from)
+    else browser.toast('Switch to another tab to see the video float')
+  })
 }
 
 /** Chromium drops a view's key-ups after a key-down the browser handled, until its next key-down: send one so releasing Ctrl gets through. */
@@ -456,9 +459,11 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
       return browser.changed()
     case 'import': {
       if (!action.keepOverlay) browser.setOverlay({ kind: 'none' }, false)
+      const window = browser.cur
       const summary = await runImport(browser, action.source, action.path)
       browser.historySync?.profilesChanged()
-      return summary ? browser.toast(summary) : undefined
+      if (summary) browser.resumeIn(window, () => browser.toast(summary))
+      return
     }
     case 'exportBookmarks':
       browser.setOverlay({ kind: 'none' }, false)
@@ -468,8 +473,9 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
       return exportEverything(browser)
     case 'importChoices': {
       if (browser.window.overlayMode.kind === 'onboarding') return importForWelcome(browser, action.ids)
+      const window = browser.cur
       const summary = await importChoices(browser, browser.imports.chosen(action.ids))
-      if (summary) browser.toast(summary)
+      if (summary) browser.resumeIn(window, () => browser.toast(summary))
       browser.historySync?.profilesChanged()
       return
     }
