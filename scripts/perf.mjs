@@ -24,8 +24,9 @@ const settle = () => sleep(1500)
 const icon = Buffer.concat([readFileSync(join(ROOT, 'build/icon-small.svg')), Buffer.from(`<!--${'x'.repeat(option('favicon', 700))}-->`)])
 const server = createServer((request, response) => {
   if (request.url === '/icon.svg') return response.setHeader('content-type', 'image/svg+xml').end(icon)
+  const name = encodeURIComponent(request.url ?? '')
   response.setHeader('content-type', 'text/html')
-  response.end(`<!doctype html><title>Page ${request.url}</title><link rel="icon" href="/icon.svg"><h1>${request.url}</h1>${'<p>Some text on the page.</p>'.repeat(200)}`)
+  response.end(`<!doctype html><title>Page ${name}</title><link rel="icon" href="/icon.svg"><h1>${name}</h1>${'<p>Some text on the page.</p>'.repeat(200)}`)
 })
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 const base = `http://127.0.0.1:${server.address().port}`

@@ -231,7 +231,8 @@ test('a site that can’t be found says so, and going to a page that works shows
 
 test('a page that crashed says so where it was, and Reload brings it back', async () => {
   const id = await openTab('/one')
-  await app.evaluate((_electron, tabId) => (globalThis as any).arcBrowser.live.get(tabId).wc.forcefullyCrashRenderer(), id)
+  // Chromium's own address for crashing a page. On Linux forcefullyCrashRenderer wrote a crash report in CI and left the page running.
+  await app.evaluate((_electron, tabId) => void (globalThis as any).arcBrowser.live.get(tabId).wc.loadURL('chrome://crash').catch(() => {}), id)
   const problem = (await sidebar()).getByRole('alert')
   await expect(problem.getByRole('heading')).toHaveText('This page stopped working')
 
