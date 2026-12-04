@@ -149,7 +149,7 @@ export class Browser implements TabHost {
   private mirror = new Mirror((wc, still) => this.sendStill(wc, still))
   recordingShortcut = false
   readonly downloads = new DownloadList({
-    toast: (text, downloadId) => this.toast(text, downloadId ? { key: downloadId, press: { kind: 'download', id: downloadId } } : {}),
+    toast: (text, downloadId) => (downloadId ? this.toastOfDownload(text, downloadId) : this.toast(text)),
     startedByPage: (page) => [...this.live.values()].some((tab) => tab.wc === page && !tab.userActivated),
     changed: () => this.emitSoon(),
     progressed: () => this.emitSlowly(),
@@ -713,6 +713,20 @@ export class Browser implements TabHost {
     if (!win || win.isDestroyed()) return
     this.window.toasts ??= new ToastView(win, this.windowInput(window), (press) => this.resumeIn(window, () => this.toastPressed(press)))
     this.window.toasts.show({ text, ...extras }, window.layout.content)
+  }
+
+  private toastedDownloads = new Map<ID, WindowSession>()
+
+  /** In the window its first toast showed in, so "Downloaded" takes the place of "Downloading" there even when another window is current by then. */
+  private toastOfDownload(text: string, id: ID): void {
+    const first = this.toastedDownloads.get(id)
+    const window = first?.open ? first : this.cur
+    const stillComing = this.downloads.items.find((item) => item.id === id)?.state === 'progressing'
+    if (stillComing) this.toastedDownloads.set(id, window)
+    else this.toastedDownloads.delete(id)
+    const extras: Omit<ToastMessage, 'text'> = { key: id, press: { kind: 'download', id } }
+    if (window?.open) this.inWin(window, () => this.toast(text, extras))
+    else this.toast(text, extras)
   }
 
   /** A finished download opens; one still coming shows where its progress is. */
