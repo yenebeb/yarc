@@ -1,5 +1,5 @@
 // Measures the built app on a heavy profile, on this computer only (docs/development.md, "Measuring speed").
-// `pnpm build`, then `node scripts/perf.mjs [--tabs=100] [--archive=1000] [--history=20000] [--favicon=4000] [--launches=3]`.
+// `pnpm build`, then `node scripts/perf.mjs [--tabs=100] [--archive=1000] [--history=20000] [--favicon=700] [--launches=3]`.
 // It fills a throwaway profile, starts the app with YARC_PERF (src/main/core/perf.ts) and prints what startup and a few everyday actions cost.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -19,8 +19,9 @@ const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, mil
 // Past the slow emit's one second, so what an action caused is counted with it.
 const settle = () => sleep(1500)
 
-// Padded to the size of a usual site icon: every tab's icon travels with the state.
-const icon = Buffer.concat([readFileSync(join(ROOT, 'build/icon-small.svg')), Buffer.from(`<!--${'x'.repeat(option('favicon', 4000))}-->`)])
+// Every tab's icon travels with the state. A profile in daily use (measured 2026-12-04) keeps one for about half its tabs, 2.5 KB each as
+// saved; `--favicon` is the padding that brings this icon to that size.
+const icon = Buffer.concat([readFileSync(join(ROOT, 'build/icon-small.svg')), Buffer.from(`<!--${'x'.repeat(option('favicon', 700))}-->`)])
 const server = createServer((request, response) => {
   if (request.url === '/icon.svg') return response.setHeader('content-type', 'image/svg+xml').end(icon)
   response.setHeader('content-type', 'text/html')
@@ -64,8 +65,9 @@ async function fillProfile() {
       const space = browser.space
       const day = 864e5
       const topics = ['sailing', 'browsers', 'gardening', 'typography', 'cycling', 'astronomy', 'baking', 'chess']
-      const added = Array.from({ length: tabs }, (_unused, number) => Object.assign(browser.tabs.newTab(`${base}/tab-${number}`, { activate: false }), { title: `Tab ${number}`, favicon }))
-      for (let number = 0; number < archive; number++) browser.tabs.archive({ url: `${base}/archived-${number}`, title: `Archived page ${number}`, favicon }, space.id)
+      const iconOf = (number) => (number % 2 ? undefined : favicon)
+      const added = Array.from({ length: tabs }, (_unused, number) => Object.assign(browser.tabs.newTab(`${base}/tab-${number}`, { activate: false }), { title: `Tab ${number}`, favicon: iconOf(number) }))
+      for (let number = 0; number < archive; number++) browser.tabs.archive({ url: `${base}/archived-${number}`, title: `Archived page ${number}`, favicon: iconOf(number) }, space.id)
       browser.profiles.get(space.profileId).history.import(
         Array.from({ length: history }, (_unused, number) => ({
           url: `https://site-${number % 500}.test/article/${number}`,
