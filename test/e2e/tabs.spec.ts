@@ -231,8 +231,8 @@ test('a site that can’t be found says so, and going to a page that works shows
 
 test('a page that crashed says so where it was, and Reload brings it back', async () => {
   const id = await openTab('/one')
-  // Chromium's own address for crashing a page. On Linux forcefullyCrashRenderer wrote a crash report in CI and left the page running.
-  await app.evaluate((_electron, tabId) => void (globalThis as any).arcBrowser.live.get(tabId).wc.loadURL('chrome://crash').catch(() => {}), id)
+  // The page's process is ended from outside: on the Linux runner neither forcefullyCrashRenderer nor chrome://crash took the page down.
+  await app.evaluate((_electron, tabId) => void process.kill((globalThis as any).arcBrowser.live.get(tabId).wc.getOSProcessId(), 'SIGKILL'), id)
   const seenByYarc = () =>
     app.evaluate((_electron, tabId) => {
       const tab = (globalThis as any).arcBrowser.live.get(tabId)
