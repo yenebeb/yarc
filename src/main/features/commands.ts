@@ -182,10 +182,10 @@ export function runCommand(browser: Browser, cmd: CommandId | string): void {
       return void browser.openIncognito()
     case 'closeTab':
       if (browser.cur.peek) return browser.closePeek()
-      if (space.activeItemId) browser.tabs.close(space.activeItemId)
+      if (space.activeItemId) void browser.dispatch({ type: 'close', id: space.activeItemId })
       return
     case 'togglePin':
-      if (space.activeItemId) browser.tabs.togglePin(space.activeItemId)
+      if (space.activeItemId) void browser.dispatch({ type: 'togglePin', id: space.activeItemId })
       return
     case 'nextTab':
     case 'prevTab': {
@@ -255,8 +255,9 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
   if (!UNDOABLE.has(action.type)) return perform(browser, action)
   const before = browser.sidebarUndo.beforeChange()
   await perform(browser, action)
+  const step = browser.sidebarUndo.remember(before)
   const said = SAYS_IT_CAN_BE_UNDONE[action.type]
-  if (browser.sidebarUndo.remember(before) && said) browser.toast(said, true)
+  if (step !== undefined && said) browser.toast(said, step)
 }
 
 async function perform(browser: Browser, action: Action): Promise<void> {
@@ -273,7 +274,7 @@ async function perform(browser: Browser, action: Action): Promise<void> {
     case 'reopenClosed':
       return browser.tabs.reopenClosed()
     case 'undo':
-      return browser.sidebarUndo.undo()
+      return browser.sidebarUndo.undoLast()
     case 'togglePin':
       return browser.tabs.togglePin(action.id)
     case 'addFavorite':

@@ -10,7 +10,7 @@ const MAX_SHOWN = 3
 interface Toast {
   id: number
   text: string
-  undo?: boolean
+  undoStep?: number
   lastShownAt: number
 }
 
@@ -33,12 +33,21 @@ function Card({ toast, paused, onDone }: { toast: Toast; paused: boolean; onDone
   return (
     <div className="toast" role="status" onMouseDown={onDone}>
       {toast.text}
-      {toast.undo ? (
-        <button type="button" className="toast-undo" onMouseDown={() => void arc.toast({ kind: 'undo' })}>
-          Undo
-        </button>
-      ) : null}
+      {toast.undoStep === undefined ? null : <UndoButton step={toast.undoStep} onDone={onDone} />}
     </div>
+  )
+}
+
+/** Its mouse-down stays with it: the card closes on one, and would be gone before the click. */
+function UndoButton({ step, onDone }: { step: number; onDone: () => void }) {
+  const undo = () => {
+    void arc.toast({ kind: 'undo', step })
+    onDone()
+  }
+  return (
+    <button type="button" className="toast-undo" onMouseDown={(event) => event.stopPropagation()} onClick={undo}>
+      Undo
+    </button>
   )
 }
 
@@ -51,12 +60,12 @@ function App() {
   const shown = toasts.slice(0, MAX_SHOWN)
 
   useEffect(() => {
-    const off = arc.onToast(({ text, undo }) =>
+    const off = arc.onToast(({ text, undoStep }) =>
       setToasts((current) => {
         const showing = current.findIndex((toast) => toast.text === text)
         if (showing >= MAX_SHOWN) return current
         if (showing >= 0) return current.map((toast, index) => (index === showing ? { ...toast, lastShownAt: Date.now() } : toast))
-        return [...current, { id: nextId++, text, undo, lastShownAt: Date.now() }]
+        return [...current, { id: nextId++, text, undoStep, lastShownAt: Date.now() }]
       })
     )
     const offWidth = arc.onToastRoom(setPageWidth)

@@ -707,12 +707,12 @@ export class Browser implements TabHost {
     for (const browser of Browser.all) browser.emitSoon()
   }
 
-  toast(text: string, undo = false): void {
+  toast(text: string, undoStep?: number): void {
     const window = this.cur
     const win = this.window?.win
     if (!win || win.isDestroyed()) return
-    this.window.toasts ??= new ToastView(win, this.windowInput(window), () => this.resumeIn(window, () => this.sidebarUndo.undo()))
-    this.window.toasts.show({ text, undo }, window.layout.content)
+    this.window.toasts ??= new ToastView(win, this.windowInput(window), (step) => this.resumeIn(window, () => this.sidebarUndo.undoStep(step)))
+    this.window.toasts.show({ text, undoStep }, window.layout.content)
   }
 
   private showNotice(text: string, closeAfterMs: number): void {
@@ -1197,7 +1197,9 @@ export class Browser implements TabHost {
   }
 
   onTabProblem(tab: LiveTab): void {
-    this.inWin(this.winOf(tab), () => this.relayout())
+    // Its view is off screen while the problem lasts, so the window is found by the pane it keeps for the tab.
+    const holding = this.wins.filter((window) => window.open && window.layout.views.some((pane) => pane.id === tab.itemId && !pane.elsewhere))
+    for (const window of holding.length ? holding : [this.winOf(tab)]) this.inWin(window, () => this.relayout())
   }
 
   /** A page whose process died starts over in a new one. */

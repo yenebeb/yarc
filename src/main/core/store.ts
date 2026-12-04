@@ -140,7 +140,7 @@ export class Store {
     mkdirSync(dirname(file), { recursive: true })
     timed('save state', () => {
       const json = JSON.stringify(this.state)
-      perf?.add('state.json bytes', json.length)
+      perf?.add('state.json bytes', Buffer.byteLength(json))
       writeFileAtomic(file, json)
     })
   }

@@ -18,7 +18,7 @@ export class ToastView {
   constructor(
     private win: BrowserWindow,
     private onShortcut: (e: Event, input: Input) => void,
-    private onUndo: () => void
+    private onUndo: (step: number) => void
   ) {
     ToastView.registerIpc()
   }
@@ -90,7 +90,7 @@ export class ToastView {
         for (const toast of this.waiting.splice(0)) this.view?.webContents.send(IPC.toast, toast)
         return
       case 'undo':
-        return this.onUndo()
+        return this.onUndo(Number(op.step))
       case 'size':
         this.size = { width: op.width, height: op.height }
         return this.fit()

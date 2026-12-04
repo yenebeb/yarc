@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { app, base, dispatch, mod, openTab, space, toasts, useApp } from './app'
+import { app, base, dispatch, mod, openTab, pressInActiveTab, space, toasts, useApp } from './app'
 
 useApp()
 
@@ -36,7 +36,7 @@ test('clearing Today says so, and its Undo brings every tab back', async () => {
   expect(await todayUrls()).toEqual([])
 
   const cleared = (await toasts()).locator('.toast', { hasText: 'Today cleared' })
-  await cleared.getByRole('button', { name: 'Undo' }).dispatchEvent('mousedown')
+  await cleared.getByRole('button', { name: 'Undo' }).click()
 
   await expect.poll(todayUrls).toEqual(['/two', '/one'])
 })
@@ -54,4 +54,15 @@ test('Ctrl/Cmd+Z in the sidebar takes back the last change there, one change at 
 
   await pressUndoInSidebar()
   await expect.poll(todayUrls, 'and back at the bottom').toEqual(['/three', '/two', '/one'])
+})
+
+test('a tab closed with Ctrl/Cmd+W comes back with Undo', async () => {
+  await openTab('/one')
+  await openTab('/two')
+  await pressInActiveTab('W', [mod])
+  await expect.poll(todayUrls).toEqual(['/one'])
+
+  await dispatch({ type: 'command', id: 'undoSidebar' })
+
+  expect(await todayUrls()).toEqual(['/two', '/one'])
 })

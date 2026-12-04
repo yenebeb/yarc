@@ -37,7 +37,7 @@ export class Perf {
 
   /** Measured after the work that sent it, so a stopwatch around that work doesn't time the measuring. */
   addSize(name: string, sent: unknown): void {
-    setImmediate(() => this.add(`${name} bytes`, JSON.stringify(sent).length))
+    setImmediate(() => this.add(`${name} bytes`, Buffer.byteLength(JSON.stringify(sent))))
   }
 
   /** Call what it returns when the work is done. */

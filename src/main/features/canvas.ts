@@ -198,7 +198,7 @@ export class Canvases {
 
   private target(canvasId: ID | 'new', newIn: Space): PinnedCanvas | undefined {
     if (canvasId === 'new') {
-      const canvas = this.create(newIn)
+      const canvas = this.create(this.browser.store.space(newIn.id) ?? this.browser.space)
       this.browser.changed()
       return canvas
     }

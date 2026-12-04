@@ -1,7 +1,7 @@
 import { arrangementOf, sameArrangement, takeBack, type SidebarArrangement, type SidebarStep } from '../../shared/sidebar-undo'
 import type { ID } from '../../shared/types'
 import { removeFromSplits } from '../../shared/split'
-import { findItem } from '../../shared/tree'
+import { findItem, profileOfItem } from '../../shared/tree'
 import type { Browser } from '../browser'
 
 const MAX_STEPS = 50
@@ -15,7 +15,8 @@ export interface BeforeChange {
 
 /** The changes to the sidebar that can be taken back, newest last. */
 export class SidebarUndo {
-  private steps: (SidebarStep & { was: BeforeChange })[] = []
+  private steps: (SidebarStep & { id: number; was: BeforeChange })[] = []
+  private lastId = 0
   private readonly browser: Browser
 
   constructor(browser: Browser) {
@@ -26,21 +27,35 @@ export class SidebarUndo {
     return { arrangement: arrangementOf(this.browser.state), spaceId: this.browser.space.id, selected: this.browser.space.activeItemId }
   }
 
-  /** Once the change is made. False when it moved nothing. */
-  remember(was: BeforeChange): boolean {
+  /** Once the change is made: the step's number, or nothing when the change moved nothing. */
+  remember(was: BeforeChange): number | undefined {
     const after = arrangementOf(this.browser.state)
-    if (sameArrangement(was.arrangement, after)) return false
-    this.steps.push({ before: was.arrangement, after, was })
+    if (sameArrangement(was.arrangement, after)) return undefined
+    this.steps.push({ id: ++this.lastId, before: was.arrangement, after, was })
     if (this.steps.length > MAX_STEPS) this.steps.shift()
-    return true
+    return this.lastId
   }
 
-  undo(): void {
+  undoLast(): void {
+    if (!this.steps.length) return this.browser.toast('Nothing to undo')
+    this.takeBackLast()
+  }
+
+  /** From the toast that told of step `id`: only that step, and only while nothing came after it. */
+  undoStep(id: number): void {
+    if (this.steps.at(-1)?.id === id) return this.takeBackLast()
+    if (this.steps.some((step) => step.id === id)) this.browser.toast('Other changes came after this one: undo those first')
+  }
+
+  private takeBackLast(): void {
     const browser = this.browser
     const step = this.steps.pop()
-    if (!step) return browser.toast('Nothing to undo')
+    if (!step) return
+    const profileOf = (id: ID) => profileOfItem(browser.state, id)
+    const profilesBefore = [...browser.live.keys()].map((id) => ({ id, profileId: profileOf(id) }))
     const { cameBack, left } = takeBack(browser.state, step)
-    for (const id of left) browser.dropLive(id)
+    // A page keeps the session it was made in: back in a space of another profile, it would show that space the wrong logins.
+    for (const { id, profileId } of profilesBefore) if (profileOf(id) !== profileId) browser.dropLive(id)
     for (const space of browser.state.spaces) {
       for (const id of left) space.splits = removeFromSplits(space.splits, id)
       if (space.activeItemId && left.includes(space.activeItemId)) space.activeItemId = undefined

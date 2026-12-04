@@ -59,7 +59,7 @@ const inMain = (app, work, given) =>
 
 async function fillProfile() {
   const app = await launch()
-  await inMain(
+  const filled = inMain(
     app,
     ({ base, favicon, tabs, archive, history }) => {
       const browser = globalThis.arcBrowser
@@ -81,7 +81,7 @@ async function fillProfile() {
     },
     { base, favicon: `data:image/svg+xml;base64,${icon.toString('base64')}`, ...sizes }
   )
-  await app.close()
+  await filled.finally(() => app.close())
 }
 
 const report = (app) => inMain(app, () => globalThis.arcPerf.report())
@@ -180,7 +180,7 @@ try {
   const scenarios = {
     [`Loading ${TABS_TO_LOAD} tabs`]: async () => (loaded = await loadTabs(app)),
     'Switching tabs 50 times': () => switchTabs(app, loaded),
-    'Typing a 13-letter search': () => typeSearch(app),
+    'Searching for each of 13 letters typed (main only, without drawing the results)': () => typeSearch(app),
     'Resizing the window 20 times': () => resizeWindow(app),
     'Saving the state once': () => inMain(app, () => globalThis.arcBrowser.store.flush())
   }
