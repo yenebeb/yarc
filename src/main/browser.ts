@@ -711,7 +711,7 @@ export class Browser implements TabHost {
     const window = this.cur
     const win = this.window?.win
     if (!win || win.isDestroyed()) return
-    this.window.toasts ??= new ToastView(win, this.windowInput(window), () => window.open && this.inWin(window, () => this.sidebarUndo.undo()))
+    this.window.toasts ??= new ToastView(win, this.windowInput(window), () => this.resumeIn(window, () => this.sidebarUndo.undo()))
     this.window.toasts.show({ text, undo }, window.layout.content)
   }
 
