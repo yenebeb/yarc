@@ -11,7 +11,8 @@ import {
   type WebContents
 } from 'electron'
 import type { ID, LiveInfo } from '../../shared/types'
-import { originOf } from '../../shared/url'
+import { problemOfFailedLoad, type PageProblem } from '../../shared/page-problems'
+import { hostOf, originOf } from '../../shared/url'
 import { openExternalLink } from './external-links'
 import { perf } from './perf'
 import { userAgentFor } from './useragent'
@@ -20,6 +21,8 @@ export type OpenDisposition = 'foreground-tab' | 'background-tab' | 'new-window'
 
 export interface TabHost {
   onTabChanged(tab: LiveTab, change: { url?: string; title?: string; favicon?: string; navigated?: boolean }): void
+  /** The tab got a problem, or its problem went away: its page gives way to the window's card, or comes back. */
+  onTabProblem?(tab: LiveTab): void
   onTabInput(tab: LiveTab, event: Event, input: Input): void
   onTabDestroyed(tab: LiveTab): void
   onTabFocus(tab: LiveTab): void
@@ -73,6 +76,7 @@ export class LiveTab {
   readonly wc: WebContents
   fullscreen = false
   crashed = false
+  problem?: PageProblem
   playing = false
   private lastClick = 0
   private lastActivation = 0
@@ -114,7 +118,10 @@ export class LiveTab {
       // The origin only: a URL can hold tokens, and an incognito tab's shouldn't reach any log.
       console.warn('[tab] load failed', originOf(url), code, (err as Error).message)
       // Right after waking or unlocking, the Mac's network is often still coming back and the first load fails.
-      if (this.neverLoaded && this.loadAttempts++ < LOAD_RETRIES) setTimeout(() => this.loadIfEmpty(), LOAD_RETRY_MS * this.loadAttempts)
+      if (this.neverLoaded && this.loadAttempts++ < LOAD_RETRIES) {
+        this.setProblem(undefined)
+        setTimeout(() => this.loadIfEmpty(), LOAD_RETRY_MS * this.loadAttempts)
+      }
     }
   }
 
@@ -133,6 +140,12 @@ export class LiveTab {
       const waitingFor = this.goingTo ? 'the page itself has not arrived' : 'the page is there, something on it is not'
       console.warn(`[tab] still loading after ${SLOW_LOAD_MS / 1000} s:`, originOf(this.goingTo ?? wc.getURL()), `(${waitingFor})`)
     }, SLOW_LOAD_MS)
+  }
+
+  private setProblem(problem: PageProblem | undefined): void {
+    if (!problem && !this.problem) return
+    this.problem = problem
+    this.host.onTabProblem?.(this)
   }
 
   get neverLoaded(): boolean {
@@ -161,7 +174,8 @@ export class LiveTab {
       shielded: false,
       barColor: this.barColor,
       bends: 0,
-      bendsAttention: false
+      bendsAttention: false,
+      problem: this.problem
     }
   }
 
@@ -229,7 +243,12 @@ export class LiveTab {
     })
     wc.on('did-navigate', (_e, url) => {
       this.goingTo = undefined
+      this.setProblem(undefined)
       this.host.onTabChanged(this, { url, navigated: true })
+    })
+    wc.on('did-fail-load', (_e, errorCode, errorDescription, url, isMainFrame) => {
+      const problem = isMainFrame ? problemOfFailedLoad(errorCode, errorDescription, url) : undefined
+      if (problem) this.setProblem(problem)
     })
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (isMainFrame) this.host.onTabChanged(this, { url })
@@ -259,7 +278,7 @@ export class LiveTab {
       if (details.reason === 'clean-exit') return
       console.warn('[tab] renderer gone', details.reason)
       this.crashed = true
-      this.host.onTabChanged(this, {})
+      this.setProblem({ kind: 'crashed', host: hostOf(wc.getURL()) })
     })
     wc.on('input-event', (_e, input) => {
       if (input.type === 'mouseUp') this.lastClick = Date.now()

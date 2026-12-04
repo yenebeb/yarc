@@ -92,6 +92,7 @@ So a feature that needs a new privilege has to add that function, and the pull r
 | Spaces and folders | `features/spaces.ts` (`browser.spaces`) |
 | What's New, spotlights, boards | `features/whats-new.ts` (`browser.whatsNew`) |
 | Windows, which pages each shows, the overlay, live pages | `src/main/browser.ts` |
+| What a tab says when its page can't load or crashed | `src/shared/page-problems.ts` (which problem, its words), `core/tab.ts` (when), `src/renderer/src/PageProblems.tsx` (the card, drawn by the window where the page would be) |
 | A call the UI makes and waits for | `src/main/ipc.ts`, channel in `src/shared/ipc.ts`, exposed in `src/preload/ui.ts`, typed in `src/renderer/src/api.ts` |
 | A message a web page sends | `PAGE_IPC` in `src/shared/ipc.ts`, handler through `core/page-ipc.ts`, sender in `src/preload/` |
 | A script YARC runs in a page | `core/page-scripts.ts` (isolated worlds), `core/page-devtools.ts` (DevTools protocol) |

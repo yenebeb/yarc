@@ -206,3 +206,37 @@ test('the menu of a page offers to print it, saves it to a file and shows its so
 
   expect((await space()).today.map((tab) => tab.url)).toContain(`view-source:${base}/page-menu`)
 })
+
+test('a page that can’t be reached says so where the page would be, and Try Again shows it once the site is back', async () => {
+  await openTab('/down-once')
+  const problem = (await sidebar()).getByRole('alert')
+  await expect(problem.getByRole('heading')).toHaveText('Can’t reach 127.0.0.1')
+
+  await problem.getByRole('button', { name: 'Try Again' }).click()
+
+  await expect((await pageWithUrl('/down-once')).locator('h1')).toHaveText('down-once')
+  await expect(problem).toHaveCount(0)
+})
+
+test('a site that can’t be found says so, and going to a page that works shows that page', async () => {
+  await openTab('http://nowhere.test/')
+  const problem = (await sidebar()).getByRole('alert')
+  await expect(problem.getByRole('heading')).toHaveText('Can’t find nowhere.test')
+
+  await dispatch({ type: 'open', url: `${base}/one`, where: 'current' })
+
+  await expect((await pageWithUrl('/one')).locator('h1')).toHaveText('one')
+  await expect(problem).toHaveCount(0)
+})
+
+test('a page that crashed says so where it was, and Reload brings it back', async () => {
+  const id = await openTab('/one')
+  await app.evaluate((_electron, tabId) => (globalThis as any).arcBrowser.live.get(tabId).wc.forcefullyCrashRenderer(), id)
+  const problem = (await sidebar()).getByRole('alert')
+  await expect(problem.getByRole('heading')).toHaveText('This page stopped working')
+
+  await problem.getByRole('button', { name: 'Reload' }).click()
+
+  await expect(problem).toHaveCount(0)
+  await expect((await pageWithUrl('/one')).locator('h1')).toHaveText('one')
+})

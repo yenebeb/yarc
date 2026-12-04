@@ -10,6 +10,7 @@ import { activeSpace, arc, cx, dispatch, displayHost, isMac, useAppState, useSpa
 import { Icon } from './icons'
 import { Sea } from './sea/Sea'
 import { Sidebar } from './Sidebar'
+import { PageProblems } from './PageProblems'
 import { StartSurface } from './StartSurface'
 import './styles.css'
 
@@ -192,7 +193,12 @@ function ContentDecor({ state }: { state: AppState }) {
   const stills = useStills()
 
   if (views.length === 0) return <StartSurface state={state} rect={content} />
-  const blanks = <PageBlanks state={state} />
+  const blanks = (
+    <>
+      <PageBlanks state={state} />
+      <PageProblems state={state} />
+    </>
+  )
   const elsewhere = views
     .filter((v) => v.elsewhere)
     .map((v) => (

@@ -303,6 +303,7 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
     case 'find': {
       if (!tab) return
       if (action.type === 'devtools' && browser.docksDevtools(tab)) return browser.devtools.toggle(tab)
+      if (action.type === 'reload' && tab.crashed) return browser.reviveCrashed(tab)
       const toast = runPageAction(tab.wc, action)
       if (toast) browser.toast(toast)
       return action.type === 'zoom' ? browser.emitSoon() : undefined

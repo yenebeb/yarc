@@ -748,7 +748,7 @@ export class Browser implements TabHost {
 
   liveFor(item: TabItem): LiveTab {
     const existing = this.live.get(item.id)
-    if (existing && !existing.destroyed && !existing.crashed) return existing
+    if (existing && !existing.destroyed) return existing
     existing?.destroy()
     const profileId = profileOfItem(this.state, item.id) ?? this.space.profileId
     const runtime = this.profiles.get(profileId)
@@ -901,11 +901,11 @@ export class Browser implements TabHost {
             const { x, y, width, height } = area
             const bar = { x, y, width, height: PANE_BAR }
             const rect = { x, y: y + PANE_BAR, width, height: Math.max(0, height - PANE_BAR) }
-            slots.push({ view: tab.view, rect })
+            if (!tab.problem) slots.push({ view: tab.view, rect })
             views.push({ id: pane.id, rect, bar })
             tab.sampleBarColor()
           } else {
-            slots.push({ view: tab.view, rect: area })
+            if (!tab.problem) slots.push({ view: tab.view, rect: area })
             views.push({ id: pane.id, rect: area })
             pageArea = area
           }
@@ -1191,6 +1191,16 @@ export class Browser implements TabHost {
       else if (kind === 'sidebar') this.setOverlay({ kind: 'sidebar' }, false)
       else this.emitSoon()
     }
+  }
+
+  onTabProblem(tab: LiveTab): void {
+    this.inWin(this.winOf(tab), () => this.relayout())
+  }
+
+  /** A page whose process died starts over in a new one. */
+  reviveCrashed(tab: LiveTab): void {
+    this.dropLive(tab.itemId)
+    this.relayout()
   }
 
   onTabChanged(tab: LiveTab, change: { url?: string; title?: string; favicon?: string; navigated?: boolean }): void {
