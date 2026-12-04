@@ -15,6 +15,7 @@ const KINDS: Record<number, PageProblemKind> = {
   [-106]: 'offline',
   [-105]: 'not-found',
   [-137]: 'not-found',
+  [-300]: 'not-found',
   [-310]: 'redirects',
   [-7]: 'unreachable',
   [-15]: 'unreachable',

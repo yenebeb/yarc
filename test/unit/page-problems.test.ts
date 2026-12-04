@@ -12,6 +12,10 @@ describe('what a tab says when its page doesn’t show', () => {
     assert.deepEqual(shownFor(-105, 'ERR_NAME_NOT_RESOLVED'), { title: 'Can’t find example.com', advice: 'Check the address for a typo.', action: 'Try Again', code: 'ERR_NAME_NOT_RESOLVED' })
   })
 
+  test('an address that can’t be an address reads the same, without a site to name', () => {
+    assert.equal(shownFor(-300, 'ERR_INVALID_URL', 'https://[')?.title, 'Can’t find the site')
+  })
+
   test('a site that refuses, drops or never answers the connection can’t be reached', () => {
     for (const [errorCode, name] of [[-102, 'ERR_CONNECTION_REFUSED'], [-101, 'ERR_CONNECTION_RESET'], [-118, 'ERR_CONNECTION_TIMED_OUT'], [-324, 'ERR_EMPTY_RESPONSE']] as const)
       assert.equal(shownFor(errorCode, name)?.title, 'Can’t reach example.com')

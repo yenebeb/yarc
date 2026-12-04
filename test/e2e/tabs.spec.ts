@@ -247,3 +247,9 @@ test('a page that crashed says so where it was, and Reload brings it back', asyn
   await expect(problem).toHaveCount(0)
   await expect((await pageWithUrl('/one')).locator('h1')).toHaveText('one')
 })
+
+test('a tab whose address can’t be an address says the site can’t be found', async () => {
+  await app.evaluate(() => void (globalThis as any).arcBrowser.tabs.newTab('https://['))
+
+  await expect((await sidebar()).getByRole('alert').getByRole('heading')).toHaveText('Can’t find the site')
+})

@@ -48,6 +48,8 @@ const LOAD_RETRIES = 3
 const LOAD_RETRY_MS = 1500
 const PAINT_DELAY_MS = 200
 const SLOW_LOAD_MS = 30_000
+/** Chromium's net error for an address that can't be one: trying again won't change it. */
+const INVALID_URL = -300
 
 const WEB_SCHEMES = /^(https?|file|about|data|blob|chrome-extension|view-source|devtools|chrome):/i
 
@@ -118,7 +120,7 @@ export class LiveTab {
       // Never the error's message: Electron puts the whole address in it. The site is named only while measuring (YARC_PERF), an incognito tab's never.
       console.warn('[tab] load failed', code, name ?? '', perf && this.session.isPersistent() ? originOf(url) : '')
       // Right after waking or unlocking, the Mac's network is often still coming back and the first load fails.
-      if (this.neverLoaded && this.loadAttempts++ < LOAD_RETRIES) {
+      if (code !== INVALID_URL && this.neverLoaded && this.loadAttempts++ < LOAD_RETRIES) {
         this.setProblem(undefined)
         setTimeout(() => this.loadIfEmpty(), LOAD_RETRY_MS * this.loadAttempts)
       }
@@ -145,7 +147,8 @@ export class LiveTab {
   private setProblem(problem: PageProblem | undefined): void {
     if (!problem && !this.problem) return
     this.problem = problem
-    this.host.onTabProblem?.(this)
+    // Not at once: Electron refuses an address that can't be one inside loadURL, so inside the constructor, before the host has this tab to lay out.
+    queueMicrotask(() => this.host.onTabProblem?.(this))
   }
 
   get neverLoaded(): boolean {
@@ -243,6 +246,7 @@ export class LiveTab {
     })
     wc.on('did-navigate', (_e, url) => {
       this.goingTo = undefined
+      this.crashed = false
       this.setProblem(undefined)
       this.host.onTabChanged(this, { url, navigated: true })
     })

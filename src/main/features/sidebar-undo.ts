@@ -56,8 +56,7 @@ export class SidebarUndo {
     const canvasProfiles = () => browser.state.spaces.flatMap((space) => spaceCanvases(space).map((canvas) => ({ id: canvas.id, profileId: space.profileId })))
     const canvasesBefore = new Map(canvasProfiles().map((canvas) => [canvas.id, canvas.profileId]))
     const { cameBack, left } = takeBack(browser.state, step)
-    // A canvas's files live in its profile's folder: back in a space of another profile, they go with it.
-    for (const { id, profileId } of canvasProfiles()) browser.canvases.moveFiles(id, canvasesBefore.get(id) ?? profileId, profileId)
+    const canvasesToMove = canvasProfiles().filter(({ id, profileId }) => (canvasesBefore.get(id) ?? profileId) !== profileId)
     // A page keeps the session it was made in: back in a space of another profile, it would show that space the wrong logins.
     for (const { id, profileId } of profilesBefore) if (profileOf(id) !== profileId) browser.dropLive(id)
     for (const space of browser.state.spaces) {
@@ -71,5 +70,14 @@ export class SidebarUndo {
     const toSelect = selectedThen ?? (here.length === 1 ? here[0] : undefined)
     if (toSelect) browser.activate(toSelect)
     browser.relayout()
+    // A canvas's files live in its profile's folder: back in a space of another profile, they go with it. Last, so a move that fails leaves the rest of the undo done.
+    for (const { id, profileId } of canvasesToMove) {
+      try {
+        browser.canvases.moveFiles(id, canvasesBefore.get(id)!, profileId)
+      } catch (err) {
+        console.error('[undo] could not move a canvas back to its profile:', (err as NodeJS.ErrnoException).code ?? (err as Error).name)
+        browser.toast('A canvas’s files couldn’t be moved back with it. Move the canvas to its other space again to get them.')
+      }
+    }
   }
 }
