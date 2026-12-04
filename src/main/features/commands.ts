@@ -13,6 +13,7 @@ import { findCanvas, findFolder, findItem, spaceItems } from '../../shared/tree'
 import type { ID } from '../../shared/types'
 import type { Browser } from '../browser'
 import { openInChrome } from '../core/chrome'
+import { showLogFile } from '../core/log-folder'
 import { newId } from '../core/store'
 import type { LiveTab } from '../core/tab'
 import { importChoices, runImport } from '../importers'
@@ -129,7 +130,12 @@ export function handleInput(browser: Browser, event: Event, input: Input): void 
     event.preventDefault()
     const mode = browser.window.overlayMode
     if (mode.kind === 'bend-editor' && mode.picking) return browser.setOverlay({ ...mode, picking: false, repick: undefined })
-    if (mode.kind === 'onboarding') return finishOnboarding(browser, false)
+    if (mode.kind === 'onboarding') {
+      const skippedTheImport = mode.screen !== 'aboard' && !browser.lastImport
+      finishOnboarding(browser, false)
+      if (skippedTheImport) browser.toast('Welcome skipped. Bring your tabs over from Arc, Chrome or Zen any time in Settings › Import.')
+      return
+    }
     browser.setOverlay({ kind: 'none' })
     return
   }
@@ -273,6 +279,8 @@ async function perform(browser: Browser, action: Action): Promise<void> {
       return browser.tabs.open(action.url, action.where, action.splitAt)
     case 'reopenClosed':
       return browser.tabs.reopenClosed()
+    case 'showLog':
+      return showLogFile()
     case 'undo':
       return browser.sidebarUndo.undoLast()
     case 'togglePin':

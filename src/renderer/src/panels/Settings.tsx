@@ -89,7 +89,7 @@ export function Settings({ state, section: initial = 'general', close }: { state
           {section === 'extensions' && <Extensions state={state} />}
           {section === 'shortcuts' && <ShortcutSettings shortcuts={state.settings.shortcuts} />}
           {section === 'agents' && <AgentSettings state={state} />}
-          {section === 'about' && <About />}
+          {section === 'about' && <About version={state.appVersion} />}
         </div>
       </section>
     </div>
@@ -453,12 +453,19 @@ function Extensions({ state }: { state: AppState }) {
   )
 }
 
-function About() {
+function About({ version }: { version: string }) {
   return (
     <div className="set-about">
       <img className="logo" src={logo} alt="" />
       <h2>YARC</h2>
+      <p className="set-about-version">{version ? `Version ${version}` : 'Development build'}</p>
       <p>Yarrr! An open-source browser for people who liked Arc. Not affiliated with The Browser Company.</p>
+      <p className="set-about-log">
+        YARC collects nothing. To help find problems it keeps a log on this computer, which is never sent anywhere.{' '}
+        <button type="button" className="set-link" onClick={() => dispatch({ type: 'showLog' })}>
+          Show the log file
+        </button>
+      </p>
     </div>
   )
 }

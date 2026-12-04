@@ -632,6 +632,8 @@ export class Browser implements TabHost {
       live,
       downloads: this.downloads.items,
       extensions: this.extensionList,
+      // Unpackaged, Electron answers with its own version.
+      appVersion: app.isPackaged ? app.getVersion() : '',
       incognito: this.incognito,
       platform: process.platform,
       maximized: open && win.isMaximized(),
