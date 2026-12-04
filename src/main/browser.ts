@@ -53,6 +53,7 @@ import { ImportScan } from './importers'
 import { LittleWindow } from './features/little'
 import { LiveFolders } from './features/live-folders'
 import { logInfo, logProblem, setLogContext } from './core/log'
+import { perf, stopwatch } from './core/perf'
 import { Media } from './features/media'
 import { Mirror, stillOf } from './features/mirror'
 import { DockedDevtools } from './features/docked-devtools'
@@ -394,7 +395,10 @@ export class Browser implements TabHost {
       window.main.setTop(undefined)
     })
     win.on('closed', () => this.onWindowClosed(window))
-    win.webContents.once('did-finish-load', () => this.emit())
+    win.webContents.once('did-finish-load', () => {
+      perf?.mark('sidebar loaded')
+      this.emit()
+    })
     // A page taking the keyboard doesn't blur the sidebar's focused element (a rename field), so tell it.
     for (const wc of [win.webContents, window.main.overlay.webContents]) wc.on('blur', () => !wc.isDestroyed() && wc.send(IPC.blur))
     window.main.overlay.webContents.on('blur', () => {
@@ -657,17 +661,23 @@ export class Browser implements TabHost {
     clearTimeout(this.emitTimer)
     clearTimeout(this.slowEmitTimer)
     this.emitTimer = this.slowEmitTimer = undefined
+    const emitted = stopwatch('emit')
     const live = this.liveInfo()
     for (const window of this.wins) {
       if (!window.open) continue
       const snap = this.snapshotWith(window, live)
       window.main.ui.send(IPC.state, snap)
+      perf?.addSize('sidebar snapshot', snap)
       const { content } = window.layout
       window.main.agentBar?.show((this.main ?? this).agent?.barState(), content)
       const mode = window.main.overlayMode
-      if (mode.kind !== 'none') window.main.sendToOverlay(IPC.state, this.withPanelData(window, snap, mode))
+      if (mode.kind === 'none') continue
+      const forOverlay = this.withPanelData(window, snap, mode)
+      window.main.sendToOverlay(IPC.state, forOverlay)
+      perf?.addSize('overlay snapshot', forOverlay)
     }
     this.practice.tell()
+    emitted()
   }
 
   emitSoon(): void {
@@ -843,6 +853,7 @@ export class Browser implements TabHost {
     if (!mainWindow || mainWindow.win.isDestroyed()) return
     const settings = this.state.settings
     const fullscreen = this.cur.fullscreenTab
+    const laidOut = stopwatch('layout')
     const content = mainWindow.contentRect(settings.sidebarVisible, settings.sidebarWidth, settings.sidebarRight, !!fullscreen)
     this.syncTrafficLights()
     mainWindow.setAppearance(appearanceOf(this.space))
@@ -910,6 +921,7 @@ export class Browser implements TabHost {
     this.syncMirrors()
     this.media.sync(this.tabsInSight())
     this.emitSoon()
+    laidOut()
     for (const other of this.wins) if (other !== this.cur && this.waitsForPage(other)) this.inWin(other, () => this.layout())
   }
 

@@ -13,6 +13,7 @@ import {
 import type { ID, LiveInfo } from '../../shared/types'
 import { originOf } from '../../shared/url'
 import { openExternalLink } from './external-links'
+import { perf } from './perf'
 import { userAgentFor } from './useragent'
 
 export type OpenDisposition = 'foreground-tab' | 'background-tab' | 'new-window' | 'other'
@@ -200,6 +201,7 @@ export class LiveTab {
     })
     wc.on('did-start-loading', () => this.host.onTabChanged(this, {}))
     wc.on('did-stop-loading', () => {
+      perf?.mark('first page loaded')
       this.host.onTabChanged(this, {})
       if (this.sampledFor !== undefined) this.sampleBarColor(true)
     })
