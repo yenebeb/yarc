@@ -233,6 +233,12 @@ test('a page that crashed says so where it was, and Reload brings it back', asyn
   const id = await openTab('/one')
   // Chromium's own address for crashing a page. On Linux forcefullyCrashRenderer wrote a crash report in CI and left the page running.
   await app.evaluate((_electron, tabId) => void (globalThis as any).arcBrowser.live.get(tabId).wc.loadURL('chrome://crash').catch(() => {}), id)
+  const seenByYarc = () =>
+    app.evaluate((_electron, tabId) => {
+      const tab = (globalThis as any).arcBrowser.live.get(tabId)
+      return tab ? `page crashed: ${tab.wc.isCrashed()}, noticed: ${tab.crashed}, says: ${tab.problem?.kind}` : 'the tab is no longer loaded'
+    }, id)
+  await expect.poll(seenByYarc, 'YARC notices that the page crashed').toBe('page crashed: true, noticed: true, says: crashed')
   const problem = (await sidebar()).getByRole('alert')
   await expect(problem.getByRole('heading')).toHaveText('This page stopped working')
 

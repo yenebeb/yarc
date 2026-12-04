@@ -63,8 +63,9 @@ function App() {
     const off = arc.onToast(({ text, undoStep }) =>
       setToasts((current) => {
         const showing = current.findIndex((toast) => toast.text === text)
-        if (showing >= MAX_SHOWN) return current
-        if (showing >= 0) return current.map((toast, index) => (index === showing ? { ...toast, lastShownAt: Date.now() } : toast))
+        // The same words again tell of a newer change: its Undo is the one that still works.
+        if (showing >= MAX_SHOWN) return current.map((toast, index) => (index === showing ? { ...toast, undoStep } : toast))
+        if (showing >= 0) return current.map((toast, index) => (index === showing ? { ...toast, undoStep, lastShownAt: Date.now() } : toast))
         return [...current, { id: nextId++, text, undoStep, lastShownAt: Date.now() }]
       })
     )

@@ -1,7 +1,7 @@
 import { arrangementOf, sameArrangement, takeBack, type SidebarArrangement, type SidebarStep } from '../../shared/sidebar-undo'
 import type { ID } from '../../shared/types'
 import { removeFromSplits } from '../../shared/split'
-import { findItem, profileOfItem } from '../../shared/tree'
+import { findItem, profileOfItem, spaceCanvases } from '../../shared/tree'
 import type { Browser } from '../browser'
 
 const MAX_STEPS = 50
@@ -53,7 +53,11 @@ export class SidebarUndo {
     if (!step) return
     const profileOf = (id: ID) => profileOfItem(browser.state, id)
     const profilesBefore = [...browser.live.keys()].map((id) => ({ id, profileId: profileOf(id) }))
+    const canvasProfiles = () => browser.state.spaces.flatMap((space) => spaceCanvases(space).map((canvas) => ({ id: canvas.id, profileId: space.profileId })))
+    const canvasesBefore = new Map(canvasProfiles().map((canvas) => [canvas.id, canvas.profileId]))
     const { cameBack, left } = takeBack(browser.state, step)
+    // A canvas's files live in its profile's folder: back in a space of another profile, they go with it.
+    for (const { id, profileId } of canvasProfiles()) browser.canvases.moveFiles(id, canvasesBefore.get(id) ?? profileId, profileId)
     // A page keeps the session it was made in: back in a space of another profile, it would show that space the wrong logins.
     for (const { id, profileId } of profilesBefore) if (profileOf(id) !== profileId) browser.dropLive(id)
     for (const space of browser.state.spaces) {
