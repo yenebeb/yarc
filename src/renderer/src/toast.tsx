@@ -10,6 +10,7 @@ const MAX_SHOWN = 3
 interface Toast {
   id: number
   text: string
+  undo?: boolean
   lastShownAt: number
 }
 
@@ -32,6 +33,11 @@ function Card({ toast, paused, onDone }: { toast: Toast; paused: boolean; onDone
   return (
     <div className="toast" role="status" onMouseDown={onDone}>
       {toast.text}
+      {toast.undo ? (
+        <button type="button" className="toast-undo" onMouseDown={() => void arc.toast({ kind: 'undo' })}>
+          Undo
+        </button>
+      ) : null}
     </div>
   )
 }
@@ -45,12 +51,12 @@ function App() {
   const shown = toasts.slice(0, MAX_SHOWN)
 
   useEffect(() => {
-    const off = arc.onToast((text) =>
+    const off = arc.onToast(({ text, undo }) =>
       setToasts((current) => {
         const showing = current.findIndex((toast) => toast.text === text)
         if (showing >= MAX_SHOWN) return current
         if (showing >= 0) return current.map((toast, index) => (index === showing ? { ...toast, lastShownAt: Date.now() } : toast))
-        return [...current, { id: nextId++, text, lastShownAt: Date.now() }]
+        return [...current, { id: nextId++, text, undo, lastShownAt: Date.now() }]
       })
     )
     const offWidth = arc.onToastRoom(setPageWidth)

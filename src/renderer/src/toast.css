@@ -39,3 +39,9 @@ body.page-toast #root {
     opacity: 0;
   }
 }
+
+.toast-undo {
+  margin-left: 12px;
+  color: var(--accent);
+  font-weight: 600;
+}

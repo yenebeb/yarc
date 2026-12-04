@@ -113,6 +113,15 @@ export class Tabs {
     this.closedTabs.push({ url: item.url, title: item.title, spaceId })
   }
 
+  /** A closed tab that is back in the sidebar is no longer in the archive, or waiting to be reopened. */
+  cameBack(item: TabItem, spaceId: ID): void {
+    const closedHere = (closed: { url: string; spaceId: ID }) => closed.url === item.url && closed.spaceId === spaceId
+    const archived = this.browser.state.archive.findIndex(closedHere)
+    if (archived >= 0) this.browser.state.archive.splice(archived, 1)
+    const closed = this.closedTabs.findLastIndex(closedHere)
+    if (closed >= 0) this.closedTabs.splice(closed, 1)
+  }
+
   shownOrPlaying(id: ID): boolean {
     return inAnyView(this.browser.state.windows, id) || (this.browser.live.get(id)?.info().audible ?? false)
   }

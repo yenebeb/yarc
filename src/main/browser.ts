@@ -51,6 +51,7 @@ import { DownloadList } from './core/download-list'
 import { Extensions } from './net/extensions'
 import { ImportScan } from './importers'
 import { LittleWindow } from './features/little'
+import { SidebarUndo } from './features/sidebar-undo'
 import { LiveFolders } from './features/live-folders'
 import { logInfo, logProblem, setLogContext } from './core/log'
 import { perf, stopwatch } from './core/perf'
@@ -140,6 +141,7 @@ export class Browser implements TabHost {
   readonly whatsNew = new WhatsNew(this)
   readonly practice = new Practice(this)
   readonly liveFolders = new LiveFolders(this)
+  readonly sidebarUndo = new SidebarUndo(this)
   readonly media = new Media(this)
   private readonly swipe = new PageSwipe((page) => this.swipeTarget(page))
   /** The space editor's unsaved colors; no `spaceId` is a new space, shown on its window's current one. */
@@ -705,11 +707,12 @@ export class Browser implements TabHost {
     for (const browser of Browser.all) browser.emitSoon()
   }
 
-  toast(text: string): void {
+  toast(text: string, undo = false): void {
+    const window = this.cur
     const win = this.window?.win
     if (!win || win.isDestroyed()) return
-    this.window.toasts ??= new ToastView(win, this.windowInput(this.cur))
-    this.window.toasts.show(text, this.cur.layout.content)
+    this.window.toasts ??= new ToastView(win, this.windowInput(window), () => window.open && this.inWin(window, () => this.sidebarUndo.undo()))
+    this.window.toasts.show({ text, undo }, window.layout.content)
   }
 
   private showNotice(text: string, closeAfterMs: number): void {

@@ -46,6 +46,7 @@ const COMMAND_ACTIONS: Partial<Record<CommandId, Action>> = {
   copyUrlMarkdown: { type: 'copyUrl', markdown: true },
   littleArc: { type: 'littleArc' },
   reopenClosed: { type: 'reopenClosed' },
+  undoSidebar: { type: 'undo' },
   clearToday: { type: 'clearToday' },
   showStart: { type: 'showStart' },
   nextSpace: { type: 'switchSpaceRelative', delta: 1 },
@@ -246,7 +247,19 @@ function tabFor(browser: Browser, action: Action): LiveTab | undefined {
   return id ? browser.live.get(id) : browser.activeTab()
 }
 
+const UNDOABLE = new Set<Action['type']>(['close', 'clearToday', 'move', 'moveToSpace', 'togglePin', 'addFavorite', 'newFolder', 'renameFolder', 'deleteFolder'])
+/** These take much away at once, with no question first: they say so, with a way back. */
+const SAYS_IT_CAN_BE_UNDONE: Partial<Record<Action['type'], string>> = { clearToday: 'Today cleared', deleteFolder: 'Folder deleted' }
+
 export async function dispatch(browser: Browser, action: Action): Promise<void> {
+  if (!UNDOABLE.has(action.type)) return perform(browser, action)
+  const before = browser.sidebarUndo.beforeChange()
+  await perform(browser, action)
+  const said = SAYS_IT_CAN_BE_UNDONE[action.type]
+  if (browser.sidebarUndo.remember(before) && said) browser.toast(said, true)
+}
+
+async function perform(browser: Browser, action: Action): Promise<void> {
   const tab = tabFor(browser, action)
   const space = browser.space
   switch (action.type) {
@@ -259,6 +272,8 @@ export async function dispatch(browser: Browser, action: Action): Promise<void> 
       return browser.tabs.open(action.url, action.where, action.splitAt)
     case 'reopenClosed':
       return browser.tabs.reopenClosed()
+    case 'undo':
+      return browser.sidebarUndo.undo()
     case 'togglePin':
       return browser.tabs.togglePin(action.id)
     case 'addFavorite':

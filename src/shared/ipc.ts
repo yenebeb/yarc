@@ -115,7 +115,13 @@ export type FloatOp =
   | { kind: 'drag'; phase: 'start' | 'move' | 'end'; x: number; y: number }
 
 /** 'sync' asks for the toasts sent before the stack listened; 'size' is the stack's size with room for its shadow, 0 by 0 once it's empty. */
-export type ToastOp = { kind: 'sync' } | { kind: 'size'; width: number; height: number }
+export type ToastOp = { kind: 'sync' } | { kind: 'size'; width: number; height: number } | { kind: 'undo' }
+
+/** `undo`: the toast offers to take back the sidebar change it tells of. */
+export interface ToastMessage {
+  text: string
+  undo?: boolean
+}
 
 /** A page being swiped `offset` points away from its `rect` (window points); at `progress` 1 letting go goes. */
 export interface SwipeHint {
@@ -138,7 +144,7 @@ export interface ArcApi {
   /** A toast sent before this screen listened, while it would still show. */
   onState(cb: (s: AppState) => void): () => void
   onOverlay(cb: (m: OverlayMode) => void): () => void
-  onToast(cb: (text: string) => void): () => void
+  onToast(cb: (toast: ToastMessage) => void): () => void
   toast(op: ToastOp): Promise<void>
   onToastRoom(cb: (pageWidth: number) => void): () => void
   onFind(cb: (f: FindEvent) => void): () => void
