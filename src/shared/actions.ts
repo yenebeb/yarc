@@ -76,6 +76,7 @@ export type Action =
   | { type: 'tabDrag'; id?: ID }
   | { type: 'toggleSidebar' }
   | { type: 'sidebarReveal'; show: boolean }
+  | { type: 'openCaption' }
   | { type: 'overlay'; mode: OverlayMode }
   /** After the welcome's waves sank. `tour`: Show Me Around. */
   | { type: 'finishOnboarding'; tour: boolean }

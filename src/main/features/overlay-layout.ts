@@ -10,7 +10,6 @@ export interface WindowFrame {
   peekArea: Rect
   settings: Pick<Settings, 'sidebarVisible' | 'sidebarWidth' | 'sidebarRight'>
   sidebarRevealed: boolean
-  captionHeight: number
 }
 
 export function overlayRect(mode: OverlayMode, frame: WindowFrame, tabDrag: boolean): Rectangle | undefined {
@@ -75,21 +74,11 @@ export function promptAnchor(frame: WindowFrame, fullscreenPage: boolean): Promp
   if ((settings.sidebarVisible || sidebarRevealed) && !fullscreenPage) {
     const inset = sidebarRevealed ? FLOATING_SIDEBAR_INSET : 0
     const fieldRight = settings.sidebarRight ? frame.size.width - 10 : inset + settings.sidebarWidth - 6
-    const fieldBottom = topBarY(frame, inset) + TOP_BAR_HEIGHT + SIDEBAR_GAP + URL_FIELD_HEIGHT
+    const fieldBottom = inset + SIDEBAR_PAD + TOP_BAR_HEIGHT + SIDEBAR_GAP + URL_FIELD_HEIGHT
     return { arrow: true, x: fieldRight - 22, y: fieldBottom + 2 }
   }
   const x = settings.sidebarRight ? content.x + content.width - PROMPT_WIDTH - 12 : content.x + 12
   return { arrow: false, x, y: content.y + 12 }
-}
-
-function topBarY(frame: WindowFrame, inset: number): number {
-  const caption = frame.captionHeight
-  const revealed = frame.sidebarRevealed
-  const right = frame.settings.sidebarRight
-  // Windows' caption buttons sit top right: a left sidebar's top bar shares their strip, a right one's goes below.
-  if (!caption || (revealed && !right)) return inset + SIDEBAR_PAD
-  if (right) return caption + (revealed ? SIDEBAR_PAD : 0)
-  return 0
 }
 
 export function peekRects(content: Rect): { card: Rectangle; local: Rect } {

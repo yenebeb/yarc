@@ -73,15 +73,15 @@ async function chooseFromSidebarMenu(...path: string[]): Promise<void> {
   }, path)
 }
 
-test('on Windows and Linux, pages start below the native window buttons, the strip above them drags the window, and the menu button opens Settings', async () => {
+test('on Windows and Linux, pages start just below the top of the window, the gap above them drags it, and the menu button opens Settings', async () => {
   test.skip(process.platform === 'darwin', 'Windows and Linux only: macOS has the traffic lights and the menu bar instead')
   const ui = await sidebar()
-  const nativeButtonsHeight = 32
 
-  expect((await state()).layout.content.y).toBe(nativeButtonsHeight)
+  expect((await state()).layout.content.y).toBe(8)
   await expect.poll(() => ui.evaluate(() => (navigator as any).windowControlsOverlay?.visible)).toBe(true)
   await expect(ui.locator('.caption-strip')).toHaveCSS('-webkit-app-region', 'drag')
-  await expect(ui.locator('.caption-strip')).toHaveCSS('height', `${nativeButtonsHeight}px`)
+  await expect(ui.locator('.caption-strip')).toHaveCSS('height', '8px')
+  await expect(ui.locator('.caption-corner')).toHaveCSS('-webkit-app-region', 'no-drag')
   await expect(ui.locator('.win-controls')).toHaveCount(0)
 
   await captureNextMenu('appMenu')
@@ -90,6 +90,22 @@ test('on Windows and Linux, pages start below the native window buttons, the str
   await chooseFromCapturedMenu('appMenu', 'Settings…')
 
   await expect.poll(overlayKind).toBe('settings')
+})
+
+test('on Windows and Linux, the window buttons come out over the page’s corner when the pointer reaches it, and go once it moves over the page', async () => {
+  test.skip(process.platform === 'darwin', 'Windows and Linux only: macOS has the traffic lights')
+  await openTab('/corner')
+  const captionOpen = () => app.evaluate(() => (globalThis as any).arcBrowser.window.captionOpen)
+  expect(await captionOpen()).toBe(false)
+
+  await (await sidebar()).locator('.caption-corner').hover()
+
+  await expect.poll(captionOpen).toBe(true)
+  expect((await state()).layout.content.y, 'the page stays where it was').toBe(8)
+
+  await app.evaluate(() => (globalThis as any).arcBrowser.activeTab().wc.sendInputEvent({ type: 'mouseMove', x: 300, y: 300 }))
+
+  await expect.poll(captionOpen).toBe(false)
 })
 
 test('on macOS, pages start just below the top of the window, with no Windows-style window buttons and no menu button, as the menu bar has the menus', async () => {

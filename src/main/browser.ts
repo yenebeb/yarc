@@ -892,8 +892,7 @@ export class Browser implements TabHost {
       content: this.cur.layout.content,
       peekArea: this.peekArea(),
       settings,
-      sidebarRevealed: !settings.sidebarVisible && this.window.overlayMode.kind === 'sidebar',
-      captionHeight: this.window.captionHeight()
+      sidebarRevealed: !settings.sidebarVisible && this.window.overlayMode.kind === 'sidebar'
     }
   }
 
@@ -1130,8 +1129,8 @@ export class Browser implements TabHost {
     const window = this.cur
     clearTimeout(window.sidebarRevealHide)
     window.sidebarRevealHide = undefined
-    if (!on) return window.main.watchPointer(undefined)
-    window.main.watchPointer((pointer) => {
+    if (!on) return window.main.watchPointer('sidebar', undefined)
+    window.main.watchPointer('sidebar', (pointer) => {
       const settings = this.state.settings
       const reach = settings.sidebarWidth + PAD + SIDEBAR_REVEAL_GRACE_PX
       if (settings.sidebarRight ? pointer.x >= window.main.size().width - reach : pointer.x <= reach) {

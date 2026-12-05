@@ -10,7 +10,7 @@ YARC's look is designed here. It is not measured or traced from another app.
 2. **The page is a card.** Web content sits 8px in from the window edge with 8px corners (`PAD` in `src/main/core/window.ts`, `setBorderRadius(8)` in `src/main/core/tab.ts`).
 3. **The sidebar is the browser.** No tab strip, no toolbar above the page.
 4. **Panels float, then leave.** They are drawn in a transparent overlay view that is attached only while something is open.
-5. **macOS first.** Vibrancy and inset traffic lights on the Mac; a 32px caption strip and a solid gradient on Windows and Linux.
+5. **macOS first.** Vibrancy and inset traffic lights on the Mac; a solid gradient on Windows and Linux. On every system the page starts 8px from the top: Windows' own minimize, maximize and close wait as a 2px sliver at the top edge, and come out as a 32px block in the window's colour over the page's top-right corner while the pointer is at that corner (`openCaption` in `src/main/core/window.ts`, the `.caption-corner` hot spot in `index.tsx`). They are the system's buttons, so snap layouts still show on maximize. The page doesn't move; the block goes half a second after the pointer leaves the corner.
 
 ## Colour
 
@@ -79,7 +79,7 @@ On a canvas: title 36/700, heading 24/600, body 16/400, line height 1.25.
 |---|---|
 | Sidebar width | 200–480, 260 by default |
 | Sidebar padding | 8 top and bottom, 10 outer side, 6 inner side; 6 between sections (`src/shared/sidebar-geometry.ts`, read by both the CSS and the main process) |
-| Top bar, pane bar, Windows caption | 32 |
+| Top bar, pane bar, Windows' buttons when out | 32 |
 | Address field | 36, radius 10 |
 | Tab row | 40, radius 10, 2 between rows |
 | Favorite tile | 48 tall, at least 64 wide, radius 10 |

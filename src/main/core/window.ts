@@ -1,5 +1,6 @@
 import { nativeTheme, screen, WebContentsView, type BrowserWindow, type BrowserWindowConstructorOptions, type Point, type Rectangle, type View, type WebContents } from 'electron'
 import { release } from 'node:os'
+import { CAPTION_CORNER_W, CAPTION_H, CAPTION_RESTING_H } from '../../shared/caption'
 import { IPC } from '../../shared/ipc'
 import type { OverlayMode } from '../../shared/types'
 import type { AgentBarView } from './agent-bar-view'
@@ -15,9 +16,14 @@ const mac = process.platform === 'darwin'
 export const TRAFFIC_LIGHTS = { x: 13, y: 16 }
 /** Electron doesn't report the button group's width. From macOS 26 (Darwin 25), apps built with its SDK space the buttons 23pt apart instead of 20. */
 export const TRAFFIC_LIGHTS_WIDTH = Number(release().split('.')[0]) >= 25 ? 60 : 54
-export const CAPTION_H = mac ? 0 : 32
+const CAPTION_CLOSE_DELAY_MS = 500
+const CAPTION_GRACE_PX = 24
+const TRANSPARENT = '#00000000'
 /** The UI's --text (base.css). */
 export const captionSymbols = (dark: boolean): string => (dark ? '#f1eff6' : '#1d1b22')
+const windowBackground = (dark: boolean): string => (dark ? '#1f1e24' : '#e9e7f3')
+
+type PointerWatcher = 'sidebar' | 'caption'
 
 export interface ViewSlot {
   view: View
@@ -46,7 +52,10 @@ export class MainWindow {
   /** Unset follows the system. */
   private appearance: 'light' | 'dark' | undefined
   private captionDark: boolean | undefined
-  private pointerWatch: ((p: Point) => void) | undefined
+  /** Windows, Linux: the native buttons are out over the page's corner. */
+  captionOpen = false
+  private captionClosing: ReturnType<typeof setTimeout> | undefined
+  private pointerWatches = new Map<PointerWatcher, (p: Point) => void>()
   private pointerStops = new Map<WebContents, () => void>()
 
   /** `background`: windows restored behind the front one. */
@@ -69,9 +78,9 @@ export class MainWindow {
       options.visualEffectState = 'active'
       options.backgroundColor = '#00000000'
     } else {
-      options.backgroundColor = nativeTheme.shouldUseDarkColors ? '#1f1e24' : '#e9e7f3'
       this.captionDark = nativeTheme.shouldUseDarkColors
-      options.titleBarOverlay = { color: '#00000000', symbolColor: captionSymbols(this.captionDark), height: CAPTION_H }
+      options.backgroundColor = windowBackground(this.captionDark)
+      options.titleBarOverlay = { color: TRANSPARENT, symbolColor: TRANSPARENT, height: CAPTION_RESTING_H }
     }
     this.win = uiWindow('index', options)
     if (!mac) {
@@ -89,8 +98,9 @@ export class MainWindow {
     this.overlay = uiView('overlay')
     this.overlay.setBackgroundColor('#00000000')
     this.win.once('closed', () => {
+      clearTimeout(this.captionClosing)
       // Its pointer listeners sit on tab pages that outlive it in other windows.
-      this.watchPointer(undefined)
+      for (const key of [...this.pointerWatches.keys()]) this.watchPointer(key, undefined)
       if (!this.overlay.webContents.isDestroyed()) this.overlay.webContents.close()
     })
   }
@@ -108,8 +118,37 @@ export class MainWindow {
     return { width, height }
   }
 
-  captionHeight(): number {
-    return mac || this.win.isFullScreen() ? 0 : CAPTION_H
+  /** Over the page's top-right corner, not above it: the page doesn't move. Stays open while the pointer is on the buttons, where no view hears it. */
+  openCaption(): void {
+    if (mac || this.captionOpen || this.win.isFullScreen()) return
+    this.captionOpen = true
+    this.paintCaption()
+    this.watchPointer('caption', (pointer) => {
+      const near = pointer.x >= this.size().width - CAPTION_CORNER_W - CAPTION_GRACE_PX && pointer.y <= CAPTION_H + CAPTION_GRACE_PX
+      if (near) {
+        clearTimeout(this.captionClosing)
+        this.captionClosing = undefined
+      } else {
+        this.captionClosing ??= setTimeout(() => this.closeCaption(), CAPTION_CLOSE_DELAY_MS)
+      }
+    })
+  }
+
+  private closeCaption(): void {
+    this.captionClosing = undefined
+    if (!this.captionOpen || this.win.isDestroyed()) return
+    this.captionOpen = false
+    this.watchPointer('caption', undefined)
+    this.paintCaption()
+  }
+
+  private paintCaption(): void {
+    const dark = this.captionDark ?? false
+    this.win.setTitleBarOverlay(
+      this.captionOpen
+        ? { height: CAPTION_H, color: windowBackground(dark), symbolColor: captionSymbols(dark) }
+        : { height: CAPTION_RESTING_H, color: TRANSPARENT, symbolColor: TRANSPARENT }
+    )
   }
 
   /** Electron shows them again at macOS's default spot, out of line with the sidebar's top bar. */
@@ -129,7 +168,7 @@ export class MainWindow {
     const dark = this.appearance ? this.appearance === 'dark' : nativeTheme.shouldUseDarkColors
     if (dark === this.captionDark) return
     this.captionDark = dark
-    this.win.setTitleBarOverlay({ symbolColor: captionSymbols(dark) })
+    if (this.captionOpen) this.paintCaption()
   }
 
   contentRect(sidebarVisible: boolean, sidebarWidth: number, right: boolean, fullscreenPage: boolean): Rectangle {
@@ -137,8 +176,7 @@ export class MainWindow {
     if (fullscreenPage) return { x: 0, y: 0, width, height }
     const side = sidebarVisible ? sidebarWidth : PAD
     const w = Math.max(100, width - side - PAD)
-    const top = Math.max(PAD, this.captionHeight())
-    return { x: right ? PAD : side, y: top, width: w, height: Math.max(100, height - top - PAD) }
+    return { x: right ? PAD : side, y: PAD, width: w, height: Math.max(100, height - PAD - PAD) }
   }
 
   show(slots: ViewSlot[]): void {
@@ -173,22 +211,23 @@ export class MainWindow {
   }
 
   /** In window coordinates, from mouse events in its own views: on Wayland, `screen` knows neither the cursor nor the window. */
-  watchPointer(onMove: ((p: Point) => void) | undefined): void {
+  watchPointer(key: PointerWatcher, onMove: ((p: Point) => void) | undefined): void {
+    if (onMove) this.pointerWatches.set(key, onMove)
+    else this.pointerWatches.delete(key)
+    if (this.pointerWatches.size) return this.listenForPointer()
     for (const stop of this.pointerStops.values()) stop()
     this.pointerStops.clear()
-    this.pointerWatch = onMove
-    this.listenForPointer()
   }
 
   private listenForPointer(): void {
-    if (!this.pointerWatch) return
+    if (!this.pointerWatches.size) return
     const listen = (wc: WebContents, origin: () => Point): void => {
       if (this.pointerStops.has(wc) || wc.isDestroyed()) return
       const onMouse = (_e: Electron.Event, m: Electron.MouseInputEvent): void => {
         // Says nothing about where the pointer went, and comes spuriously when views are restacked.
         if (m.type === 'mouseLeave') return
         const o = origin()
-        this.pointerWatch?.({ x: o.x + m.x, y: o.y + m.y })
+        for (const watch of this.pointerWatches.values()) watch({ x: o.x + m.x, y: o.y + m.y })
       }
       wc.on('before-mouse-event', onMouse)
       this.pointerStops.set(wc, () => wc.isDestroyed() || wc.off('before-mouse-event', onMouse))

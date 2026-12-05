@@ -100,23 +100,18 @@
   padding-left: 0;
 }
 
-/* Windows, Linux: the top bar shares the native caption buttons' 32px strip (CAPTION_H, window.ts). */
-.win:not(.fullscreen) .sidebar:not(.floating):not(.right) {
-  padding-top: 0;
-}
-
-.win:not(.fullscreen) .sidebar.right:not(.floating) {
-  padding-top: 32px;
-}
-
-.win.sidebar-right:not(.fullscreen) .sidebar.floating {
-  top: 32px;
-}
-
 .caption-strip {
   position: absolute;
   top: 0;
   -webkit-app-region: drag;
+}
+
+/* A drag region swallows the pointer, so the corner that brings out the window buttons can't be one. */
+.caption-corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  -webkit-app-region: no-drag;
 }
 
 .urlbar {
