@@ -14,7 +14,7 @@ index c20b7dc693640cd0e809aa7c8904e804ed8fcb97..1bda2acbb69289ba0cad8d21050c367e
        updateIcon(info) {
          const iconSize = 32;
 diff --git a/dist/cjs/index.js b/dist/cjs/index.js
-index a91ca8fd07194abb081e9bb35fad0060fefddf91..e20d4b604ea2b8a6db830c7897af99458aa907d4 100644
+index a91ca8fd07194abb081e9bb35fad0060fefddf91..89b0d71c3b59aa4932fd54d8dc4a56c71cb82526 100644
 --- a/dist/cjs/index.js
 +++ b/dist/cjs/index.js
 @@ -144,6 +144,7 @@ var _PopupView = class _PopupView extends import_node_events.EventEmitter {
@@ -40,9 +40,9 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..e20d4b604ea2b8a6db830c7897af9945
 +      this.closedAt = Date.now();
        this.destroy();
      };
-+    // YARC: on Linux/X11, FocusOut reaches the popup before FocusIn reaches its parent window, so blur sees no focused window and aborts maybeClose; close once the parent window is focused (#234), only after the popup has shown and finished loading so a fast double click while loading still follows #148.
++    // YARC: on Linux/X11, FocusOut reaches the popup before FocusIn reaches its parent window, so blur sees no focused window and aborts maybeClose; close once the parent window is focused (#234).
 +    this.closeOnParentFocus = () => {
-+      if (!this.hidden && this.finishedLoading) this.maybeClose();
++      if (!this.hidden) this.maybeClose();
 +    };
      this.updatePreferredSize = (event, size) => {
        d("updatePreferredSize", size);
@@ -65,14 +65,14 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..e20d4b604ea2b8a6db830c7897af9945
      this.readyPromise = this.load(opts.url);
    }
    show() {
-@@ -222,6 +231,7 @@ var _PopupView = class _PopupView extends import_node_events.EventEmitter {
-     } catch (e) {
+@@ -223,6 +232,7 @@ var _PopupView = class _PopupView extends import_node_events.EventEmitter {
        console.error(e);
      }
-+    this.finishedLoading = true;
      if (this.destroyed) return;
++    this.finishedLoading = true;
      if (this.usingPreferredSize) {
        this.setSize({ width: _PopupView.BOUNDS.minWidth, height: _PopupView.BOUNDS.minHeight });
+     } else {
 @@ -581,7 +591,7 @@ var BrowserActionAPI = class {
          this.activateClick(details);
          break;
@@ -191,7 +191,7 @@ index cc2e3ece8344bb82d23c4895462e1191a231d137..5e6cfda652038f79898d35d8bc0b517d
        updateIcon(info) {
          const iconSize = 32;
 diff --git a/dist/esm/index.mjs b/dist/esm/index.mjs
-index 43929222572e4d6875cc192aca0750da79d8ff14..0c604834563d612fb89ad0d64ff6ef41c8a608c9 100644
+index 43929222572e4d6875cc192aca0750da79d8ff14..e21018d37ea6eed8ab48f5f12a6ced118f7022bf 100644
 --- a/dist/esm/index.mjs
 +++ b/dist/esm/index.mjs
 @@ -107,6 +107,7 @@ var _PopupView = class _PopupView extends EventEmitter {
@@ -217,9 +217,9 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..0c604834563d612fb89ad0d64ff6ef41
 +      this.closedAt = Date.now();
        this.destroy();
      };
-+    // YARC: on Linux/X11, FocusOut reaches the popup before FocusIn reaches its parent window, so blur sees no focused window and aborts maybeClose; close once the parent window is focused (#234), only after the popup has shown and finished loading so a fast double click while loading still follows #148.
++    // YARC: on Linux/X11, FocusOut reaches the popup before FocusIn reaches its parent window, so blur sees no focused window and aborts maybeClose; close once the parent window is focused (#234).
 +    this.closeOnParentFocus = () => {
-+      if (!this.hidden && this.finishedLoading) this.maybeClose();
++      if (!this.hidden) this.maybeClose();
 +    };
      this.updatePreferredSize = (event, size) => {
        d("updatePreferredSize", size);
@@ -242,14 +242,14 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..0c604834563d612fb89ad0d64ff6ef41
      this.readyPromise = this.load(opts.url);
    }
    show() {
-@@ -185,6 +194,7 @@ var _PopupView = class _PopupView extends EventEmitter {
-     } catch (e) {
+@@ -186,6 +195,7 @@ var _PopupView = class _PopupView extends EventEmitter {
        console.error(e);
      }
-+    this.finishedLoading = true;
      if (this.destroyed) return;
++    this.finishedLoading = true;
      if (this.usingPreferredSize) {
        this.setSize({ width: _PopupView.BOUNDS.minWidth, height: _PopupView.BOUNDS.minHeight });
+     } else {
 @@ -544,7 +554,7 @@ var BrowserActionAPI = class {
          this.activateClick(details);
          break;
