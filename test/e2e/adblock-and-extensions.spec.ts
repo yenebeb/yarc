@@ -552,9 +552,12 @@ const blurPopupWithNoWindowFocused = (): Promise<boolean> =>
     return !popup.isDestroyed()
   })
 
-/** Focuses the parent window when the next mouseDown hits the sidebar, matching OS focus transfer during a pinned-button click. */
-const focusParentOnNextMouseDown = (alsoBlurPopup = false): Promise<void> =>
-  app.evaluate((_electron, emitBlur) => {
+/** Focuses the parent window when the next mouseDown hits the sidebar, clicks `button`, and reports what happened to the popup. */
+async function clickPinnedWithParentFocus(
+  button: Locator,
+  emitBlur = false
+): Promise<{ closedOnMouseDown: boolean; open: boolean; finishedLoading: boolean; created: number }> {
+  const handled = await app.evaluate((_electron, useBlur) => {
     const globals = globalThis as any
     const popup = globals.browserActions.popup
     const parent = globals.arcBrowser.window.win
@@ -564,13 +567,27 @@ const focusParentOnNextMouseDown = (alsoBlurPopup = false): Promise<void> =>
       parent.webContents.off('before-mouse-event', onMouse)
       const original = parent.isFocused
       parent.isFocused = () => true
-      if (emitBlur) popup.browserWindow?.emit('blur')
+      if (useBlur) popup.browserWindow?.emit('blur')
       else parent.emit('focus')
       parent.isFocused = original
       globals.closedOnMouseDown = popup.isDestroyed()
     }
     parent.webContents.on('before-mouse-event', onMouse)
-  }, alsoBlurPopup)
+    return globals.clicksHandled as number
+  }, emitBlur)
+  await button.click()
+  await expect.poll(() => app.evaluate(() => (globalThis as any).clicksHandled)).toBe(handled + 1)
+  return app.evaluate(() => {
+    const globals = globalThis as any
+    const popup = globals.browserActions.popup
+    return {
+      closedOnMouseDown: globals.closedOnMouseDown as boolean,
+      open: !!popup && !popup.isDestroyed(),
+      finishedLoading: !!popup?.finishedLoading,
+      created: globals.popupsCreated as number
+    }
+  })
+}
 
 test('an extension popup stays open when focus leaves the app, closes when its window is focused again, and clicking its button does not reopen it', async () => {
   const id = await pinnedExtensionCountingClicks('popup')
@@ -580,17 +597,7 @@ test('an extension popup stays open when focus leaves the app, closes when its w
   await expect(button).toBeVisible()
 
   expect(await blurPopupWithNoWindowFocused()).toBe(true)
-  await focusParentOnNextMouseDown()
-  const handled = await app.evaluate(() => (globalThis as any).clicksHandled as number)
-  await button.click()
-  await expect.poll(() => app.evaluate(() => (globalThis as any).clicksHandled)).toBe(handled + 1)
-  expect(
-    await app.evaluate(() => ({
-      closedOnMouseDown: (globalThis as any).closedOnMouseDown as boolean,
-      open: !!(globalThis as any).browserActions.popup && !(globalThis as any).browserActions.popup.isDestroyed(),
-      created: (globalThis as any).popupsCreated as number
-    }))
-  ).toEqual({ closedOnMouseDown: true, open: false, created: 1 })
+  expect(await clickPinnedWithParentFocus(button)).toMatchObject({ closedOnMouseDown: true, open: false, created: 1 })
   expect(await clickAndSeePopup(id)).toMatchObject({ open: true, created: 2 })
 })
 
@@ -600,35 +607,10 @@ test('a shown extension popup that is still loading closes when its window is fo
   const button = actionButton(await sidebar(), id)
   await expect(button).toBeVisible()
 
-  // First path (Linux/X11): parent focus closes a shown-but-still-loading popup on mousedown without letting loadURL mark it finishedLoading, so the second click reopens it.
   expect(await blurPopupWithNoWindowFocused()).toBe(true)
-  await focusParentOnNextMouseDown()
-  const handled1 = await app.evaluate(() => (globalThis as any).clicksHandled as number)
-  await button.click()
-  await expect.poll(() => app.evaluate(() => (globalThis as any).clicksHandled)).toBe(handled1 + 1)
-  expect(
-    await app.evaluate(() => ({
-      closedOnMouseDown: (globalThis as any).closedOnMouseDown as boolean,
-      open: !!(globalThis as any).browserActions.popup && !(globalThis as any).browserActions.popup.isDestroyed(),
-      finishedLoading: !!(globalThis as any).browserActions.popup?.finishedLoading,
-      created: (globalThis as any).popupsCreated as number
-    }))
-  ).toEqual({ closedOnMouseDown: true, open: true, finishedLoading: false, created: 2 })
-
-  // Second path (macOS/Windows): popup blur with parent already focused on mousedown also leaves finishedLoading false and reopens on the second click.
+  expect(await clickPinnedWithParentFocus(button)).toEqual({ closedOnMouseDown: true, open: true, finishedLoading: false, created: 2 })
   expect(await blurPopupWithNoWindowFocused()).toBe(true)
-  await focusParentOnNextMouseDown(true)
-  const handled2 = await app.evaluate(() => (globalThis as any).clicksHandled as number)
-  await button.click()
-  await expect.poll(() => app.evaluate(() => (globalThis as any).clicksHandled)).toBe(handled2 + 1)
-  expect(
-    await app.evaluate(() => ({
-      closedOnMouseDown: (globalThis as any).closedOnMouseDown as boolean,
-      open: !!(globalThis as any).browserActions.popup && !(globalThis as any).browserActions.popup.isDestroyed(),
-      finishedLoading: !!(globalThis as any).browserActions.popup?.finishedLoading,
-      created: (globalThis as any).popupsCreated as number
-    }))
-  ).toEqual({ closedOnMouseDown: true, open: true, finishedLoading: false, created: 3 })
+  expect(await clickPinnedWithParentFocus(button, true)).toEqual({ closedOnMouseDown: true, open: true, finishedLoading: false, created: 3 })
 })
 
 test('Remove in Settings uninstalls an extension once the question is confirmed, and drops its pin', async () => {
