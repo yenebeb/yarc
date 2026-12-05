@@ -73,15 +73,13 @@ async function chooseFromSidebarMenu(...path: string[]): Promise<void> {
   }, path)
 }
 
-test('on Windows and Linux, pages start just below the top of the window, the gap above them drags it, and the menu button opens Settings', async () => {
+test('on Windows and Linux, pages start just below the top of the window, and the menu button opens Settings', async () => {
   test.skip(process.platform === 'darwin', 'Windows and Linux only: macOS has the traffic lights and the menu bar instead')
   const ui = await sidebar()
 
   expect((await state()).layout.content.y).toBe(8)
   await expect.poll(() => ui.evaluate(() => (navigator as any).windowControlsOverlay?.visible)).toBe(true)
-  await expect(ui.locator('.caption-strip')).toHaveCSS('-webkit-app-region', 'drag')
   await expect(ui.locator('.caption-strip')).toHaveCSS('height', '8px')
-  await expect(ui.locator('.caption-corner')).toHaveCSS('-webkit-app-region', 'no-drag')
   await expect(ui.locator('.win-controls')).toHaveCount(0)
 
   await captureNextMenu('appMenu')
@@ -92,16 +90,22 @@ test('on Windows and Linux, pages start just below the top of the window, the ga
   await expect.poll(overlayKind).toBe('settings')
 })
 
-test('on Windows and Linux, the window buttons come out over the page’s corner when the pointer reaches it, and go once it moves over the page', async () => {
+test('on Windows and Linux, the title bar with the window buttons comes out over the top of the page when the pointer reaches it, and goes once it moves down the page', async () => {
   test.skip(process.platform === 'darwin', 'Windows and Linux only: macOS has the traffic lights')
   await openTab('/corner')
   const captionOpen = () => app.evaluate(() => (globalThis as any).arcBrowser.window.captionOpen)
   expect(await captionOpen()).toBe(false)
 
-  await (await sidebar()).locator('.caption-corner').hover()
+  await (await sidebar()).locator('.caption-strip').hover()
 
   await expect.poll(captionOpen).toBe(true)
   expect((await state()).layout.content.y, 'the page stays where it was').toBe(8)
+  const { bar, width } = await app.evaluate(() => {
+    const window = (globalThis as any).arcBrowser.window
+    return { bar: window.captionBar.getBounds(), width: window.size().width }
+  })
+  const left = (await state()).layout.content.x
+  expect(bar, 'the bar spans the top of the page, as the title bar did above it').toEqual({ x: left, y: 0, width: width - left, height: 40 })
 
   await app.evaluate(() => (globalThis as any).arcBrowser.activeTab().wc.sendInputEvent({ type: 'mouseMove', x: 300, y: 300 }))
 

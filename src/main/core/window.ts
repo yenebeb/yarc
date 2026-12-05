@@ -1,6 +1,6 @@
 import { nativeTheme, screen, WebContentsView, type BrowserWindow, type BrowserWindowConstructorOptions, type Point, type Rectangle, type View, type WebContents } from 'electron'
 import { release } from 'node:os'
-import { CAPTION_CORNER_W, CAPTION_H, CAPTION_RESTING_H } from '../../shared/caption'
+import { CAPTION_H, CAPTION_RESTING_H } from '../../shared/caption'
 import { IPC } from '../../shared/ipc'
 import type { OverlayMode } from '../../shared/types'
 import type { AgentBarView } from './agent-bar-view'
@@ -54,6 +54,8 @@ export class MainWindow {
   private captionDark: boolean | undefined
   /** Windows, Linux: the native buttons are out over the page's corner. */
   captionOpen = false
+  private captionBar: WebContentsView | undefined
+  private captionLeft = 0
   private captionClosing: ReturnType<typeof setTimeout> | undefined
   private pointerWatches = new Map<PointerWatcher, (p: Point) => void>()
   private pointerStops = new Map<WebContents, () => void>()
@@ -118,13 +120,14 @@ export class MainWindow {
     return { width, height }
   }
 
-  /** Over the page's top-right corner, not above it: the page doesn't move. Stays open while the pointer is on the buttons, where no view hears it. */
-  openCaption(): void {
+  /** The strip with Windows' buttons, as it was above the page, now over it: the page doesn't move. `left`: where the page starts. Stays open while the pointer is on the strip, a drag region no view hears. */
+  openCaption(left: number): void {
     if (mac || this.captionOpen || this.win.isFullScreen()) return
     this.captionOpen = true
+    this.captionLeft = left
     this.paintCaption()
     this.watchPointer('caption', (pointer) => {
-      const near = pointer.x >= this.size().width - CAPTION_CORNER_W - CAPTION_GRACE_PX && pointer.y <= CAPTION_H + CAPTION_GRACE_PX
+      const near = pointer.x >= left - CAPTION_GRACE_PX && pointer.y <= CAPTION_H + PAD + CAPTION_GRACE_PX
       if (near) {
         clearTimeout(this.captionClosing)
         this.captionClosing = undefined
@@ -149,6 +152,31 @@ export class MainWindow {
         ? { height: CAPTION_H, color: windowBackground(dark), symbolColor: captionSymbols(dark) }
         : { height: CAPTION_RESTING_H, color: TRANSPARENT, symbolColor: TRANSPARENT }
     )
+    if (!this.captionOpen) {
+      if (this.captionBar) this.win.contentView.removeChildView(this.captionBar)
+      return
+    }
+    this.captionBar ??= this.createCaptionBar()
+    this.captionBar.setBackgroundColor(windowBackground(dark))
+    this.captionBar.setBounds({ x: this.captionLeft, y: 0, width: this.size().width - this.captionLeft, height: CAPTION_H + PAD })
+    this.raiseCaptionBar()
+  }
+
+  private createCaptionBar(): WebContentsView {
+    const view = uiView('caption')
+    this.win.once('closed', () => {
+      if (!view.webContents.isDestroyed()) view.webContents.close()
+    })
+    return view
+  }
+
+  /** Above the pages, below the panels. */
+  private raiseCaptionBar(): void {
+    if (!this.captionOpen || !this.captionBar) return
+    this.win.contentView.addChildView(this.captionBar)
+    if (this.overlayAttached) this.win.contentView.addChildView(this.overlay)
+    if (this.top) this.win.contentView.addChildView(this.top)
+    this.raiseFloating()
   }
 
   /** Electron shows them again at macOS's default spot, out of line with the sidebar's top bar. */
@@ -187,6 +215,7 @@ export class MainWindow {
       s.view.setBounds(s.rect)
     }
     this.shown = next
+    this.raiseCaptionBar()
     if (this.overlayAttached) this.raiseOverlay()
     else this.raiseFloating()
     this.listenForPointer()

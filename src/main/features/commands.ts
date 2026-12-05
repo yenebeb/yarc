@@ -428,8 +428,10 @@ async function perform(browser: Browser, action: Action): Promise<void> {
       browser.cur.sidebarReveal = action.show
       return browser.setOverlay(action.show ? { kind: 'sidebar' } : { kind: 'none' }, false)
     }
-    case 'openCaption':
-      return browser.window.openCaption()
+    case 'openCaption': {
+      const { sidebarVisible, sidebarRight } = browser.state.settings
+      return browser.window.openCaption(sidebarVisible && !sidebarRight ? browser.cur.layout.content.x : 0)
+    }
     case 'overlay':
       return browser.setOverlay(action.mode)
     case 'previewSpaceColors':

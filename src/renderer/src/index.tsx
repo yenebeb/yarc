@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { appearanceOf } from '../../shared/sea'
-import { CAPTION_CORNER_W } from '../../shared/caption'
 import { createRoot } from 'react-dom/client'
 import { devtoolsHeightWithin, devtoolsWidthWithin } from '../../shared/devtools-layout'
 import { dividers, dragBorder, SPLIT_GAP, type Divider } from '../../shared/split'
@@ -105,8 +104,7 @@ function CaptionStrip({ state }: { state: AppState }) {
   const left = s.sidebarVisible && !s.sidebarRight ? content.x : 0
   return (
     <>
-      <div className="caption-strip" style={{ left, right: 0, height: content.y }} />
-      <div className="caption-corner" style={{ width: CAPTION_CORNER_W, height: content.y }} onMouseEnter={() => dispatch({ type: 'openCaption' })} />
+      <div className="caption-strip" style={{ left, right: 0, height: content.y }} onMouseEnter={() => dispatch({ type: 'openCaption' })} />
     </>
   )
 }

@@ -100,19 +100,13 @@
   padding-left: 0;
 }
 
+/* A drag region swallows the pointer, so the strip that brings out the title bar can't be one; the bar it brings drags. */
 .caption-strip {
   position: absolute;
   top: 0;
-  -webkit-app-region: drag;
-}
-
-/* A drag region swallows the pointer, so the corner that brings out the window buttons can't be one. */
-.caption-corner {
-  position: absolute;
-  top: 0;
-  right: 0;
   -webkit-app-region: no-drag;
 }
+
 
 .urlbar {
   height: var(--url-field-height);
