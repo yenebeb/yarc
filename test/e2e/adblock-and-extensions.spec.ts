@@ -561,3 +561,14 @@ test('Remove in Settings uninstalls an extension once the question is confirmed,
   await expect.poll(pinsInFront).not.toContain(id)
   await expect(actionButton(ui, id)).toHaveCount(0)
 })
+
+test('an Undo left from an earlier Turn Off Everywhere doesn’t undo a later one', async () => {
+  await dispatch({ type: 'adblockOff' })
+  await dispatch({ type: 'adblockOff' })
+
+  await dispatch({ type: 'adblockOn', turnedOff: 1 })
+  expect((await state()).settings.adblock).toBe(false)
+
+  await dispatch({ type: 'adblockOn', turnedOff: 2 })
+  await expect.poll(async () => (await state()).settings.adblock).toBe(true)
+})

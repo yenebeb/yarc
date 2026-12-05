@@ -543,8 +543,10 @@ async function perform(browser: Browser, action: Action): Promise<void> {
     case 'adblockOff':
       browser.setOverlay({ kind: 'none' }, false)
       setAdblockEverywhere(browser, false)
-      return browser.toast('Ad blocking is off everywhere', { press: { kind: 'adblockOn' } })
+      return browser.toast('Ad blocking is off everywhere', { press: { kind: 'adblockOn', turnedOff: ++adblockTurnedOff } })
     case 'adblockOn':
+      // Every window shares the setting: an Undo left over from an earlier Turn Off Everywhere must not undo a later one.
+      if (action.turnedOff !== adblockTurnedOff) return browser.toast('Ad blocking was turned off again since. Turn it on in Settings.')
       return setAdblockEverywhere(browser, true)
     case 'extensionsPopover': {
       const origin = browser.sidebarOrigin(browser.window.win) ?? { x: 0, y: 0 }
@@ -605,8 +607,11 @@ function toggleSidebar(browser: Browser): void {
   browser.tourEvent('toggleSidebar')
 }
 
+let adblockTurnedOff = 0
+
 function setAdblockEverywhere(browser: Browser, on: boolean): void {
-  for (const owner of new Set([browser.main ?? browser, browser])) changeSettings(owner, { adblock: on })
+  // Incognito shares the main blocker, and syncing it takes the whole allowlist: the main settings go last so theirs is the one in force.
+  for (const owner of new Set([browser, browser.main ?? browser])) changeSettings(owner, { adblock: on })
   browser.emitAll()
 }
 
