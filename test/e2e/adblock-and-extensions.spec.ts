@@ -539,6 +539,36 @@ test('an extension popup that has loaded closes on the next click', async () => 
   expect((await clickAndSeePopup(id)).open).toBe(false)
 })
 
+test('an extension popup closes on blur even when no YARC window is focused yet, and clicking its button right after does not reopen it', async () => {
+  const id = await pinnedExtensionCountingClicks('popup')
+  expect((await clickAndSeePopup(id)).open).toBe(true)
+  await expect.poll(() => app.evaluate(() => !!(globalThis as any).browserActions.popup?.finishedLoading)).toBe(true)
+  const button = actionButton(await sidebar(), id)
+  await expect(button).toBeVisible()
+
+  const { destroyed, handled } = await app.evaluate(({ BrowserWindow }) => {
+    const globals = globalThis as any
+    const popup = globals.browserActions.popup
+    popup.setSize({ width: 300, height: 200 })
+    popup.show()
+    // Match X11's FocusOut-before-FocusIn (and clicking another app): no BrowserWindow reports focused when the popup blurs.
+    for (const win of BrowserWindow.getAllWindows()) win.blur()
+    popup.browserWindow.emit('blur')
+    return { destroyed: popup.isDestroyed() as boolean, handled: globals.clicksHandled as number }
+  })
+
+  expect(destroyed).toBe(true)
+  await button.click()
+  await expect.poll(() => app.evaluate(() => (globalThis as any).clicksHandled)).toBe(handled + 1)
+  expect(
+    await app.evaluate(() => ({
+      open: !!(globalThis as any).browserActions.popup && !(globalThis as any).browserActions.popup.isDestroyed(),
+      created: (globalThis as any).popupsCreated
+    }))
+  ).toEqual({ open: false, created: 1 })
+  expect(await clickAndSeePopup(id)).toMatchObject({ open: true, created: 2 })
+})
+
 test('Remove in Settings uninstalls an extension once the question is confirmed, and drops its pin', async () => {
   const id = await installExtension({ 'manifest.json': { manifest_version: 3, name: 'removable', version: '1.0', action: {} } })
   await pin(id)

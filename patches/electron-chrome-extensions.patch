@@ -14,10 +14,36 @@ index c20b7dc693640cd0e809aa7c8904e804ed8fcb97..1bda2acbb69289ba0cad8d21050c367e
        updateIcon(info) {
          const iconSize = 32;
 diff --git a/dist/cjs/index.js b/dist/cjs/index.js
-index a91ca8fd07194abb081e9bb35fad0060fefddf91..e161d57e709ba22421fd0674bcccde405962c767 100644
+index a91ca8fd07194abb081e9bb35fad0060fefddf91..19b0cd11ba8ac7a128c856ebc07c86048815fa30 100644
 --- a/dist/cjs/index.js
 +++ b/dist/cjs/index.js
-@@ -193,7 +193,8 @@ var _PopupView = class _PopupView extends import_node_events.EventEmitter {
+@@ -144,6 +144,7 @@ var _PopupView = class _PopupView extends import_node_events.EventEmitter {
+       if (this.parent) {
+         if (!this.parent.isDestroyed()) {
+           this.parent.off("closed", this.destroy);
++          this.parent.off("focus", this.closeOnParentFocus);
+         }
+         this.parent = void 0;
+       }
+@@ -164,12 +165,13 @@ var _PopupView = class _PopupView extends import_node_events.EventEmitter {
+         d("preventing close due to DevTools being open");
+         return;
+       }
+-      if (!getAllWindows().some((win) => win.isFocused())) {
+-        d("preventing close due to focus residing outside of the app");
+-        return;
+-      }
++      // YARC: close on blur even when no YARC window reports focus yet; on Linux/X11 FocusOut arrives on the popup before FocusIn on the parent window, and clicking another app leaves no YARC window focused.
++      this.blurredAt = Date.now();
+       this.destroy();
+     };
++    this.closeOnParentFocus = () => {
++      if (!this.hidden) this.maybeClose();
++    };
+     this.updatePreferredSize = (event, size) => {
+       d("updatePreferredSize", size);
+       this.usingPreferredSize = true;
+@@ -193,7 +195,8 @@ var _PopupView = class _PopupView extends import_node_events.EventEmitter {
        resizable: false,
        skipTaskbar: true,
        backgroundColor: "#ffffff",
@@ -27,7 +53,15 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..e161d57e709ba22421fd0674bcccde40
        webPreferences: {
          session: opts.session,
          sandbox: true,
-@@ -222,6 +223,7 @@ var _PopupView = class _PopupView extends import_node_events.EventEmitter {
+@@ -209,6 +212,7 @@ var _PopupView = class _PopupView extends import_node_events.EventEmitter {
+     this.browserWindow.on("blur", this.maybeClose);
+     this.browserWindow.on("closed", this.destroy);
+     this.parent.once("closed", this.destroy);
++    this.parent.on("focus", this.closeOnParentFocus);
+     this.readyPromise = this.load(opts.url);
+   }
+   show() {
+@@ -222,6 +226,7 @@ var _PopupView = class _PopupView extends import_node_events.EventEmitter {
      } catch (e) {
        console.error(e);
      }
@@ -35,7 +69,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..e161d57e709ba22421fd0674bcccde40
      if (this.destroyed) return;
      if (this.usingPreferredSize) {
        this.setSize({ width: _PopupView.BOUNDS.minWidth, height: _PopupView.BOUNDS.minHeight });
-@@ -581,7 +583,7 @@ var BrowserActionAPI = class {
+@@ -581,7 +586,7 @@ var BrowserActionAPI = class {
          this.activateClick(details);
          break;
        case "contextmenu":
@@ -44,7 +78,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..e161d57e709ba22421fd0674bcccde40
          break;
        default:
          console.debug(`Ignoring unknown browserAction.activate event '${eventType}'`);
-@@ -591,6 +593,11 @@ var BrowserActionAPI = class {
+@@ -591,9 +596,16 @@ var BrowserActionAPI = class {
      const { extensionId, tabId, anchorRect, alignment } = details;
      if (this.popup) {
        const toggleExtension = !this.popup.isDestroyed() && this.popup.extensionId === extensionId;
@@ -53,10 +87,16 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..e161d57e709ba22421fd0674bcccde40
 +        this.popup.keptThroughClick = true;
 +        return;
 +      }
++      // YARC: clicking a pinned button blurs and closes its popup on mousedown before click arrives; don't reopen it on the same click.
++      const closedByBlur = this.popup.isDestroyed() && this.popup.extensionId === extensionId && this.popup.blurredAt && Date.now() - this.popup.blurredAt < 400;
        this.popup.destroy();
        this.popup = void 0;
-       if (toggleExtension) {
-@@ -669,6 +676,8 @@ var BrowserActionAPI = class {
+-      if (toggleExtension) {
++      if (toggleExtension || closedByBlur) {
+         d2("skipping activate to close popup");
+         return;
+       }
+@@ -669,6 +681,8 @@ var BrowserActionAPI = class {
          }
        });
      }
@@ -65,7 +105,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..e161d57e709ba22421fd0674bcccde40
      menu.popup({
        x: Math.floor(anchorRect.x),
        y: Math.floor(anchorRect.y + anchorRect.height)
-@@ -1829,7 +1838,8 @@ async function readNativeMessagingHostConfig(application) {
+@@ -1829,7 +1843,8 @@ async function readNativeMessagingHostConfig(application) {
        const config = JSON.parse(data.toString());
        if (isValidConfig(config)) {
          d7("read config in %s", filePath, config);
@@ -75,7 +115,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..e161d57e709ba22421fd0674bcccde40
        } else {
          d7("%s contained invalid config", filePath, config);
        }
-@@ -1849,14 +1859,23 @@ var NativeMessagingHost = class {
+@@ -1849,14 +1864,23 @@ var NativeMessagingHost = class {
      this.receiveExtensionMessage = (_event, message) => {
        this.send(message);
      };
@@ -106,7 +146,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..e161d57e709ba22421fd0674bcccde40
        }
      };
      this.keepAlive = keepAlive;
-@@ -1907,6 +1926,10 @@ var NativeMessagingHost = class {
+@@ -1907,6 +1931,10 @@ var NativeMessagingHost = class {
      this.process = (0, import_node_child_process.spawn)(config.path, [extensionUrl], {
        shell: false
      });
@@ -117,7 +157,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..e161d57e709ba22421fd0674bcccde40
      this.process.stdout.on("data", this.receive);
      this.process.stderr.on("data", (data) => {
        d7("stderr: %s", data.toString());
-@@ -1934,10 +1957,11 @@ var NativeMessagingHost = class {
+@@ -1934,10 +1962,11 @@ var NativeMessagingHost = class {
        d7("send: pending");
        return;
      }
@@ -147,10 +187,36 @@ index cc2e3ece8344bb82d23c4895462e1191a231d137..5e6cfda652038f79898d35d8bc0b517d
        updateIcon(info) {
          const iconSize = 32;
 diff --git a/dist/esm/index.mjs b/dist/esm/index.mjs
-index 43929222572e4d6875cc192aca0750da79d8ff14..76d47dbc75b5faddc612c3dc777e5b2afe651e92 100644
+index 43929222572e4d6875cc192aca0750da79d8ff14..df55d55a4f55bec47f0f79fb516492ba20c8bad4 100644
 --- a/dist/esm/index.mjs
 +++ b/dist/esm/index.mjs
-@@ -156,7 +156,8 @@ var _PopupView = class _PopupView extends EventEmitter {
+@@ -107,6 +107,7 @@ var _PopupView = class _PopupView extends EventEmitter {
+       if (this.parent) {
+         if (!this.parent.isDestroyed()) {
+           this.parent.off("closed", this.destroy);
++          this.parent.off("focus", this.closeOnParentFocus);
+         }
+         this.parent = void 0;
+       }
+@@ -127,12 +128,13 @@ var _PopupView = class _PopupView extends EventEmitter {
+         d("preventing close due to DevTools being open");
+         return;
+       }
+-      if (!getAllWindows().some((win) => win.isFocused())) {
+-        d("preventing close due to focus residing outside of the app");
+-        return;
+-      }
++      // YARC: close on blur even when no YARC window reports focus yet; on Linux/X11 FocusOut arrives on the popup before FocusIn on the parent window, and clicking another app leaves no YARC window focused.
++      this.blurredAt = Date.now();
+       this.destroy();
+     };
++    this.closeOnParentFocus = () => {
++      if (!this.hidden) this.maybeClose();
++    };
+     this.updatePreferredSize = (event, size) => {
+       d("updatePreferredSize", size);
+       this.usingPreferredSize = true;
+@@ -156,7 +158,8 @@ var _PopupView = class _PopupView extends EventEmitter {
        resizable: false,
        skipTaskbar: true,
        backgroundColor: "#ffffff",
@@ -160,7 +226,15 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..76d47dbc75b5faddc612c3dc777e5b2a
        webPreferences: {
          session: opts.session,
          sandbox: true,
-@@ -185,6 +186,7 @@ var _PopupView = class _PopupView extends EventEmitter {
+@@ -172,6 +175,7 @@ var _PopupView = class _PopupView extends EventEmitter {
+     this.browserWindow.on("blur", this.maybeClose);
+     this.browserWindow.on("closed", this.destroy);
+     this.parent.once("closed", this.destroy);
++    this.parent.on("focus", this.closeOnParentFocus);
+     this.readyPromise = this.load(opts.url);
+   }
+   show() {
+@@ -185,6 +189,7 @@ var _PopupView = class _PopupView extends EventEmitter {
      } catch (e) {
        console.error(e);
      }
@@ -168,7 +242,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..76d47dbc75b5faddc612c3dc777e5b2a
      if (this.destroyed) return;
      if (this.usingPreferredSize) {
        this.setSize({ width: _PopupView.BOUNDS.minWidth, height: _PopupView.BOUNDS.minHeight });
-@@ -544,7 +546,7 @@ var BrowserActionAPI = class {
+@@ -544,7 +549,7 @@ var BrowserActionAPI = class {
          this.activateClick(details);
          break;
        case "contextmenu":
@@ -177,7 +251,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..76d47dbc75b5faddc612c3dc777e5b2a
          break;
        default:
          console.debug(`Ignoring unknown browserAction.activate event '${eventType}'`);
-@@ -554,6 +556,11 @@ var BrowserActionAPI = class {
+@@ -554,9 +559,16 @@ var BrowserActionAPI = class {
      const { extensionId, tabId, anchorRect, alignment } = details;
      if (this.popup) {
        const toggleExtension = !this.popup.isDestroyed() && this.popup.extensionId === extensionId;
@@ -186,10 +260,16 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..76d47dbc75b5faddc612c3dc777e5b2a
 +        this.popup.keptThroughClick = true;
 +        return;
 +      }
++      // YARC: clicking a pinned button blurs and closes its popup on mousedown before click arrives; don't reopen it on the same click.
++      const closedByBlur = this.popup.isDestroyed() && this.popup.extensionId === extensionId && this.popup.blurredAt && Date.now() - this.popup.blurredAt < 400;
        this.popup.destroy();
        this.popup = void 0;
-       if (toggleExtension) {
-@@ -632,6 +639,8 @@ var BrowserActionAPI = class {
+-      if (toggleExtension) {
++      if (toggleExtension || closedByBlur) {
+         d2("skipping activate to close popup");
+         return;
+       }
+@@ -632,6 +644,8 @@ var BrowserActionAPI = class {
          }
        });
      }
@@ -198,7 +278,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..76d47dbc75b5faddc612c3dc777e5b2a
      menu.popup({
        x: Math.floor(anchorRect.x),
        y: Math.floor(anchorRect.y + anchorRect.height)
-@@ -1792,7 +1801,8 @@ async function readNativeMessagingHostConfig(application) {
+@@ -1792,7 +1806,8 @@ async function readNativeMessagingHostConfig(application) {
        const config = JSON.parse(data.toString());
        if (isValidConfig(config)) {
          d7("read config in %s", filePath, config);
@@ -208,7 +288,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..76d47dbc75b5faddc612c3dc777e5b2a
        } else {
          d7("%s contained invalid config", filePath, config);
        }
-@@ -1812,14 +1822,23 @@ var NativeMessagingHost = class {
+@@ -1812,14 +1827,23 @@ var NativeMessagingHost = class {
      this.receiveExtensionMessage = (_event, message) => {
        this.send(message);
      };
@@ -239,7 +319,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..76d47dbc75b5faddc612c3dc777e5b2a
        }
      };
      this.keepAlive = keepAlive;
-@@ -1870,6 +1889,10 @@ var NativeMessagingHost = class {
+@@ -1870,6 +1894,10 @@ var NativeMessagingHost = class {
      this.process = spawn2(config.path, [extensionUrl], {
        shell: false
      });
@@ -250,7 +330,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..76d47dbc75b5faddc612c3dc777e5b2a
      this.process.stdout.on("data", this.receive);
      this.process.stderr.on("data", (data) => {
        d7("stderr: %s", data.toString());
-@@ -1897,10 +1920,11 @@ var NativeMessagingHost = class {
+@@ -1897,10 +1925,11 @@ var NativeMessagingHost = class {
        d7("send: pending");
        return;
      }
