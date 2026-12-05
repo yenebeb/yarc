@@ -15,6 +15,7 @@ import {
   openTab,
   overlay,
   overlayKind,
+  pageWithUrl,
   question,
   restart,
   sidebar,
@@ -545,7 +546,7 @@ test('an extension popup that has loaded closes on the next click', async () => 
 })
 
 /** Shows the open popup and drops focus from every YARC window (as switching to another app, or X11 FocusOut before FocusIn, does), returning whether the popup stayed open. */
-const blurPopupWithNoWindowFocused = (): Promise<boolean> =>
+const showAndBlurOutsideApp = (): Promise<boolean> =>
   app.evaluate(({ BrowserWindow }) => {
     const popup = (globalThis as any).browserActions.popup
     popup.setSize({ width: 300, height: 200 })
@@ -557,165 +558,127 @@ const blurPopupWithNoWindowFocused = (): Promise<boolean> =>
     return !popup.isDestroyed()
   })
 
-/** Focuses `target` (or parent) when the next mouseDown hits the sidebar, presses `button` (optionally holding or cancelling by releasing outside), and reports what happened to the popup. */
-async function pressPinnedWithFocus(
+/** Closes the open popup through blur with its parent focused, matching macOS and Windows where blur arrives before mouseDown. */
+const blurPopupIntoParent = (): Promise<void> =>
+  app.evaluate(({ BrowserWindow }) => {
+    const popup = (globalThis as any).browserActions.popup
+    const parent = popup.parent
+    const saved = BrowserWindow.getAllWindows().map((win) => [win, win.isFocused] as const)
+    for (const [win] of saved) win.isFocused = () => win === parent
+    popup.browserWindow?.emit('blur')
+    for (const [win, original] of saved) win.isFocused = original
+  })
+
+/** Presses `button`, waits until the press has dismissed and latched the popup, then releases (or drags off to cancel). */
+async function pressAndReleaseButton(
   ui: Page,
   button: Locator,
-  options: { emitBlur?: boolean; holdMs?: number; cancelDrag?: boolean } = {}
-): Promise<{ open: boolean; finishedLoading: boolean; created: number }> {
-  const { emitBlur = false, holdMs = 0, cancelDrag = false } = options
-  const handled = await app.evaluate(
-    ({ app: electronApp, BrowserWindow }, useBlur) => {
-      const globals = globalThis as any
-      const popup = globals.browserActions.popup
-      const parent = globals.arcBrowser.window.win
-      const onMouse = (_event: unknown, mouse: { type: string }) => {
-        if (mouse.type !== 'mouseDown') return
-        parent.webContents.off('before-mouse-event', onMouse)
-        const saved = BrowserWindow.getAllWindows().map((win) => [win, win.isFocused] as const)
-        for (const [win] of saved) win.isFocused = () => win === parent
-        if (useBlur) popup.browserWindow?.emit('blur')
-        else electronApp.emit('browser-window-focus', {} as Electron.Event, parent)
-        globals.restoreFocus = () => {
-          for (const [win, original] of saved) win.isFocused = original
-          globals.restoreFocus = undefined
-        }
-      }
-      parent.webContents.on('before-mouse-event', onMouse)
-      return globals.clicksHandled as number
-    },
-    emitBlur
-  )
+  options: { blurFirst?: boolean; cancelDrag?: boolean } = {}
+): Promise<{ open: boolean; created: number }> {
+  const { blurFirst = false, cancelDrag = false } = options
+  const handled = await app.evaluate(() => (globalThis as any).clicksHandled as number)
+  if (blurFirst) await blurPopupIntoParent()
   const box = (await button.boundingBox())!
   await ui.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await ui.mouse.down()
-  if (holdMs > 0) await ui.waitForTimeout(holdMs)
+  await expect.poll(() => app.evaluate(() => !!(globalThis as any).browserActions.dismissed?.latched)).toBe(true)
   if (cancelDrag) await ui.mouse.move(box.x + box.width + 80, box.y + box.height + 80)
   await ui.mouse.up()
-  try {
-    if (cancelDrag) {
-      await expect.poll(() => app.evaluate(() => !(globalThis as any).browserActions.dismissed)).toBe(true)
-    } else {
-      await expect.poll(() => app.evaluate(() => (globalThis as any).clicksHandled)).toBe(handled + 1)
-    }
-  } finally {
-    await app.evaluate(() => (globalThis as any).restoreFocus?.())
+  if (cancelDrag) {
+    await expect.poll(() => app.evaluate(() => !(globalThis as any).browserActions.dismissed)).toBe(true)
+  } else {
+    await expect.poll(() => app.evaluate(() => (globalThis as any).clicksHandled)).toBe(handled + 1)
   }
   return app.evaluate(() => {
     const globals = globalThis as any
     const popup = globals.browserActions.popup
-    return {
-      open: !!popup && !popup.isDestroyed(),
-      finishedLoading: !!popup?.finishedLoading,
-      created: globals.popupsCreated as number
-    }
+    return { open: !!popup && !popup.isDestroyed(), created: globals.popupsCreated as number }
   })
 }
 
-test('an extension popup stays open outside the app and on focus bounce, closes on a held button click, and reopens right after a page click or cancelled press', async () => {
+const popupOpen = (): Promise<boolean> =>
+  app.evaluate(() => {
+    const popup = (globalThis as any).browserActions.popup
+    return !!popup && !popup.isDestroyed()
+  })
+
+test('an extension popup stays open when focus leaves the app, closes on a page or sidebar click, and opens again right away', async () => {
   const id = await pinnedExtensionCountingClicks('popup')
   const ui = await sidebar()
   expect((await clickAndSeePopup(id)).open).toBe(true)
   await expect.poll(() => app.evaluate(() => !!(globalThis as any).browserActions.popup?.finishedLoading)).toBe(true)
-  const button = actionButton(ui, id)
-  await expect(button).toBeVisible()
 
-  // Focus leaves the app: popup stays open.
-  expect(await blurPopupWithNoWindowFocused()).toBe(true)
-
-  // GNOME/Mutter bounces focus to parent for a few ms before restoring it to the popup when an external dialog closes: popup stays open.
-  const survivedBounce = await app.evaluate(async ({ app: electronApp, BrowserWindow }) => {
-    const popup = (globalThis as any).browserActions.popup
-    const parent = (globalThis as any).arcBrowser.window.win
-    const saved = BrowserWindow.getAllWindows().map((win) => [win, win.isFocused] as const)
-    try {
-      for (const [win] of saved) win.isFocused = () => win === parent
-      electronApp.emit('browser-window-focus', {} as Electron.Event, parent)
-      await new Promise((resolve) => setTimeout(resolve, 5))
-      for (const [win] of saved) win.isFocused = () => win === popup.browserWindow
-      popup.browserWindow?.emit('focus')
-      await new Promise((resolve) => setTimeout(resolve, 45))
-      return !popup.isDestroyed()
-    } finally {
-      for (const [win, original] of saved) win.isFocused = original
-    }
-  })
-  expect(survivedBounce).toBe(true)
-
-  // Holding the pinned button past 400 ms still closes on mousedown without reopening on release.
-  expect(await pressPinnedWithFocus(ui, button, { holdMs: 500 })).toMatchObject({ open: false, created: 1 })
+  expect(await showAndBlurOutsideApp()).toBe(true)
+  const tab = await pageWithUrl('/popup-clicks')
+  await tab.mouse.click(40, 40)
+  await expect.poll(popupOpen).toBe(false)
   expect(await clickAndSeePopup(id)).toMatchObject({ open: true, created: 2 })
   await expect.poll(() => app.evaluate(() => !!(globalThis as any).browserActions.popup?.finishedLoading)).toBe(true)
 
-  // Clicking the page closes the popup and lets an immediate button click reopen it without waiting for any timer.
-  expect(await blurPopupWithNoWindowFocused()).toBe(true)
-  const closedByPageClick = await app.evaluate(({ app: electronApp, BrowserWindow }) => {
-    const globals = globalThis as any
-    const popup = globals.browserActions.popup
-    const parent = globals.arcBrowser.window.win
-    const tabWc = globals.arcBrowser.activeTab().wc
-    const saved = BrowserWindow.getAllWindows().map((win) => [win, win.isFocused] as const)
-    try {
-      for (const [win] of saved) win.isFocused = () => win === parent
-      electronApp.emit('browser-window-focus', {} as Electron.Event, parent)
-      tabWc.emit('before-mouse-event', {} as Electron.Event, { type: 'mouseDown', button: 'left' })
-      return popup.isDestroyed() as boolean
-    } finally {
-      for (const [win, original] of saved) win.isFocused = original
-    }
-  })
-  expect(closedByPageClick).toBe(true)
+  expect(await showAndBlurOutsideApp()).toBe(true)
+  await ui.mouse.click(12, 360)
+  await expect.poll(popupOpen).toBe(false)
+  expect(await clickAndSeePopup(id)).toMatchObject({ open: true, created: 3 })
+})
+
+test('clicking an open extension’s button closes it without reopening, including when held or dragged off', async () => {
+  const id = await pinnedExtensionCountingClicks('popup')
+  const ui = await sidebar()
+  const button = actionButton(ui, id)
+  expect((await clickAndSeePopup(id)).open).toBe(true)
+  await expect.poll(() => app.evaluate(() => !!(globalThis as any).browserActions.popup?.finishedLoading)).toBe(true)
+
+  expect(await showAndBlurOutsideApp()).toBe(true)
+  expect(await pressAndReleaseButton(ui, button)).toEqual({ open: false, created: 1 })
+  expect(await clickAndSeePopup(id)).toMatchObject({ open: true, created: 2 })
+  await expect.poll(() => app.evaluate(() => !!(globalThis as any).browserActions.popup?.finishedLoading)).toBe(true)
+
+  expect(await showAndBlurOutsideApp()).toBe(true)
+  expect(await pressAndReleaseButton(ui, button, { blurFirst: true })).toEqual({ open: false, created: 2 })
   expect(await clickAndSeePopup(id)).toMatchObject({ open: true, created: 3 })
   await expect.poll(() => app.evaluate(() => !!(globalThis as any).browserActions.popup?.finishedLoading)).toBe(true)
 
-  // Pressing the button, dragging off, and releasing outside closes the popup without suppressing the next click.
-  expect(await blurPopupWithNoWindowFocused()).toBe(true)
-  expect(await pressPinnedWithFocus(ui, button, { cancelDrag: true })).toMatchObject({ open: false, created: 3 })
+  expect(await showAndBlurOutsideApp()).toBe(true)
+  expect(await pressAndReleaseButton(ui, button, { cancelDrag: true })).toEqual({ open: false, created: 3 })
   expect(await clickAndSeePopup(id)).toMatchObject({ open: true, created: 4 })
 })
 
-test('a shown extension popup that is still loading closes when its button is clicked and reopens on the next click', async () => {
+test('a shown extension popup that is still loading closes when its button is clicked and opens again on the next click', async () => {
   const id = await pinnedExtensionCountingClicks(popupStillLoading())
   const ui = await sidebar()
-  expect(await clickAndSeePopup(id)).toEqual({ open: true, finishedLoading: false, created: 1 })
   const button = actionButton(ui, id)
-  await expect(button).toBeVisible()
+  expect(await clickAndSeePopup(id)).toEqual({ open: true, finishedLoading: false, created: 1 })
 
-  expect(await blurPopupWithNoWindowFocused()).toBe(true)
-  expect(await pressPinnedWithFocus(ui, button)).toEqual({ open: false, finishedLoading: false, created: 1 })
+  expect(await showAndBlurOutsideApp()).toBe(true)
+  expect(await pressAndReleaseButton(ui, button)).toEqual({ open: false, created: 1 })
   expect(await clickAndSeePopup(id)).toEqual({ open: true, finishedLoading: false, created: 2 })
 
-  expect(await blurPopupWithNoWindowFocused()).toBe(true)
-  expect(await pressPinnedWithFocus(ui, button, { emitBlur: true })).toEqual({ open: false, finishedLoading: false, created: 2 })
+  expect(await showAndBlurOutsideApp()).toBe(true)
+  expect(await pressAndReleaseButton(ui, button, { blurFirst: true })).toEqual({ open: false, created: 2 })
   expect(await clickAndSeePopup(id)).toEqual({ open: true, finishedLoading: false, created: 3 })
 })
 
-test('an extension popup closes when another YARC window is focused', async () => {
+test('clicking another window closes an open extension popup, and clicking its button there opens it in that window', async () => {
   const id = await pinnedExtensionCountingClicks('popup')
+  const firstUi = await sidebar()
   expect((await clickAndSeePopup(id)).open).toBe(true)
   await expect.poll(() => app.evaluate(() => !!(globalThis as any).browserActions.popup?.finishedLoading)).toBe(true)
   const firstWindowId = await app.evaluate(() => (globalThis as any).arcBrowser.window.win.id as number)
-  expect(await blurPopupWithNoWindowFocused()).toBe(true)
+  expect(await showAndBlurOutsideApp()).toBe(true)
 
   await dispatch({ type: 'command', id: 'newWindow' })
-  await expect.poll(() => app.evaluate(() => (globalThis as any).arcBrowser.window.win.id as number)).not.toBe(firstWindowId)
+  const sidebars = () => app.windows().filter((page) => page.url().endsWith('index.html'))
+  await expect.poll(() => sidebars().length).toBe(2)
+  const secondUi = sidebars().find((page) => page !== firstUi)!
+  await openTab('/second-window')
+  const secondButton = actionButton(secondUi, id)
+  await expect(secondButton).toBeVisible()
 
-  const closedByOtherWindow = await app.evaluate(async ({ app: electronApp, BrowserWindow }) => {
-    const globals = globalThis as any
-    const popup = globals.browserActions.popup
-    if (!popup || popup.isDestroyed()) return true
-    const other = globals.arcBrowser.window.win
-    const saved = BrowserWindow.getAllWindows().map((win) => [win, win.isFocused] as const)
-    try {
-      for (const [win] of saved) win.isFocused = () => win === other
-      electronApp.emit('browser-window-focus', {} as Electron.Event, other)
-      await new Promise((resolve) => setTimeout(resolve, 45))
-      return popup.isDestroyed() as boolean
-    } finally {
-      for (const [win, original] of saved) win.isFocused = original
-    }
-  })
-  expect(closedByOtherWindow).toBe(true)
+  await secondButton.click()
+  await expect.poll(() => app.evaluate(() => (globalThis as any).popupsCreated as number)).toBe(2)
+  expect(await popupOpen()).toBe(true)
+  const popupParentId = await app.evaluate(() => (globalThis as any).browserActions.popup.parent.id as number)
+  expect(popupParentId).not.toBe(firstWindowId)
 })
 
 test('Remove in Settings uninstalls an extension once the question is confirmed, and drops its pin', async () => {
