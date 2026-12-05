@@ -526,6 +526,20 @@ test('an extension popup still loading stays open on a second click, closes on t
   const id = await pinnedExtensionCountingClicks(popupStillLoading())
 
   expect(await clickAndSeePopup(id)).toEqual({ open: true, finishedLoading: false, created: 1 })
+  // A popup whose first size arrived before loadURL settled is already shown while still loading; focusing its parent on the second mousedown must keep it open.
+  const stayedOpenWhileLoading = await app.evaluate(() => {
+    const globals = globalThis as any
+    const popup = globals.browserActions.popup
+    const parent = globals.arcBrowser.window.win
+    popup.setSize({ width: 300, height: 200 })
+    popup.show()
+    const original = parent.isFocused
+    parent.isFocused = () => true
+    parent.emit('focus')
+    parent.isFocused = original
+    return !popup.isDestroyed()
+  })
+  expect(stayedOpenWhileLoading).toBe(true)
   expect(await clickAndSeePopup(id)).toEqual({ open: true, finishedLoading: false, created: 1 })
   expect((await clickAndSeePopup(id)).open).toBe(false)
   expect(await clickAndSeePopup(id)).toEqual({ open: true, finishedLoading: false, created: 2 })
@@ -539,6 +553,38 @@ test('an extension popup that has loaded closes on the next click', async () => 
   expect((await clickAndSeePopup(id)).open).toBe(false)
 })
 
+/** Shows the open popup and drops focus from every YARC window (as switching to another app, or X11 FocusOut before FocusIn, does), returning whether the popup stayed open. */
+const blurPopupWithNoWindowFocused = (): Promise<boolean> =>
+  app.evaluate(({ BrowserWindow }) => {
+    const popup = (globalThis as any).browserActions.popup
+    popup.setSize({ width: 300, height: 200 })
+    popup.show()
+    const saved = BrowserWindow.getAllWindows().map((win) => [win, win.isFocused] as const)
+    for (const [win] of saved) win.isFocused = () => false
+    popup.browserWindow?.emit('blur')
+    for (const [win, original] of saved) win.isFocused = original
+    return !popup.isDestroyed()
+  })
+
+/** Focuses the parent window when the next mouseDown hits the sidebar, matching OS focus transfer during a pinned-button click. */
+const focusParentOnNextMouseDown = (): Promise<void> =>
+  app.evaluate(() => {
+    const globals = globalThis as any
+    const popup = globals.browserActions.popup
+    const parent = globals.arcBrowser.window.win
+    globals.closedOnMouseDown = false
+    const onMouse = (_event: unknown, mouse: { type: string }) => {
+      if (mouse.type !== 'mouseDown') return
+      parent.webContents.off('before-mouse-event', onMouse)
+      const original = parent.isFocused
+      parent.isFocused = () => true
+      parent.emit('focus')
+      parent.isFocused = original
+      globals.closedOnMouseDown = popup.isDestroyed()
+    }
+    parent.webContents.on('before-mouse-event', onMouse)
+  })
+
 test('an extension popup stays open when focus leaves the app, closes when its window is focused again, and clicking its button does not reopen it', async () => {
   const id = await pinnedExtensionCountingClicks('popup')
   expect((await clickAndSeePopup(id)).open).toBe(true)
@@ -546,40 +592,8 @@ test('an extension popup stays open when focus leaves the app, closes when its w
   const button = actionButton(await sidebar(), id)
   await expect(button).toBeVisible()
 
-  const stayedOpenAfterBlur = await app.evaluate(({ BrowserWindow }) => {
-    const globals = globalThis as any
-    const popup = globals.browserActions.popup
-    const parent = globals.arcBrowser.window.win
-    popup.setSize({ width: 300, height: 200 })
-    popup.show()
-    // Simulate focus leaving the app (another app, or X11 FocusOut before FocusIn reaches parent): no window reports focused.
-    const saved = BrowserWindow.getAllWindows().map((win) => [win, win.isFocused] as const)
-    for (const [win] of saved) win.isFocused = () => false
-    try {
-      popup.browserWindow?.emit('blur')
-    } finally {
-      for (const [win, original] of saved) win.isFocused = original
-    }
-    const open = !popup.isDestroyed()
-    // Simulate the OS focusing the parent window on mousedown of the pinned button click, with no artificial delay before click arrives.
-    globals.closedOnMouseDown = false
-    const onMouse = (_event: unknown, mouse: { type: string }) => {
-      if (mouse.type !== 'mouseDown') return
-      parent.webContents.off('before-mouse-event', onMouse)
-      const original = parent.isFocused
-      parent.isFocused = () => true
-      try {
-        parent.emit('focus')
-      } finally {
-        parent.isFocused = original
-      }
-      globals.closedOnMouseDown = popup.isDestroyed()
-    }
-    parent.webContents.on('before-mouse-event', onMouse)
-    return open
-  })
-
-  expect(stayedOpenAfterBlur).toBe(true)
+  expect(await blurPopupWithNoWindowFocused()).toBe(true)
+  await focusParentOnNextMouseDown()
   const handled = await app.evaluate(() => (globalThis as any).clicksHandled as number)
   await button.click()
   await expect.poll(() => app.evaluate(() => (globalThis as any).clicksHandled)).toBe(handled + 1)

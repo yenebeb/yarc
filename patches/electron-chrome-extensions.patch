@@ -14,7 +14,7 @@ index c20b7dc693640cd0e809aa7c8904e804ed8fcb97..1bda2acbb69289ba0cad8d21050c367e
        updateIcon(info) {
          const iconSize = 32;
 diff --git a/dist/cjs/index.js b/dist/cjs/index.js
-index a91ca8fd07194abb081e9bb35fad0060fefddf91..0f749c0e6ed3c226e27193104eaebadce2aa2c38 100644
+index a91ca8fd07194abb081e9bb35fad0060fefddf91..e20d4b604ea2b8a6db830c7897af99458aa907d4 100644
 --- a/dist/cjs/index.js
 +++ b/dist/cjs/index.js
 @@ -144,6 +144,7 @@ var _PopupView = class _PopupView extends import_node_events.EventEmitter {
@@ -40,9 +40,9 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..0f749c0e6ed3c226e27193104eaebadc
 +      this.closedAt = Date.now();
        this.destroy();
      };
-+    // YARC: on Linux/X11, FocusOut reaches the popup before FocusIn reaches its parent window, so blur sees no focused window and aborts maybeClose; close once the parent window is focused (#234).
++    // YARC: on Linux/X11, FocusOut reaches the popup before FocusIn reaches its parent window, so blur sees no focused window and aborts maybeClose; close once the parent window is focused (#234), only after the popup has shown and finished loading so a fast double click while loading still follows #148.
 +    this.closeOnParentFocus = () => {
-+      if (!this.hidden) this.maybeClose();
++      if (!this.hidden && this.finishedLoading) this.maybeClose();
 +    };
      this.updatePreferredSize = (event, size) => {
        d("updatePreferredSize", size);
@@ -91,8 +91,8 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..0f749c0e6ed3c226e27193104eaebadc
 +        this.popup.keptThroughClick = true;
 +        return;
 +      }
-+      // YARC: clicking a pinned button focuses the parent window and closes its popup on mousedown before click arrives; don't reopen it on the same click.
-+      const justClosed = this.popup.isDestroyed() && this.popup.extensionId === extensionId && this.popup.closedAt && Date.now() - this.popup.closedAt < 400;
++      // YARC: clicking a pinned button focuses the parent window and closes a loaded popup on mousedown before click arrives; don't reopen it on the same click.
++      const justClosed = !!this.popup.finishedLoading && this.popup.extensionId === extensionId && Date.now() - (this.popup.closedAt ?? 0) < 400;
        this.popup.destroy();
        this.popup = void 0;
 -      if (toggleExtension) {
@@ -191,7 +191,7 @@ index cc2e3ece8344bb82d23c4895462e1191a231d137..5e6cfda652038f79898d35d8bc0b517d
        updateIcon(info) {
          const iconSize = 32;
 diff --git a/dist/esm/index.mjs b/dist/esm/index.mjs
-index 43929222572e4d6875cc192aca0750da79d8ff14..53a8e89c43799d829d43e12daf4dcaefcbd1461c 100644
+index 43929222572e4d6875cc192aca0750da79d8ff14..0c604834563d612fb89ad0d64ff6ef41c8a608c9 100644
 --- a/dist/esm/index.mjs
 +++ b/dist/esm/index.mjs
 @@ -107,6 +107,7 @@ var _PopupView = class _PopupView extends EventEmitter {
@@ -217,9 +217,9 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..53a8e89c43799d829d43e12daf4dcaef
 +      this.closedAt = Date.now();
        this.destroy();
      };
-+    // YARC: on Linux/X11, FocusOut reaches the popup before FocusIn reaches its parent window, so blur sees no focused window and aborts maybeClose; close once the parent window is focused (#234).
++    // YARC: on Linux/X11, FocusOut reaches the popup before FocusIn reaches its parent window, so blur sees no focused window and aborts maybeClose; close once the parent window is focused (#234), only after the popup has shown and finished loading so a fast double click while loading still follows #148.
 +    this.closeOnParentFocus = () => {
-+      if (!this.hidden) this.maybeClose();
++      if (!this.hidden && this.finishedLoading) this.maybeClose();
 +    };
      this.updatePreferredSize = (event, size) => {
        d("updatePreferredSize", size);
@@ -268,8 +268,8 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..53a8e89c43799d829d43e12daf4dcaef
 +        this.popup.keptThroughClick = true;
 +        return;
 +      }
-+      // YARC: clicking a pinned button focuses the parent window and closes its popup on mousedown before click arrives; don't reopen it on the same click.
-+      const justClosed = this.popup.isDestroyed() && this.popup.extensionId === extensionId && this.popup.closedAt && Date.now() - this.popup.closedAt < 400;
++      // YARC: clicking a pinned button focuses the parent window and closes a loaded popup on mousedown before click arrives; don't reopen it on the same click.
++      const justClosed = !!this.popup.finishedLoading && this.popup.extensionId === extensionId && Date.now() - (this.popup.closedAt ?? 0) < 400;
        this.popup.destroy();
        this.popup = void 0;
 -      if (toggleExtension) {
