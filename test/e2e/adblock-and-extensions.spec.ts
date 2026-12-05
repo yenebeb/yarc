@@ -577,9 +577,9 @@ async function pressAndReleaseButton(
 ): Promise<{ open: boolean; created: number }> {
   const { blurFirst = false, cancelDrag = false } = options
   const handled = await app.evaluate(() => (globalThis as any).clicksHandled as number)
-  if (blurFirst) await blurPopupIntoParent()
   const box = (await button.boundingBox())!
   await ui.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  if (blurFirst) await blurPopupIntoParent()
   await ui.mouse.down()
   await expect.poll(() => app.evaluate(() => !!(globalThis as any).browserActions.dismissed?.latched)).toBe(true)
   if (cancelDrag) await ui.mouse.move(box.x + box.width + 80, box.y + box.height + 80)
@@ -616,12 +616,12 @@ test('an extension popup stays open when focus leaves the app, closes on a page 
   await expect.poll(() => app.evaluate(() => !!(globalThis as any).browserActions.popup?.finishedLoading)).toBe(true)
 
   expect(await showAndBlurOutsideApp()).toBe(true)
-  await ui.mouse.click(12, 360)
+  await ui.getByText('Page popup-clicks').click()
   await expect.poll(popupOpen).toBe(false)
   expect(await clickAndSeePopup(id)).toMatchObject({ open: true, created: 3 })
 })
 
-test('clicking an open extension’s button closes it without reopening, including when held or dragged off', async () => {
+test('clicking an open extension’s button closes it without reopening, including when dragged off', async () => {
   const id = await pinnedExtensionCountingClicks('popup')
   const ui = await sidebar()
   const button = actionButton(ui, id)
@@ -661,21 +661,30 @@ test('a shown extension popup that is still loading closes when its button is cl
 test('clicking another window closes an open extension popup, and clicking its button there opens it in that window', async () => {
   const id = await pinnedExtensionCountingClicks('popup')
   const firstUi = await sidebar()
-  expect((await clickAndSeePopup(id)).open).toBe(true)
-  await expect.poll(() => app.evaluate(() => !!(globalThis as any).browserActions.popup?.finishedLoading)).toBe(true)
   const firstWindowId = await app.evaluate(() => (globalThis as any).arcBrowser.window.win.id as number)
-  expect(await showAndBlurOutsideApp()).toBe(true)
 
   await dispatch({ type: 'command', id: 'newWindow' })
   const sidebars = () => app.windows().filter((page) => page.url().endsWith('index.html'))
   await expect.poll(() => sidebars().length).toBe(2)
   const secondUi = sidebars().find((page) => page !== firstUi)!
   await openTab('/second-window')
+  const secondPage = await pageWithUrl('/second-window')
+  const firstButton = actionButton(firstUi, id)
   const secondButton = actionButton(secondUi, id)
+  await expect(firstButton).toBeVisible()
   await expect(secondButton).toBeVisible()
 
+  await firstButton.click()
+  await expect.poll(() => app.evaluate(() => !!(globalThis as any).browserActions.popup?.finishedLoading)).toBe(true)
+  expect(await showAndBlurOutsideApp()).toBe(true)
+  await secondPage.mouse.click(40, 40)
+  await expect.poll(popupOpen).toBe(false)
+
+  await firstButton.click()
+  await expect.poll(() => app.evaluate(() => !!(globalThis as any).browserActions.popup?.finishedLoading)).toBe(true)
+  expect(await showAndBlurOutsideApp()).toBe(true)
   await secondButton.click()
-  await expect.poll(() => app.evaluate(() => (globalThis as any).popupsCreated as number)).toBe(2)
+  await expect.poll(() => app.evaluate(() => (globalThis as any).popupsCreated as number)).toBe(3)
   expect(await popupOpen()).toBe(true)
   const popupParentId = await app.evaluate(() => (globalThis as any).browserActions.popup.parent.id as number)
   expect(popupParentId).not.toBe(firstWindowId)

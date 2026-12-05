@@ -1041,7 +1041,8 @@ returning from another app via `Alt+Tab` or closing an external dialog (e.g. 1Pa
 focuses the parent window (permanently on `Alt+Tab`, or for 1–5 ms before refocusing the popup when a dialog
 closes). Watching `before-mouse-event` (`mouseDown`) across the app's other `WebContents` while a popup is
 shown closes it on real clicks (including other windows and `BaseWindow`s) while preserving half-filled popups
-across `Alt+Tab` and external dialogs; hand-test on GNOME/X11.
+across `Alt+Tab` and external dialogs; `-webkit-app-region: drag` strips don't emit `before-mouse-event` on
+X11. Hand-test on GNOME/X11.
 
 A Windows path over 260 characters fails an install with *"Could not load icon …"*: the profile folder
 plus an extension's deepest file must stay under it (a test profile in a deep temp folder hit it).
