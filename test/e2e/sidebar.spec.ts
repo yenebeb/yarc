@@ -73,16 +73,25 @@ async function chooseFromSidebarMenu(...path: string[]): Promise<void> {
   }, path)
 }
 
-test('on Windows and Linux, pages start below the native window buttons, the strip above them drags the window, and the menu button opens Settings', async () => {
+test('on Windows and Linux, a toolbar shares the strip with the native window buttons: it drags the window, holds the address over the page, and the menu button opens Settings', async () => {
   test.skip(process.platform === 'darwin', 'Windows and Linux only: macOS has the traffic lights and the menu bar instead')
   const ui = await sidebar()
-  const nativeButtonsHeight = 32
+  const toolbarHeight = 32
+  await openTab('/toolbar')
 
-  expect((await state()).layout.content.y).toBe(nativeButtonsHeight)
+  const { content } = (await state()).layout
+  expect(content.y).toBe(toolbarHeight)
   await expect.poll(() => ui.evaluate(() => (navigator as any).windowControlsOverlay?.visible)).toBe(true)
-  await expect(ui.locator('.caption-strip')).toHaveCSS('-webkit-app-region', 'drag')
-  await expect(ui.locator('.caption-strip')).toHaveCSS('height', `${nativeButtonsHeight}px`)
-  await expect(ui.locator('.win-controls')).toHaveCount(0)
+  await expect(ui.locator('.toolbar')).toHaveCSS('-webkit-app-region', 'drag')
+  await expect(ui.locator('.toolbar')).toHaveCSS('height', `${toolbarHeight}px`)
+  await expect(ui.locator('.sidebar .urlbar')).toHaveCount(0)
+  const address = (await ui.locator('.toolbar .urlbar').boundingBox())!
+  expect(Math.abs(address.x + address.width / 2 - (content.x + content.width / 2)), 'the address is centred over the page').toBeLessThanOrEqual(1)
+  const back = ui.getByRole('button', { name: 'Back', exact: true })
+  expect((await back.boundingBox())!.x, 'back starts where the page starts').toBeGreaterThanOrEqual(content.x)
+
+  await dispatch({ type: 'toggleSidebar' })
+  await expect.poll(async () => (await back.boundingBox())!.x, 'back moves up beside the sidebar toggle').toBeLessThan(200)
 
   await captureNextMenu('appMenu')
   await ui.getByRole('button', { name: 'Menu', exact: true }).click()

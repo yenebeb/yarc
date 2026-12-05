@@ -261,11 +261,13 @@ test('an extension pinned from the puzzle button’s list shows in the address f
   await expect(puzzleButton(ui)).toBeVisible()
 })
 
-test('pinned extensions that don’t fit in a narrow sidebar leave the address showing, are counted on the puzzle button and come first in its list', async () => {
+test('pinned extensions that don’t fit in a narrow address field leave the address showing, are counted on the puzzle button and come first in its list', async () => {
   const ids = []
   for (const name of ['one', 'two', 'three', 'four', 'five', 'six']) ids.push(await installExtension(popupExtension(name)))
   for (const id of ids) await pin(id)
   await dispatch({ type: 'settings', patch: { sidebarWidth: 340 } })
+  // Windows and Linux centre the address over the page, as wide as the page leaves room for.
+  if (process.platform !== 'darwin') await app.evaluate(() => (globalThis as any).arcBrowser.window.win.setContentSize(1000, 700))
   const ui = await sidebar()
   await openTab('/narrow-sidebar')
 
@@ -397,13 +399,15 @@ test('an extension opened from the puzzle button’s list opens inside the windo
 
   for (const side of ['left', 'right'] as const) {
     await dispatch({ type: 'settings', patch: { sidebarRight: side === 'right' } })
-    await expect.poll(async () => (await puzzleButton(ui).boundingBox())!.x > width / 2).toBe(side === 'right')
+    // Windows and Linux keep the address in the toolbar, centred over the page whichever side the sidebar is on.
+    if (process.platform === 'darwin') await expect.poll(async () => (await puzzleButton(ui).boundingBox())!.x > width / 2).toBe(side === 'right')
     await puzzleButton(ui).click()
     await expect.poll(overlayKind).toBe('extensions')
     await openFromList(await overlay())
     await expect.poll(overlayKind, 'the list closed').toBe('none')
   }
 
+  if (process.platform !== 'darwin') return
   const revealed = await revealHiddenSidebar('right')
   await puzzleButton(revealed).click()
   await expect.poll(overlayKind).toBe('extensions')
@@ -462,16 +466,21 @@ test('an extension’s right-click menu and popup open under its button, from th
   await openTab('/popup-anchor')
   const id = await installExtension(popupExtension('placed'))
   await pin(id)
-  const layouts = [
+  const layouts: { side: 'left' | 'right'; shown: boolean }[] = [
     { side: 'left', shown: true },
     { side: 'right', shown: true },
-    { side: 'right', shown: false },
-    { side: 'left', shown: false }
-  ] as const
+    // Windows and Linux keep the buttons in the toolbar, not in the revealed sidebar.
+    ...(process.platform === 'darwin'
+      ? [
+          { side: 'right', shown: false } as const,
+          { side: 'left', shown: false } as const
+        ]
+      : [])
+  ]
 
   for (const { side, shown } of layouts) {
     const button = await pinnedButtonIn(id, side, shown)
-    await button.evaluate((node) => Promise.all(node.closest('.sidebar')!.getAnimations().map((animation) => animation.finished)))
+    await button.evaluate((node) => Promise.all(node.closest('.sidebar, .toolbar')!.getAnimations().map((animation) => animation.finished)))
     await keepNextMenuPlace()
 
     await button.click({ button: 'right' })
