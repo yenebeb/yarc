@@ -539,33 +539,57 @@ test('an extension popup that has loaded closes on the next click', async () => 
   expect((await clickAndSeePopup(id)).open).toBe(false)
 })
 
-test('an extension popup closes on blur even when no YARC window is focused yet, and clicking its button right after does not reopen it', async () => {
+test('an extension popup stays open when focus leaves the app, closes when its window is focused again, and clicking its button does not reopen it', async () => {
   const id = await pinnedExtensionCountingClicks('popup')
   expect((await clickAndSeePopup(id)).open).toBe(true)
   await expect.poll(() => app.evaluate(() => !!(globalThis as any).browserActions.popup?.finishedLoading)).toBe(true)
   const button = actionButton(await sidebar(), id)
   await expect(button).toBeVisible()
 
-  const { destroyed, handled } = await app.evaluate(({ BrowserWindow }) => {
+  const stayedOpenAfterBlur = await app.evaluate(({ BrowserWindow }) => {
     const globals = globalThis as any
     const popup = globals.browserActions.popup
+    const parent = globals.arcBrowser.window.win
     popup.setSize({ width: 300, height: 200 })
     popup.show()
-    // Match X11's FocusOut-before-FocusIn (and clicking another app): no BrowserWindow reports focused when the popup blurs.
-    for (const win of BrowserWindow.getAllWindows()) win.blur()
-    popup.browserWindow.emit('blur')
-    return { destroyed: popup.isDestroyed() as boolean, handled: globals.clicksHandled as number }
+    // Simulate focus leaving the app (another app, or X11 FocusOut before FocusIn reaches parent): no window reports focused.
+    const saved = BrowserWindow.getAllWindows().map((win) => [win, win.isFocused] as const)
+    for (const [win] of saved) win.isFocused = () => false
+    try {
+      popup.browserWindow?.emit('blur')
+    } finally {
+      for (const [win, original] of saved) win.isFocused = original
+    }
+    const open = !popup.isDestroyed()
+    // Simulate the OS focusing the parent window on mousedown of the pinned button click, with no artificial delay before click arrives.
+    globals.closedOnMouseDown = false
+    const onMouse = (_event: unknown, mouse: { type: string }) => {
+      if (mouse.type !== 'mouseDown') return
+      parent.webContents.off('before-mouse-event', onMouse)
+      const original = parent.isFocused
+      parent.isFocused = () => true
+      try {
+        parent.emit('focus')
+      } finally {
+        parent.isFocused = original
+      }
+      globals.closedOnMouseDown = popup.isDestroyed()
+    }
+    parent.webContents.on('before-mouse-event', onMouse)
+    return open
   })
 
-  expect(destroyed).toBe(true)
+  expect(stayedOpenAfterBlur).toBe(true)
+  const handled = await app.evaluate(() => (globalThis as any).clicksHandled as number)
   await button.click()
   await expect.poll(() => app.evaluate(() => (globalThis as any).clicksHandled)).toBe(handled + 1)
   expect(
     await app.evaluate(() => ({
+      closedOnMouseDown: (globalThis as any).closedOnMouseDown as boolean,
       open: !!(globalThis as any).browserActions.popup && !(globalThis as any).browserActions.popup.isDestroyed(),
-      created: (globalThis as any).popupsCreated
+      created: (globalThis as any).popupsCreated as number
     }))
-  ).toEqual({ open: false, created: 1 })
+  ).toEqual({ closedOnMouseDown: true, open: false, created: 1 })
   expect(await clickAndSeePopup(id)).toMatchObject({ open: true, created: 2 })
 })
 
