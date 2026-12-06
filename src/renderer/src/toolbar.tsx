@@ -38,14 +38,15 @@ export function Toolbar({ state }: { state: AppState }) {
   )
 }
 
-/** Centred over the page while it fits between the nav buttons and Windows' buttons, slid along when it doesn't, left out when there's no room: Ctrl+L still edits the address. */
+/** Centred over the page, narrower where the nav buttons or Windows' buttons come close; slid between them once centred would be too narrow, left out when there's no room: Ctrl+L still edits the address. */
 function addressPlace(content: Rect, navEnd: number, windowWidth: number): CSSProperties | undefined {
   const start = navEnd + ADDRESS_GAP
   const end = windowWidth - CAPTION_BUTTONS_WIDTH - ADDRESS_GAP
+  const pageCentre = content.x + content.width / 2
+  const centredWidth = Math.min(ADDRESS_MAX_WIDTH, 2 * Math.min(pageCentre - start, end - pageCentre))
+  if (centredWidth >= ADDRESS_MIN_WIDTH) return { left: pageCentre, width: centredWidth }
   const width = Math.min(ADDRESS_MAX_WIDTH, end - start)
-  if (width < ADDRESS_MIN_WIDTH) return undefined
-  const centre = Math.min(Math.max(content.x + content.width / 2, start + width / 2), end - width / 2)
-  return { left: centre, width }
+  return width < ADDRESS_MIN_WIDTH ? undefined : { left: start + width / 2, width }
 }
 
 /** Where the pinned sidebar is, so a sea space's frost covers its column from the top of the window (styles.css). */

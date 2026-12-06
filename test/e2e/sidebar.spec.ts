@@ -78,6 +78,9 @@ test('on Windows and Linux, a toolbar shares the strip with the native window bu
   const ui = await sidebar()
   const toolbarHeight = 32
   await openTab('/toolbar')
+  // Narrower than the address's 520px plus the buttons on either side: it stays centred by getting narrower.
+  await app.evaluate(() => (globalThis as any).arcBrowser.window.win.setContentSize(1000, 700))
+  await expect.poll(async () => (await state()).layout.content.width).toBeLessThan(800)
 
   const { content } = (await state()).layout
   expect(content.y).toBe(toolbarHeight)
@@ -85,8 +88,10 @@ test('on Windows and Linux, a toolbar shares the strip with the native window bu
   await expect(ui.locator('.toolbar')).toHaveCSS('-webkit-app-region', 'drag')
   await expect(ui.locator('.toolbar')).toHaveCSS('height', `${toolbarHeight}px`)
   await expect(ui.locator('.sidebar .urlbar')).toHaveCount(0)
-  const address = (await ui.locator('.toolbar .urlbar').boundingBox())!
-  expect(Math.abs(address.x + address.width / 2 - (content.x + content.width / 2)), 'the address is centred over the page').toBeLessThanOrEqual(1)
+  await expect.poll(async () => {
+    const address = (await ui.locator('.toolbar .urlbar').boundingBox())!
+    return Math.abs(address.x + address.width / 2 - (content.x + content.width / 2))
+  }, 'the address is centred over the page').toBeLessThanOrEqual(1)
   const back = ui.getByRole('button', { name: 'Back', exact: true })
   expect((await back.boundingBox())!.x, 'back starts where the page starts').toBeGreaterThanOrEqual(content.x)
 
