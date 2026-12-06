@@ -113,7 +113,7 @@ export function AddressField({ state, style }: { state: AppState; style?: React.
   const activeItem = space.activeItemId ? findTab(state, space, space.activeItemId) : undefined
   const url = live?.url ?? activeItem?.url ?? ''
   return (
-    <div className="urlbar" style={style} onClick={() => void arc.dispatch({ type: 'command', id: 'editUrl' })} title={url}>
+    <div className="urlbar" style={style} onClick={() => void arc.dispatch(state.peek ? { type: 'overlay', mode: { kind: 'command', target: 'tab', initial: url, editCurrent: true } } : { type: 'command', id: 'editUrl' })} title={url}>
       <Icon name={!url ? 'search' : url.startsWith('https:') ? 'lock' : 'globe'} size={13} />
       <span className={cx('host', !url && 'placeholder')}>{url ? displayHost(url) : 'Search or Enter URL…'}</span>
       {live && state.adblockOn && /^https?:/.test(live.url) ? (
