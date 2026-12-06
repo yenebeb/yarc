@@ -148,6 +148,14 @@
   text-align: center;
 }
 
+.toolbar .urlbar.compact {
+  transform: none;
+}
+
+.toolbar .urlbar.compact .host {
+  display: none;
+}
+
 .urlbar {
   height: var(--url-field-height);
   border-radius: var(--radius-lg);

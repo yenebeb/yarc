@@ -33,12 +33,12 @@ export function Toolbar({ state }: { state: AppState }) {
         {pinnedLeft ? null : <NavButtons state={state} ref={nav} />}
       </div>
       {pinnedLeft ? <NavButtons state={state} ref={nav} /> : null}
-      {address ? <AddressField state={state} style={address} /> : null}
+      <AddressField state={state} style={address ?? { right: CAPTION_BUTTONS_WIDTH + ADDRESS_GAP }} compact={!address} />
     </div>
   )
 }
 
-/** Centred over the page, narrower where the nav buttons or Windows' buttons come close; slid between them once centred would be too narrow, left out when there's no room: Ctrl+L still edits the address. */
+/** Centred over the page, narrower where the nav buttons or Windows' buttons come close, slid between them once centred would be too narrow. None when there's no room: the field then keeps only its buttons, and Ctrl+L still edits the address. */
 function addressPlace(content: Rect, navEnd: number, windowWidth: number): CSSProperties | undefined {
   const start = navEnd + ADDRESS_GAP
   const end = windowWidth - CAPTION_BUTTONS_WIDTH - ADDRESS_GAP
@@ -106,12 +106,12 @@ export function NavButtons({ state, ref }: { state: AppState; ref?: Ref<HTMLSpan
   )
 }
 
-export function AddressField({ state, style }: { state: AppState; style?: React.CSSProperties }) {
+export function AddressField({ state, style, compact }: { state: AppState; style?: React.CSSProperties; compact?: boolean }) {
   const { space, live } = currentPage(state)
   const activeItem = space.activeItemId ? findTab(state, space, space.activeItemId) : undefined
   const url = live?.url ?? activeItem?.url ?? ''
   return (
-    <div className="urlbar" style={style} onClick={() => void arc.dispatch({ type: 'command', id: 'editUrl' })} title={url}>
+    <div className={cx('urlbar', compact && 'compact')} style={style} onClick={() => void arc.dispatch({ type: 'command', id: 'editUrl' })} title={url}>
       <Icon name={!url ? 'search' : url.startsWith('https:') ? 'lock' : 'globe'} size={13} />
       <span className={cx('host', !url && 'placeholder')}>{url ? displayHost(url) : 'Search or Enter URL…'}</span>
       {live && state.adblockOn && /^https?:/.test(live.url) ? (
