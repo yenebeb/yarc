@@ -101,7 +101,9 @@ test('clicking the address in Peek offers its URL in the command bar for a new t
   const id = await openTab('/peek-owner')
   await openPeek('/peeked')
 
-  await (await sidebar()).locator('.urlbar').click()
+  const address = (await sidebar()).locator('.urlbar')
+  await expect(address, 'the address shows the Peek page').toHaveAttribute('title', `${base}/peeked`)
+  await address.click()
 
   await expect.poll(() => app.evaluate(() => (globalThis as any).arcBrowser.window.overlayMode)).toMatchObject({ kind: 'command', target: 'tab', initial: `${base}/peeked` })
   expect((await state()).live[id]?.url).toBe(`${base}/peek-owner`)
