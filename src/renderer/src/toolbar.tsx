@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { AppState } from '../../shared/types'
 import { activeSpace, arc, cx, dispatch, displayHost, withShortcut } from './api'
 import { ExtensionBar } from './ExtensionBar'
@@ -19,7 +20,7 @@ export function Toolbar({ state }: { state: AppState }) {
   const pinnedLeft = state.settings.sidebarVisible && !state.settings.sidebarRight
   const width = Math.min(ADDRESS_MAX_WIDTH, content.width - 2 * ADDRESS_ROOM_BESIDE)
   return (
-    <div className="toolbar">
+    <div className="toolbar" style={sidebarColumn(state)}>
       <div className="toolbar-lead" style={pinnedLeft ? { width: content.x } : undefined}>
         <MenuButton />
         <SidebarToggle />
@@ -29,6 +30,15 @@ export function Toolbar({ state }: { state: AppState }) {
       <AddressField state={state} style={{ left: content.x + content.width / 2, width }} />
     </div>
   )
+}
+
+/** Where the pinned sidebar is, so a sea space's frost covers its column from the top of the window (styles.css). */
+function sidebarColumn(state: AppState): CSSProperties | undefined {
+  const { sidebarVisible, sidebarRight } = state.settings
+  const { content } = state.layout
+  if (!sidebarVisible) return undefined
+  const [start, end] = sidebarRight ? [`${content.x + content.width}px`, '100%'] : ['0px', `${content.x}px`]
+  return { '--sidebar-column-start': start, '--sidebar-column-end': end } as CSSProperties
 }
 
 export function SidebarToggle() {
