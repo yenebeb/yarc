@@ -12,7 +12,8 @@ body.page-index.sea-space::before {
   display: none;
 }
 
-body.sea-space .sidebar:not(.floating) {
+body.sea-space .sidebar:not(.floating),
+body.sea-space .toolbar {
   background: var(--sea-frost);
 }
 
