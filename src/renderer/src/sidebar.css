@@ -150,6 +150,7 @@
 
 .toolbar .urlbar.compact {
   transform: none;
+  overflow: hidden;
 }
 
 .toolbar .urlbar.compact .host {

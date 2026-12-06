@@ -111,6 +111,11 @@ test('on Windows and Linux, a toolbar shares the strip with the native window bu
   await app.evaluate(() => (globalThis as any).arcBrowser.window.win.setContentSize(520, 600))
   await expect(ui.locator('.toolbar .urlbar.compact'), 'with no room for the address, its buttons stay').toBeVisible()
   await expect(ui.locator('.toolbar .urlbar .extension-bar')).toBeVisible()
+  await expect.poll(async () => {
+    const lastNav = (await ui.locator('.toolbar .nav-buttons button').last().boundingBox())!
+    const field = (await ui.locator('.toolbar .urlbar.compact').boundingBox())!
+    return field.x > lastNav.x + lastNav.width && field.x + field.width < 520 - 140
+  }, 'and they sit between the nav buttons and Windows’ buttons').toBe(true)
 
   await captureNextMenu('appMenu')
   await ui.getByRole('button', { name: 'Menu', exact: true }).click()

@@ -10,6 +10,8 @@ const ADDRESS_MIN_WIDTH = 160
 const ADDRESS_GAP = 12
 /** Windows' three 46px buttons. */
 const CAPTION_BUTTONS_WIDTH = 140
+/** Back, forward, reload and Start Page: four 28px buttons 2px apart. */
+const NAV_WIDTH = 118
 
 function currentPage(state: AppState) {
   const space = activeSpace(state)
@@ -23,25 +25,27 @@ export function Toolbar({ state }: { state: AppState }) {
   const [navEnd, setNavEnd] = useState(0)
   useLayoutEffect(() => setNavEnd(nav.current?.getBoundingClientRect().right ?? 0))
   const { content } = state.layout
+  const end = window.innerWidth - CAPTION_BUTTONS_WIDTH - ADDRESS_GAP
   const pinnedLeft = state.settings.sidebarVisible && !state.settings.sidebarRight
-  const address = addressPlace(content, navEnd, window.innerWidth)
+  const navOverPage = pinnedLeft && end - content.x >= NAV_WIDTH + ADDRESS_GAP + ADDRESS_MIN_WIDTH
+  const start = Math.max(navEnd, pinnedLeft ? content.x : 0) + ADDRESS_GAP
+  const address = addressPlace(content, start, end)
   return (
     <div className="toolbar" style={sidebarColumn(state)}>
       <div className="toolbar-lead" style={pinnedLeft ? { width: content.x } : undefined}>
         <MenuButton />
         <SidebarToggle />
-        {pinnedLeft ? null : <NavButtons state={state} ref={nav} />}
+        {navOverPage ? null : <NavButtons state={state} ref={nav} />}
       </div>
-      {pinnedLeft ? <NavButtons state={state} ref={nav} /> : null}
-      <AddressField state={state} style={address ?? { right: CAPTION_BUTTONS_WIDTH + ADDRESS_GAP }} compact={!address} />
+      {navOverPage ? <NavButtons state={state} ref={nav} /> : null}
+      {address ? <AddressField state={state} style={address} /> : null}
+      {!address && end > start ? <AddressField state={state} style={{ left: start, maxWidth: end - start }} compact /> : null}
     </div>
   )
 }
 
 /** Centred over the page, narrower where the nav buttons or Windows' buttons come close, slid between them once centred would be too narrow. None when there's no room: the field then keeps only its buttons, and Ctrl+L still edits the address. */
-function addressPlace(content: Rect, navEnd: number, windowWidth: number): CSSProperties | undefined {
-  const start = navEnd + ADDRESS_GAP
-  const end = windowWidth - CAPTION_BUTTONS_WIDTH - ADDRESS_GAP
+function addressPlace(content: Rect, start: number, end: number): CSSProperties | undefined {
   const pageCentre = content.x + content.width / 2
   const centredWidth = Math.min(ADDRESS_MAX_WIDTH, 2 * Math.min(pageCentre - start, end - pageCentre))
   if (centredWidth >= ADDRESS_MIN_WIDTH) return { left: pageCentre, width: centredWidth }
