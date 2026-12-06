@@ -401,6 +401,7 @@ test('an extension opened from the puzzle button’s list opens inside the windo
     await dispatch({ type: 'settings', patch: { sidebarRight: side === 'right' } })
     // Windows and Linux keep the address in the toolbar, centred over the page whichever side the sidebar is on.
     if (process.platform === 'darwin') await expect.poll(async () => (await puzzleButton(ui).boundingBox())!.x > width / 2).toBe(side === 'right')
+    else await expect.poll(() => addressOffCentre(ui)).toBeLessThanOrEqual(1)
     await puzzleButton(ui).click()
     await expect.poll(overlayKind).toBe('extensions')
     await openFromList(await overlay())
@@ -459,7 +460,15 @@ async function pinnedButtonIn(extensionId: string, side: 'left' | 'right', shown
   const page = shown ? await sidebar() : await revealHiddenSidebar(side)
   const button = actionButton(page, extensionId)
   await expect(button).toHaveAttribute('alignment', side === 'right' || process.platform !== 'darwin' ? 'bottom left' : 'bottom right')
+  // Windows and Linux: the address moves to stay centred over the page, which moves with the sidebar.
+  if (process.platform !== 'darwin') await expect.poll(() => addressOffCentre(page)).toBeLessThanOrEqual(1)
   return button
+}
+
+async function addressOffCentre(ui: Page): Promise<number> {
+  const { content } = (await state()).layout
+  const address = await ui.locator('.toolbar .urlbar').boundingBox()
+  return address ? Math.abs(address.x + address.width / 2 - (content.x + content.width / 2)) : Infinity
 }
 
 test('an extension’s right-click menu and popup open under its button, from the sidebar shown or hidden on either side', async () => {
