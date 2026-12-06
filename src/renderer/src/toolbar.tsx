@@ -28,7 +28,7 @@ export function Toolbar({ state }: { state: AppState }) {
   const end = window.innerWidth - CAPTION_BUTTONS_WIDTH - ADDRESS_GAP
   const pinnedLeft = state.settings.sidebarVisible && !state.settings.sidebarRight
   const navOverPage = pinnedLeft && end - content.x >= NAV_WIDTH + ADDRESS_GAP + ADDRESS_MIN_WIDTH
-  const start = Math.max(navEnd, pinnedLeft ? content.x : 0) + ADDRESS_GAP
+  const start = navEnd + ADDRESS_GAP
   const address = addressPlace(content, start, end)
   return (
     <div className="toolbar" style={sidebarColumn(state)}>
@@ -39,12 +39,11 @@ export function Toolbar({ state }: { state: AppState }) {
       </div>
       {navOverPage ? <NavButtons state={state} ref={nav} /> : null}
       {address ? <AddressField state={state} style={address} /> : null}
-      {!address && end > start ? <AddressField state={state} style={{ left: start, maxWidth: end - start }} compact /> : null}
     </div>
   )
 }
 
-/** Centred over the page, narrower where the nav buttons or Windows' buttons come close, slid between them once centred would be too narrow. None when there's no room: the field then keeps only its buttons, and Ctrl+L still edits the address. */
+/** Centred over the page, narrower where the nav buttons or Windows' buttons come close, slid between them once centred would be too narrow. The window's minimum width always leaves room for that. */
 function addressPlace(content: Rect, start: number, end: number): CSSProperties | undefined {
   const pageCentre = content.x + content.width / 2
   const centredWidth = Math.min(ADDRESS_MAX_WIDTH, 2 * Math.min(pageCentre - start, end - pageCentre))
@@ -110,12 +109,12 @@ export function NavButtons({ state, ref }: { state: AppState; ref?: Ref<HTMLSpan
   )
 }
 
-export function AddressField({ state, style, compact }: { state: AppState; style?: React.CSSProperties; compact?: boolean }) {
+export function AddressField({ state, style }: { state: AppState; style?: React.CSSProperties }) {
   const { space, live } = currentPage(state)
   const activeItem = space.activeItemId ? findTab(state, space, space.activeItemId) : undefined
   const url = live?.url ?? activeItem?.url ?? ''
   return (
-    <div className={cx('urlbar', compact && 'compact')} style={style} onClick={() => void arc.dispatch({ type: 'command', id: 'editUrl' })} title={url}>
+    <div className="urlbar" style={style} onClick={() => void arc.dispatch({ type: 'command', id: 'editUrl' })} title={url}>
       <Icon name={!url ? 'search' : url.startsWith('https:') ? 'lock' : 'globe'} size={13} />
       <span className={cx('host', !url && 'placeholder')}>{url ? displayHost(url) : 'Search or Enter URL…'}</span>
       {live && state.adblockOn && /^https?:/.test(live.url) ? (
