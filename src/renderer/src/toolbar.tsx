@@ -1,12 +1,15 @@
-import type { CSSProperties } from 'react'
-import type { AppState } from '../../shared/types'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from 'react'
+import type { AppState, Rect } from '../../shared/types'
 import { activeSpace, arc, cx, dispatch, displayHost, withShortcut } from './api'
 import { ExtensionBar } from './ExtensionBar'
 import { Icon } from './icons'
 import { findTab } from './sidebar-tree'
 
 const ADDRESS_MAX_WIDTH = 520
-const ADDRESS_ROOM_BESIDE = 140
+const ADDRESS_MIN_WIDTH = 160
+const ADDRESS_GAP = 12
+/** Windows' three 46px buttons. */
+const CAPTION_BUTTONS_WIDTH = 140
 
 function currentPage(state: AppState) {
   const space = activeSpace(state)
@@ -16,20 +19,33 @@ function currentPage(state: AppState) {
 
 /** Windows, Linux: the strip Windows' buttons sit in, holding what the Mac's sidebar has at its top. */
 export function Toolbar({ state }: { state: AppState }) {
+  const nav = useRef<HTMLSpanElement>(null)
+  const [navEnd, setNavEnd] = useState(0)
+  useLayoutEffect(() => setNavEnd(nav.current?.getBoundingClientRect().right ?? 0))
   const { content } = state.layout
   const pinnedLeft = state.settings.sidebarVisible && !state.settings.sidebarRight
-  const width = Math.min(ADDRESS_MAX_WIDTH, content.width - 2 * ADDRESS_ROOM_BESIDE)
+  const address = addressPlace(content, navEnd, window.innerWidth)
   return (
     <div className="toolbar" style={sidebarColumn(state)}>
       <div className="toolbar-lead" style={pinnedLeft ? { width: content.x } : undefined}>
         <MenuButton />
         <SidebarToggle />
-        {pinnedLeft ? null : <NavButtons state={state} />}
+        {pinnedLeft ? null : <NavButtons state={state} ref={nav} />}
       </div>
-      {pinnedLeft ? <NavButtons state={state} /> : null}
-      <AddressField state={state} style={{ left: content.x + content.width / 2, width }} />
+      {pinnedLeft ? <NavButtons state={state} ref={nav} /> : null}
+      {address ? <AddressField state={state} style={address} /> : null}
     </div>
   )
+}
+
+/** Centred over the page while it fits between the nav buttons and Windows' buttons, slid along when it doesn't, left out when there's no room: Ctrl+L still edits the address. */
+function addressPlace(content: Rect, navEnd: number, windowWidth: number): CSSProperties | undefined {
+  const start = navEnd + ADDRESS_GAP
+  const end = windowWidth - CAPTION_BUTTONS_WIDTH - ADDRESS_GAP
+  const width = Math.min(ADDRESS_MAX_WIDTH, end - start)
+  if (width < ADDRESS_MIN_WIDTH) return undefined
+  const centre = Math.min(Math.max(content.x + content.width / 2, start + width / 2), end - width / 2)
+  return { left: centre, width }
 }
 
 /** Where the pinned sidebar is, so a sea space's frost covers its column from the top of the window (styles.css). */
@@ -64,10 +80,10 @@ function MenuButton() {
   )
 }
 
-export function NavButtons({ state }: { state: AppState }) {
+export function NavButtons({ state, ref }: { state: AppState; ref?: Ref<HTMLSpanElement> }) {
   const { space, live } = currentPage(state)
   return (
-    <span className="nav-buttons">
+    <span className="nav-buttons" ref={ref}>
       <button className="icon-btn" disabled={!live?.canGoBack} onClick={() => dispatch({ type: 'back' })} title="Back">
         <Icon name="back" />
       </button>

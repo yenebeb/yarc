@@ -93,6 +93,14 @@ test('on Windows and Linux, a toolbar shares the strip with the native window bu
   await dispatch({ type: 'toggleSidebar' })
   await expect.poll(async () => (await back.boundingBox())?.x, 'back moves up beside the sidebar toggle').toBeLessThan(200)
 
+  await app.evaluate(() => (globalThis as any).arcBrowser.window.win.setContentSize(800, 600))
+  const gapAfterNav = async () => {
+    const lastNav = (await ui.locator('.toolbar .nav-buttons button').last().boundingBox())!
+    const field = await ui.locator('.toolbar .urlbar').boundingBox()
+    return field ? field.x - (lastNav.x + lastNav.width) : -1
+  }
+  await expect.poll(gapAfterNav, 'in a narrow window the address slides along instead of covering the buttons').toBeGreaterThan(0)
+
   await captureNextMenu('appMenu')
   await ui.getByRole('button', { name: 'Menu', exact: true }).click()
   await capturedMenuLabels('appMenu')
