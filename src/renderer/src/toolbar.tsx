@@ -10,8 +10,8 @@ const ADDRESS_MIN_WIDTH = 160
 const ADDRESS_GAP = 12
 /** Windows' three 46px buttons. */
 const CAPTION_BUTTONS_WIDTH = 140
-/** Back, forward, reload and Start Page: four 28px buttons 2px apart. */
-const NAV_WIDTH = 118
+/** Back, forward, reload and Start Page: four 28px buttons 2px apart, after the toolbar's 2px gap. */
+const NAV_WIDTH = 120
 
 function currentPage(state: AppState) {
   const space = activeSpace(state)
@@ -29,7 +29,6 @@ export function Toolbar({ state }: { state: AppState }) {
   const pinnedLeft = state.settings.sidebarVisible && !state.settings.sidebarRight
   const navOverPage = pinnedLeft && end - content.x >= NAV_WIDTH + ADDRESS_GAP + ADDRESS_MIN_WIDTH
   const start = navEnd + ADDRESS_GAP
-  const address = addressPlace(content, start, end)
   return (
     <div className="toolbar" style={sidebarColumn(state)}>
       <div className="toolbar-lead" style={pinnedLeft ? { width: content.x } : undefined}>
@@ -38,18 +37,18 @@ export function Toolbar({ state }: { state: AppState }) {
         {navOverPage ? null : <NavButtons state={state} ref={nav} />}
       </div>
       {navOverPage ? <NavButtons state={state} ref={nav} /> : null}
-      {address ? <AddressField state={state} style={address} /> : null}
+      <AddressField state={state} style={addressPlace(content, start, end)} />
     </div>
   )
 }
 
-/** Centred over the page, narrower where the nav buttons or Windows' buttons come close, slid between them once centred would be too narrow. The window's minimum width always leaves room for that. */
-function addressPlace(content: Rect, start: number, end: number): CSSProperties | undefined {
+/** Centred over the page, narrower where the nav buttons or Windows' buttons come close, slid between them once centred would be too narrow. The window's minimum width leaves room for the whole field. */
+function addressPlace(content: Rect, start: number, end: number): CSSProperties {
   const pageCentre = content.x + content.width / 2
   const centredWidth = Math.min(ADDRESS_MAX_WIDTH, 2 * Math.min(pageCentre - start, end - pageCentre))
   if (centredWidth >= ADDRESS_MIN_WIDTH) return { left: pageCentre, width: centredWidth }
   const width = Math.min(ADDRESS_MAX_WIDTH, end - start)
-  return width < ADDRESS_MIN_WIDTH ? undefined : { left: start + width / 2, width }
+  return { left: start + width / 2, width }
 }
 
 /** Where the pinned sidebar is, so a sea space's frost covers its column from the top of the window (styles.css). */
