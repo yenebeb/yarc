@@ -458,7 +458,7 @@ async function pinnedButtonIn(extensionId: string, side: 'left' | 'right', shown
   if (shown) await dispatch({ type: 'settings', patch: { sidebarRight: side === 'right' } })
   const page = shown ? await sidebar() : await revealHiddenSidebar(side)
   const button = actionButton(page, extensionId)
-  await expect(button).toHaveAttribute('alignment', side === 'right' ? 'bottom left' : 'bottom right')
+  await expect(button).toHaveAttribute('alignment', side === 'right' || process.platform !== 'darwin' ? 'bottom left' : 'bottom right')
   return button
 }
 

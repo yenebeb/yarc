@@ -91,7 +91,7 @@ test('on Windows and Linux, a toolbar shares the strip with the native window bu
   expect((await back.boundingBox())!.x, 'back starts where the page starts').toBeGreaterThanOrEqual(content.x)
 
   await dispatch({ type: 'toggleSidebar' })
-  await expect.poll(async () => (await back.boundingBox())!.x, 'back moves up beside the sidebar toggle').toBeLessThan(200)
+  await expect.poll(async () => (await back.boundingBox())?.x, 'back moves up beside the sidebar toggle').toBeLessThan(200)
 
   await captureNextMenu('appMenu')
   await ui.getByRole('button', { name: 'Menu', exact: true }).click()
