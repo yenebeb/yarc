@@ -726,7 +726,7 @@ test('Remove in Settings uninstalls an extension once the question is confirmed,
   await expect(actionButton(ui, id)).toHaveCount(0)
 })
 
-test('Options in Settings opens an extension’s options page in a tab, beside its whole name, and an extension without one has no such button', async () => {
+test('Options in Settings opens an extension’s options page in a tab, beside its whole name with the id in its tooltip, and an extension without one has no such button', async () => {
   const id = await installExtension({ 'manifest.json': { manifest_version: 3, name: 'configurable download manager', version: '1.0', options_ui: { page: 'options.html' } }, 'options.html': 'its options' })
   await installExtension({ 'manifest.json': { manifest_version: 3, name: 'plain', version: '1.0' } })
   await dispatch({ type: 'overlay', mode: { kind: 'settings', section: 'extensions' } })
@@ -736,6 +736,7 @@ test('Options in Settings opens an extension’s options page in a tab, beside i
 
   const configurable = settings.locator('.set-ext', { hasText: 'configurable' })
   expect(await configurable.locator('.set-row-title').evaluate((title) => title.scrollWidth <= title.clientWidth)).toBe(true)
+  await expect(configurable.locator('.set-ext-id')).toHaveAttribute('title', `configurable download manager\n${id}`)
 
   await configurable.getByRole('button', { name: 'Options' }).click()
 
