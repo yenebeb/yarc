@@ -440,6 +440,11 @@ function Extensions({ state }: { state: AppState }) {
             {extension.icon ? <img className="set-ext-icon" src={extension.icon} alt="" /> : <span className="set-ext-icon"><Icon name="puzzle" /></span>}
             <span className="set-row-title">{extension.name}</span>
             <span className="set-ext-id">{extension.id}</span>
+            {extension.optionsUrl && (
+              <button className="btn" onClick={() => dispatch({ type: 'extensionOptions', profileId: space.profileId, id: extension.id })}>
+                Options
+              </button>
+            )}
             <button className="btn" onClick={() => remove(extension)}>
               Remove
             </button>

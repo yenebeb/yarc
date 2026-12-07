@@ -726,6 +726,20 @@ test('Remove in Settings uninstalls an extension once the question is confirmed,
   await expect(actionButton(ui, id)).toHaveCount(0)
 })
 
+test('Options in Settings opens an extension’s options page in a tab, and an extension without one has no such button', async () => {
+  const id = await installExtension({ 'manifest.json': { manifest_version: 3, name: 'configurable', version: '1.0', options_ui: { page: 'options.html' } }, 'options.html': 'its options' })
+  await installExtension({ 'manifest.json': { manifest_version: 3, name: 'plain', version: '1.0' } })
+  await dispatch({ type: 'overlay', mode: { kind: 'settings', section: 'extensions' } })
+  const settings = await overlay()
+  await expect(settings.locator('.set-ext', { hasText: 'plain' }).getByRole('button', { name: 'Remove' })).toBeVisible()
+  await expect(settings.locator('.set-ext', { hasText: 'plain' }).getByRole('button', { name: 'Options' })).toHaveCount(0)
+
+  await settings.locator('.set-ext', { hasText: 'configurable' }).getByRole('button', { name: 'Options' }).click()
+
+  await expect((await pageWithUrl(`chrome-extension://${id}/options.html`)).locator('body')).toHaveText('its options')
+  await expect.poll(overlayKind).toBe('none')
+})
+
 test('an Undo left from an earlier Turn Off Everywhere doesn’t undo a later one', async () => {
   await dispatch({ type: 'adblockOff' })
   await dispatch({ type: 'adblockOff' })
