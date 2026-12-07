@@ -121,6 +121,7 @@ async function plistValue(bundle: string, key: string): Promise<string> {
 export function installStaged(staged: StagedUpdate, bundle: string): void {
   execFileSync('/usr/bin/codesign', ['--verify', '--strict', `-R=${staged.requirement}`, staged.app], { timeout: 30_000, stdio: 'ignore' })
   const replaced = path.join(stagingDir(), 'replaced.app')
+  execFileSync('/bin/rm', ['-rf', replaced], { timeout: 30_000 })
   fs.renameSync(bundle, replaced)
   try {
     fs.renameSync(staged.app, bundle)

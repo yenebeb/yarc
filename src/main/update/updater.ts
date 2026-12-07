@@ -67,7 +67,7 @@ export class Updater {
   /** `notesRead`: relaunched from the card, which already listed the changes, so skip What's New after. */
   async apply(notesRead = false): Promise<void> {
     if (this.status.state === 'ready') {
-      if (notesRead) {
+      if (notesRead && this.status.notes?.length) {
         this.browser.state.lastSeenVersion = this.status.version
         this.browser.store.save()
       }
@@ -105,13 +105,13 @@ export class Updater {
 
   async ready(version: string): Promise<void> {
     this.set({ state: 'ready', version })
+    const waiting = startWaiting(this.browser.state.waitingUpdate, app.getVersion(), Date.now())
+    if (waiting !== this.browser.state.waitingUpdate) this.saveWaiting(waiting)
     const [notes, security] = await Promise.all([this.notesUpTo(version), this.isSecurity(version)])
     const replacedMeanwhile = this.status.state !== 'ready' || this.status.version !== version
     if (replacedMeanwhile) return
     this.securityUpdate = security
     this.set({ state: 'ready', version, notes })
-    const waiting = startWaiting(this.browser.state.waitingUpdate, app.getVersion(), Date.now())
-    if (waiting !== this.browser.state.waitingUpdate) this.saveWaiting(waiting)
     this.offerRelaunch()
   }
 
@@ -227,6 +227,8 @@ export class Updater {
         return true
       }
     }
+    const stagedUpdateWaits = this.status.state === 'ready'
+    if (stagedUpdateWaits) return false
     if (this.status.state !== 'available' || this.status.version !== version) this.set({ state: 'available', version })
     return true
   }
