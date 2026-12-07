@@ -104,7 +104,10 @@ export class Updater {
   }
 
   async ready(version: string): Promise<void> {
+    this.set({ state: 'ready', version })
     const [notes, security] = await Promise.all([this.notesUpTo(version), this.isSecurity(version)])
+    const replacedMeanwhile = this.status.state !== 'ready' || this.status.version !== version
+    if (replacedMeanwhile) return
     this.securityUpdate = security
     this.set({ state: 'ready', version, notes })
     const waiting = startWaiting(this.browser.state.waitingUpdate, app.getVersion(), Date.now())
