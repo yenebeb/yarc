@@ -1,9 +1,8 @@
 import { app, BrowserWindow, dialog, net, shell, type MessageBoxOptions } from 'electron'
 import type { NsisUpdater } from 'electron-updater'
-import fs from 'node:fs'
 import type { ReleaseNotes, UpdateStatus, WaitingUpdate } from '../../shared/types'
 import type { Browser } from '../browser'
-import { cleanUpStaging, installStaged, stageUpdate, updatableBundle, UpdateRejected, type StagedUpdate } from './mac-update'
+import { cleanUpStaging, discardStaged, installStaged, stageUpdate, updatableBundle, UpdateRejected, type StagedUpdate } from './mac-update'
 import { installAppMenu } from '../features/menus'
 import { parseChangelog, pendingReleases } from '../features/changelog'
 import { isNewer, LATEST_RELEASE_API, pickDownload, pickMacUpdate, releaseAssetUrl, releasePage, type GithubRelease, type MacUpdate } from './release'
@@ -16,7 +15,7 @@ export class Updater {
   status: UpdateStatus = { state: 'none' }
   private notifyOnlyDownload = { installer: '', page: '' }
   private nsis: NsisUpdater | undefined
-  private windowsInstaller: CheckedInstaller | undefined
+  private windowsInstallOnQuit = false
   private timer: NodeJS.Timeout | undefined
   private securityUpdate = false
   private checking = false
@@ -43,6 +42,8 @@ export class Updater {
     if (this.status.state === 'ready') {
       if (manual) return this.browser.toast(`YARC ${this.status.version} is ready. Restart to update.`)
       this.offerRelaunch()
+      // electron-updater installs the file it downloaded last, checked by YARC or not, so on Windows a waiting update isn't replaced.
+      if (process.platform !== 'darwin') return
     }
     if (this.status.state === 'downloading') {
       if (manual) this.browser.toast(`Downloading YARC ${this.status.version}…`)
@@ -170,9 +171,7 @@ export class Updater {
     updater.autoDownload = true
     // Not electron-updater's install on quit: it would install before the signature check is done.
     updater.autoInstallOnAppQuit = false
-    updater.on('update-available', (info) => {
-      if (this.status.state !== 'ready') this.set({ state: 'downloading', version: info.version })
-    })
+    updater.on('update-available', (info) => this.set({ state: 'downloading', version: info.version }))
     updater.on('update-downloaded', (info) => void this.readyWindows(updater, info.version, info.downloadedFile))
     updater.on('error', (err) => {
       console.error('[updater]', err)
@@ -183,23 +182,22 @@ export class Updater {
   }
 
   private async readyWindows(updater: NsisUpdater, version: string, file: string): Promise<void> {
-    if (this.waitsFor(version)) return
     let checked: CheckedInstaller
     try {
       checked = await verifyInstaller(file, version, process.arch)
     } catch (err) {
       console.error('[updater] not installing the Windows update', err)
-      if (this.status.state !== 'ready') this.set({ state: 'none' })
+      this.set({ state: 'none' })
       return
     }
-    if (!this.windowsInstaller) {
+    if (!this.windowsInstallOnQuit) {
+      this.windowsInstallOnQuit = true
       app.once('quit', (_event, exitCode) => {
-        if (exitCode !== 0 || !this.windowsInstaller) return
-        if (stillSigned(this.windowsInstaller)) updater.install(true, false)
+        if (exitCode !== 0) return
+        if (stillSigned(checked)) updater.install(true, false)
         else console.error('[updater] the installer changed since it was checked; not installing it')
       })
     }
-    this.windowsInstaller = checked
     void this.ready(version)
   }
 
@@ -210,7 +208,7 @@ export class Updater {
     if (!res.ok) throw new Error(`GitHub answered ${res.status}`)
     const release = (await res.json()) as GithubRelease
     const version = release.tag_name.replace(/^v/i, '')
-    if (!isNewer(version, app.getVersion()) || this.waitsFor(version)) return false
+    if (!isNewer(version, this.status.state === 'ready' ? this.status.version : app.getVersion())) return false
     this.notifyOnlyDownload = { installer: pickDownload(release, process.platform, process.arch), page: releasePage(release) }
     if (process.platform === 'darwin') {
       const bundle = updatableBundle()
@@ -222,7 +220,7 @@ export class Updater {
           console.warn('[updater] no signed macOS update in release', version)
           return false
         }
-        void this.updateMac(update, version, bundle)
+        await this.updateMac(update, version, bundle)
         return true
       }
     }
@@ -235,13 +233,15 @@ export class Updater {
     try {
       await this.macCleanup
       const staged = await stageUpdate(update, version, bundle)
-      if (!this.macStaged) app.once('will-quit', () => this.installMac(bundle))
+      const replaced = this.macStaged
       this.macStaged = staged
+      if (!replaced) app.once('will-quit', () => this.installMac(bundle))
       void this.ready(version)
+      if (replaced) await discardStaged(replaced)
     } catch (err) {
       console.error('[updater] macOS update failed', err)
       if (err instanceof UpdateRejected) this.macRejectedVersion = version
-      if (!this.macStaged || !fs.existsSync(this.macStaged.app)) this.set({ state: 'none' })
+      if (!this.macStaged) this.set({ state: 'none' })
     }
   }
 
@@ -251,9 +251,5 @@ export class Updater {
     } catch (err) {
       console.error('[updater] installing the update failed', err)
     }
-  }
-
-  private waitsFor(version: string): boolean {
-    return this.status.state === 'ready' && this.status.version === version
   }
 }
