@@ -197,7 +197,7 @@ export class Extensions {
 }
 
 function optionsUrl(extension: Extension): string | undefined {
-  const page = extension.manifest.options_page || extension.manifest.options_ui?.page
+  const page = extension.manifest.options_ui?.page || extension.manifest.options_page
   return typeof page === 'string' && URL.canParse(page, extension.url) ? new URL(page, extension.url).href : undefined
 }
 
