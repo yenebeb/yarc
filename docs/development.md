@@ -45,7 +45,7 @@ The macOS zips and the Windows installers are signed with an Ed25519 key, and th
 
 ### Arch Linux package (AUR)
 
-`packaging/aur/` is the recipe for `yarc-bin` on the [AUR](https://aur.archlinux.org/packages/yarc-bin): it unpacks the release's AppImage into `/opt/yarc` and adds the `yarc` command, a launcher entry and the icon. It isn't updated by the release; for a new version, set `pkgver` and the AppImage's SHA-256 (in the release's `SHA256SUMS.txt`) in both `PKGBUILD` and `.SRCINFO`, then copy the two files into a clone of `ssh://aur@aur.archlinux.org/yarc-bin.git`, commit and push to its `master`. On Arch, `makepkg -si` there builds and installs it, and `makepkg --printsrcinfo > .SRCINFO` writes the second file.
+`packaging/aur/` is the recipe for the Arch package `yarc-bin`, not yet on the AUR (its registration was closed on 2026-12-08; the README installs from this folder until then): it unpacks the release's AppImage into `/opt/yarc` and adds the `yarc` command, a launcher entry and the icon. It isn't updated by the release; for a new version, set `pkgver` and the AppImage's SHA-256 (in the release's `SHA256SUMS.txt`) in both `PKGBUILD` and `.SRCINFO`, then copy the two files into a clone of `ssh://aur@aur.archlinux.org/yarc-bin.git`, commit and push to its `master`. On Arch, `makepkg -si` there builds and installs it, and `makepkg --printsrcinfo > .SRCINFO` writes the second file.
 
 ### Electron security updates
 
