@@ -43,9 +43,11 @@ Installed copies only see published releases: Windows downloads the update via `
 
 The macOS zips and the Windows installers are signed with an Ed25519 key, and the app only installs an update signed with the key whose public half is `UPDATE_PUBLIC_KEY` in [`src/main/update/update-signature.ts`](../src/main/update/update-signature.ts). The private key is the `MAC_UPDATE_SIGNING_KEY` repository secret (named before Windows used it too); without it (or with a key that doesn't match) the macOS and Windows builds fail. To make a new key pair, run `node --experimental-strip-types scripts/sign-update.mts keygen <file>`, put the printed public key in `UPDATE_PUBLIC_KEY`, and the file's contents in the secret. Installed copies only accept updates signed with the key they were built with, so a new key only reaches them through one manual reinstall.
 
-### Arch Linux package (AUR)
+### Arch Linux package
 
-`packaging/aur/` is the recipe for the Arch package `yarc-bin`, not yet on the AUR (its registration was closed on 2026-12-08; the README installs from this folder until then): it unpacks the release's AppImage into `/opt/yarc` and adds the `yarc` command, a launcher entry and the icon. It isn't updated by the release; for a new version, set `pkgver` and the AppImage's SHA-256 (in the release's `SHA256SUMS.txt`) in both `PKGBUILD` and `.SRCINFO`, then copy the two files into a clone of `ssh://aur@aur.archlinux.org/yarc-bin.git`, commit and push to its `master`. On Arch, `makepkg -si` there builds and installs it, and `makepkg --printsrcinfo > .SRCINFO` writes the second file.
+`packaging/aur/PKGBUILD` is the recipe for the Arch package `yarc-bin`: it unpacks the release's AppImage into `/opt/yarc` and adds the `yarc` command, a launcher entry, the icon and `yarc-update`. The release fills in its version and the AppImage's SHA-256 and uploads it as `PKGBUILD`, so `releases/latest/download/PKGBUILD` is always the newest one; `yarc-update` downloads that and runs `makepkg -si`. The copy in the repository keeps the version it was last tried with.
+
+It isn't on the [AUR](https://aur.archlinux.org) yet (new accounts were closed on 2026-12-08). To publish there: copy a release's `PKGBUILD` into a clone of `ssh://aur@aur.archlinux.org/yarc-bin.git`, run `makepkg --printsrcinfo > .SRCINFO` on Arch, commit both and push to its `master`.
 
 ### Electron security updates
 

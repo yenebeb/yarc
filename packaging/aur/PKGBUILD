@@ -33,4 +33,11 @@ package() {
     -t "$pkgdir/usr/share/icons/hicolor/1024x1024/apps"
   sed -e 's|^Exec=.*|Exec=yarc %U|' -e '/^X-AppImage/d' squashfs-root/yarc.desktop |
     install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/yarc.desktop"
+
+  install -Dm755 /dev/stdin "$pkgdir/usr/bin/yarc-update" <<'UPDATE'
+#!/bin/sh -e
+cd "$(mktemp -d)"
+curl -fLO https://github.com/yenebeb/yarc/releases/latest/download/PKGBUILD
+makepkg -si
+UPDATE
 }
