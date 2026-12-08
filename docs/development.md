@@ -47,7 +47,7 @@ The macOS zips and the Windows installers are signed with an Ed25519 key, and th
 
 `packaging/aur/PKGBUILD` is the recipe for the Arch package `yarc-bin`: it unpacks the release's AppImage into `/opt/yarc` and adds the `yarc` command, a launcher entry, the icon and `yarc-update`. The release fills in its version and the AppImage's SHA-256 and uploads it as `PKGBUILD`, so `releases/latest/download/PKGBUILD` is always the newest one; `yarc-update` downloads that and runs `makepkg -si`. The copy in the repository keeps the version it was last tried with.
 
-It isn't on the [AUR](https://aur.archlinux.org) yet (new accounts were closed on 2026-12-08). To publish there: copy a release's `PKGBUILD` into a clone of `ssh://aur@aur.archlinux.org/yarc-bin.git`, run `makepkg --printsrcinfo > .SRCINFO` on Arch, commit both and push to its `master`.
+It isn't on the [AUR](https://aur.archlinux.org) yet (it takes no new accounts for now). To publish there: copy a release's `PKGBUILD` into a clone of `ssh://aur@aur.archlinux.org/yarc-bin.git`, run `makepkg --printsrcinfo > .SRCINFO` on Arch, commit both and push to its `master`.
 
 ### Electron security updates
 
