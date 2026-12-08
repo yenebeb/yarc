@@ -97,7 +97,7 @@ YARC isn't signed by Apple or Microsoft yet, so the first launch needs one extra
 - **macOS:** drag YARC to Applications and open it once. Then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 - **Windows:** when SmartScreen says *"Windows protected your PC"*, click **More info → Run anyway**. No admin rights needed.
 - **Linux:** `chmod +x` the AppImage and run it. On Ubuntu 24.04+ you may need to allow unprivileged user namespaces for Chromium's sandbox.
-- **Arch Linux, Omarchy:** install it as a package instead, with a launcher entry: `curl -LO https://github.com/yenebeb/yarc/releases/latest/download/PKGBUILD && makepkg -si`. Run `yarc-update` to get a new version.
+- **Arch Linux, Omarchy:** install it as a package instead, with a launcher entry (needs `base-devel`): `curl -LO https://github.com/yenebeb/yarc/releases/latest/download/PKGBUILD && makepkg -si`. Run `yarc-update` to get a new version.
 
 To make YARC your default browser, run *Make YARC the Default Browser* from the command bar.
 
