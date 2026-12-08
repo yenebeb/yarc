@@ -43,6 +43,10 @@ Installed copies only see published releases: Windows downloads the update via `
 
 The macOS zips and the Windows installers are signed with an Ed25519 key, and the app only installs an update signed with the key whose public half is `UPDATE_PUBLIC_KEY` in [`src/main/update/update-signature.ts`](../src/main/update/update-signature.ts). The private key is the `MAC_UPDATE_SIGNING_KEY` repository secret (named before Windows used it too); without it (or with a key that doesn't match) the macOS and Windows builds fail. To make a new key pair, run `node --experimental-strip-types scripts/sign-update.mts keygen <file>`, put the printed public key in `UPDATE_PUBLIC_KEY`, and the file's contents in the secret. Installed copies only accept updates signed with the key they were built with, so a new key only reaches them through one manual reinstall.
 
+### Arch Linux package (AUR)
+
+`packaging/aur/` is the recipe for `yarc-bin` on the [AUR](https://aur.archlinux.org/packages/yarc-bin): it unpacks the release's AppImage into `/opt/yarc` and adds the `yarc` command, a launcher entry and the icon. It isn't updated by the release; for a new version, set `pkgver` and the AppImage's SHA-256 (in the release's `SHA256SUMS.txt`) in both `PKGBUILD` and `.SRCINFO`, then copy the two files into a clone of `ssh://aur@aur.archlinux.org/yarc-bin.git`, commit and push to its `master`. On Arch, `makepkg -si` there builds and installs it, and `makepkg --printsrcinfo > .SRCINFO` writes the second file.
+
 ### Electron security updates
 
 Chromium and V8 security fixes reach YARC only through a newer Electron, so they ship without waiting for anyone:

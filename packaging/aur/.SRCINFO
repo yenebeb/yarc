@@ -1,0 +1,25 @@
+pkgbase = yarc-bin
+	pkgdesc = Open-source browser for people who liked Arc: vertical sidebar, spaces with separate profiles, command bar, split view
+	pkgver = 0.4.10
+	pkgrel = 1
+	url = https://github.com/yenebeb/yarc
+	arch = x86_64
+	license = GPL-3.0-or-later
+	depends = alsa-lib
+	depends = at-spi2-core
+	depends = gtk3
+	depends = libcups
+	depends = libdrm
+	depends = libxkbcommon
+	depends = mesa
+	depends = nss
+	depends = xdg-utils
+	optdepends = gnome-keyring: encrypt cookies with a key from the keyring
+	provides = yarc
+	conflicts = yarc
+	options = !strip
+	options = !debug
+	source = https://github.com/yenebeb/yarc/releases/download/v0.4.10/YARC-0.4.10-x86_64.AppImage
+	sha256sums = bcf309a13ebdbbd8de6d76592a094fdb054da41645d19de9d531dce6eb025f01
+
+pkgname = yarc-bin
