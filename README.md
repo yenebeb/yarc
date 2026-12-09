@@ -109,7 +109,7 @@ YARC checks for a new version at startup and every hour (turn it off in **Settin
 
 - **macOS and Windows** download updates in the background and install them when you quit. A *Restart to Update* pill in the sidebar installs one now. Updates are signed and checked before they install.
 - **macOS** may ask again for camera, microphone or screen recording after an update, because the builds have no Apple Developer ID. If YARC can't write to its own folder, it downloads the new `.dmg` instead.
-- **Linux** shows an *Update Available* pill; download the new AppImage yourself, run `sudo apt update && sudo apt upgrade` if you installed with apt, or `yarc-update` with the Arch package.
+- **Linux** shows an *Update Available* pill; download the new AppImage yourself, run `sudo apt update && sudo apt upgrade` if you added the apt repository, or `yarc-update` with the Arch package.
 
 Coming from **Arc Shell**? It's the same app under a new name, and it updates like any other version.
 

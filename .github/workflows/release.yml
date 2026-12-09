@@ -241,14 +241,15 @@ jobs:
           checksum=$(sha256sum "release/YARC-$VERSION-x86_64.AppImage" | cut -d' ' -f1)
           sed -e "s/^pkgver=.*/pkgver=$VERSION/" -e "s/^sha256sums=.*/sha256sums=('$checksum')/" packaging/aur/PKGBUILD > release/PKGBUILD
           grep -q "^pkgver=$VERSION$" release/PKGBUILD && grep -q "^sha256sums=('$checksum')$" release/PKGBUILD
-      # The apt index of this version's .deb; the sign job signs it (scripts/apt-release.sh).
+      # The apt index of this version's .deb; the sign job signs it (scripts/apt-release.sh). The .deb's
+      # address names the version: an index apt fetched before a newer release must still find its file.
       - name: Write the apt package index
         if: runner.os == 'Linux'
         run: |
           deb="YARC-$VERSION-amd64.deb"
           {
             dpkg-deb -f "release/$deb"
-            echo "Filename: $deb"
+            echo "Filename: download/v$VERSION/$deb"
             echo "Size: $(stat -c%s "release/$deb")"
             echo "SHA256: $(sha256sum "release/$deb" | cut -d' ' -f1)"
           } > release/Packages

@@ -51,7 +51,7 @@ It isn't on the [AUR](https://aur.archlinux.org) yet (it takes no new accounts f
 
 ### The apt repository
 
-The release's own files are the apt repository, so there is nothing to host: `yarc.sources` points apt at `releases/latest/download/`, where it finds `InRelease` (the signed index), `Packages` and the `.deb`. GitHub answers those with redirects to the newest release, which apt follows; a release is published in one step, so the three always belong together. Only the newest version is offered.
+The release's own files are the apt repository, so there is nothing to host: `yarc.sources` points apt at `releases/latest/download/`, where it finds `InRelease` (the signed index) and `Packages`. GitHub answers those with redirects to the newest release, which apt follows; a release is published in one step, so the two always belong together. `Packages` names the `.deb` by its version (`download/v<version>/…`), so an index fetched before a newer release still finds its file. Only the newest version is offered.
 
 The build job writes `Packages` from the `.deb`; the sign job signs it with `scripts/apt-release.sh` and writes `yarc.sources` with the public key inside it (apt 2.4+: Ubuntu 22.04, Debian 12). The key is the `APT_SIGNING_KEY` secret of the `release-signing` environment; without it a release has the `.deb` but no `InRelease`. To make it:
 
