@@ -393,14 +393,15 @@ jobs:
             exit 1
           fi
           node --experimental-strip-types scripts/sign-update.mts "${files[@]}"
-      # Without the key the .deb still ships; apt just can't follow the releases.
+      # No release without it: apt looks for InRelease in the latest release, so one without it
+      # would cut off everyone who added the repository.
       - name: Sign the apt repository
         env:
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
         run: |
           if [ -z "$APT_SIGNING_KEY" ]; then
-            echo "::warning::The APT_SIGNING_KEY secret is missing: this release is not an apt repository."
-            exit 0
+            echo "::error::The APT_SIGNING_KEY secret is missing."
+            exit 1
           fi
           scripts/apt-release.sh dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
