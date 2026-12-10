@@ -19,18 +19,20 @@ body.page-little::before {
   color: var(--on-dark);
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 7px 0 8px;
+  gap: var(--spacing-sm);
+  padding: 0 var(--spacing-xs) 0 var(--spacing-sm);
   -webkit-app-region: drag;
 }
 
 .mac .little-bar {
-  padding-left: 83px;
+  --traffic-lights-room: 83px;
+  padding-left: var(--traffic-lights-room);
 }
 
 /* Windows, Linux: room for the native caption buttons on the right (titleBarOverlay, little.ts). */
 .win .little-bar {
-  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 7px);
+  --caption-buttons: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+  padding-right: calc(var(--caption-buttons) + var(--spacing-xs));
 }
 
 .little-bar button {
@@ -44,8 +46,8 @@ body.page-little::before {
   height: 31px;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 4px;
+  gap: var(--spacing-2xs);
+  padding: 0 var(--spacing-2xs);
   border-radius: var(--radius-sm);
   background: var(--on-dark-fill);
 }
@@ -56,8 +58,8 @@ body.page-little::before {
   height: 23px;
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 0 8px 0 5px;
+  gap: var(--spacing-2xs);
+  padding: 0 var(--spacing-sm) 0 var(--spacing-2xs);
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--black) 18%, transparent);
   font-size: var(--type-md);
@@ -115,8 +117,8 @@ body.page-little::before {
 .little-open-main {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 0 6px 0 11px;
+  gap: var(--spacing-2xs);
+  padding: 0 var(--spacing-xs) 0 var(--spacing-md);
   font-size: var(--type-md);
   font-weight: 600;
   color: var(--white);
@@ -128,8 +130,8 @@ body.page-little::before {
 }
 
 .little-open-main kbd {
-  margin-left: 4px;
-  padding: 1px 5px;
+  margin-left: var(--spacing-2xs);
+  padding: var(--spacing-4xs) var(--spacing-2xs);
   border-radius: var(--radius-xs);
   background: var(--on-dark-fill);
   font: inherit;

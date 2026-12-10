@@ -49,13 +49,13 @@ body,
   right: 6px;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--spacing-3xs);
 }
 
 .float-host {
   flex: 1;
   min-width: 0;
-  padding: 0 6px;
+  padding: 0 var(--spacing-xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -69,7 +69,7 @@ body,
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 18px;
+  gap: var(--spacing-2xl);
   pointer-events: none;
 }
 

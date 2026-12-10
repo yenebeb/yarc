@@ -59,7 +59,7 @@ body.sea-space .sidebar.floating {
 .kbd {
   font-family: var(--font);
   font-size: var(--type-xs);
-  padding: 1px 6px;
+  padding: var(--spacing-4xs) var(--spacing-xs);
   border-radius: var(--radius-xs);
   background: var(--field);
   border: 1px solid var(--line);
@@ -82,8 +82,9 @@ body.sea-space .sidebar.floating {
   left: 2px;
   right: 2px;
   top: 50%;
-  height: 36px;
-  margin-top: -18px;
+  --grip: 36px;
+  height: var(--grip);
+  margin-top: calc(var(--grip) / -2);
   border-radius: var(--radius-3xs);
   background: var(--text-3);
   opacity: 0;
@@ -95,9 +96,9 @@ body.sea-space .sidebar.floating {
   right: auto;
   top: 2px;
   bottom: 2px;
-  width: 36px;
+  width: var(--grip);
   height: auto;
-  margin: 0 0 0 -18px;
+  margin: 0 0 0 calc(var(--grip) / -2);
 }
 
 .split-handle:hover::after {
@@ -191,7 +192,7 @@ body.sea-space .sidebar.floating {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: var(--spacing-md);
   animation: fade var(--duration-fade) var(--ease);
 }
 
@@ -218,7 +219,7 @@ body.sea-space .sidebar.floating {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 16px;
+  padding: 0 var(--spacing-2xl);
   background: var(--float);
   color: var(--float-text);
   border-radius: var(--radius-pill);
@@ -234,8 +235,8 @@ body.sea-space .sidebar.floating {
   inset: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 8px 0 12px;
+  gap: var(--spacing-xs);
+  padding: 0 var(--spacing-sm) 0 var(--spacing-lg);
   background: var(--panel);
   border-radius: var(--radius-xl);
   border: 1px solid var(--panel-line);
@@ -259,9 +260,9 @@ body.sea-space .sidebar.floating {
 .switcher {
   top: 50%;
   transform: translate(-50%, -50%);
-  padding: 10px;
+  padding: var(--spacing-md);
   display: flex;
-  gap: 8px;
+  gap: var(--spacing-sm);
   max-width: calc(100vw - 48px);
   animation: none;
 }
@@ -275,8 +276,8 @@ body.sea-space .sidebar.floating {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 10px;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md);
   border: 2px solid transparent;
 }
 
@@ -312,8 +313,8 @@ body.sea-space .sidebar.floating {
 .sheet header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 16px 10px 20px;
+  gap: var(--spacing-md);
+  padding: var(--spacing-xl) var(--spacing-2xl) var(--spacing-md) var(--spacing-3xl);
   font-size: var(--type-2xl);
   font-weight: 600;
 }
@@ -324,7 +325,7 @@ body.sea-space .sidebar.floating {
 
 .sheet .body {
   overflow-y: auto;
-  padding: 0 20px 20px;
+  padding: 0 var(--spacing-3xl) var(--spacing-3xl);
 }
 
 .text-input,
@@ -334,7 +335,7 @@ select {
   background: var(--field);
   border: 1px solid var(--panel-line);
   border-radius: var(--radius-md);
-  padding: 6px 10px;
+  padding: var(--spacing-xs) var(--spacing-md);
   outline: none;
 }
 
@@ -350,8 +351,8 @@ select:focus {
 }
 
 :root:not([data-platform='darwin']) select::picker(select) {
-  margin-block: 4px;
-  padding: 4px;
+  margin-block: var(--spacing-2xs);
+  padding: var(--spacing-2xs);
   color: var(--text);
   background: var(--panel);
   border: 1px solid var(--panel-line);
@@ -360,7 +361,7 @@ select:focus {
 }
 
 :root:not([data-platform='darwin']) select option {
-  padding: 6px 10px;
+  padding: var(--spacing-xs) var(--spacing-md);
   border-radius: var(--radius-sm);
 }
 
@@ -371,7 +372,7 @@ select:focus {
 }
 
 .btn {
-  padding: 7px 14px;
+  padding: var(--spacing-xs) var(--spacing-xl);
   border-radius: var(--radius-md);
   background: var(--field);
   border: 1px solid var(--panel-line);
@@ -422,9 +423,9 @@ select:focus {
 .split-drop-full {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--spacing-sm);
   max-width: 80%;
-  padding: 8px 14px;
+  padding: var(--spacing-sm) var(--spacing-xl);
   border-radius: var(--radius-lg);
   font-size: var(--type-md);
   background: var(--panel);

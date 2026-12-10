@@ -109,6 +109,8 @@ On a canvas: title 36/700, heading 24/600, body 16/400, line height 1.25.
 
 Settings and Library cards use `--radius-xl`; a switch and the notice are pills.
 
+Spacing (padding, margin, gap) is `--spacing-4xs` to `--spacing-9xl`: 1, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 64. A value between two steps takes the smaller. A length that is geometry rather than spacing gets a custom property named for what it is, beside its use: `--traffic-lights-room` (70, the Little Window 83), `--grip` and `--thumb` (a negative margin is `calc(var(--thumb) / -2)`), `--empty-drop`, `--welcome-top`. A negative step is `calc(-1 * var(--spacing-xs))`.
+
 Shadows: `--active-shadow` for a selected row or tab, `--shadow-lg` for every floating panel, `--agent-edge` for the ring around a page an AI app works in, `--shadow-toast` for a toast, `--shadow-sm` for pills and media cards, `--shadow-md` for things lifted off the page (Peek buttons, split drop zones, the boards button), `--shadow-knob` for a switch or slider knob, `--shadow-art` (a `filter`) for an illustration, `--text-shadow` for text on a picture. `--edge` / `--edge-strong` are the thin dark rings around a swatch or knob.
 
 ## The Sea
@@ -200,7 +202,7 @@ Native views, bottom to top: the window's UI (sidebar, pane bars), tab pages, th
 ## Rules these values follow
 
 - A colour used for a state (danger, warning, success, disabled, scrim) is a token in `tokens.css`, not a literal.
-- No hex, `rgb()` or named colour outside `tokens.css`, `canvas.css` and `panels/spotlights.css`, and no radius, type size or duration written out in a unit: `pnpm lint` (Stylelint, `stylelint.config.mjs`) fails on one, in the editor and in CI. The few exceptions (a surface's own tokens, the hue wheel) carry a `stylelint-disable` comment saying why. A one-off tint is a token mixed with `transparent` (`color-mix(in srgb, var(--black) 32%, transparent)`).
+- No hex, `rgb()` or named colour outside `tokens.css`, `canvas.css` and `panels/spotlights.css`, and no radius, type size, duration or spacing written out in a unit: `pnpm lint` (Stylelint, `stylelint.config.mjs`) fails on one, in the editor and in CI. The few exceptions (a surface's own tokens, the hue wheel) carry a `stylelint-disable` comment saying why. A one-off tint is a token mixed with `transparent` (`color-mix(in srgb, var(--black) 32%, transparent)`).
 - A radius, type size or duration that is on a scale uses its token. Spotlight pictures and what is drawn on a canvas keep their own values.
 - A size the main process also needs lives in `src/shared/` and reaches the CSS as a custom property (`SIDEBAR_CSS_LENGTHS`, set in `src/renderer/src/api.ts`).
 - The canvas's tokens are prefixed `--canvas-`; a spotlight picture placed on a board gets `--accent`, `--line` and `--hover` mapped from them.

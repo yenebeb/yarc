@@ -12,9 +12,11 @@ export default {
       {
         '/^border(-[a-z]+)*-radius$/': ['%'],
         '/^font(-size)?$/': ['%'],
-        '/^(transition|animation)(-duration|-delay)?$/': []
+        '/^(transition|animation)(-duration|-delay)?$/': [],
+        '/^(padding|margin)(-[a-z-]+)?$/': ['%', 'vh'],
+        '/^(gap|row-gap|column-gap)$/': ['%']
       },
-      { message: 'Use a --radius-, --type- or --duration- token' }
+      { message: 'Use a --radius-, --type-, --duration- or --spacing- token, or a named custom property for geometry' }
     ]
   }
 }

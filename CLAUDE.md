@@ -44,9 +44,9 @@ Open-source Arc-browser replacement (Electron 45 / Chromium 156, React 19, TypeS
 - A file over 500 lines is a smell: check that it hasn't taken on more than one job.
 - Keep the main process cheap: high-frequency sources (blocked requests, download progress) use `emitSlowly()`, not `emitSoon()`; data only a panel shows (archive, site permissions) reaches the overlay only while that panel is open (`withPanelData`); UI webContents are created on first use, and a child view's webContents is closed with its window (Electron doesn't).
 - The theme is the tokens in `src/renderer/src/tokens.css` (`docs/design.md`):
-  - Colour, radius, type size, motion and shadow come from a token, never a literal.
+  - Colour, radius, type size, motion, shadow and spacing come from a token, never a literal; a length that is geometry is a custom property named for what it is.
   - None fits: reuse the nearest; a really new value becomes a token there and a line in `docs/design.md`.
-  - `pnpm lint` (Stylelint, `stylelint.config.mjs`, in CI's `check`) fails on a hex, `rgb()` or named colour and on a radius, type size or duration written out in a unit. An exception is a `stylelint-disable` comment with `-- why` beside it; don't add one for a value a token could carry.
+  - `pnpm lint` (Stylelint, `stylelint.config.mjs`, in CI's `check`) fails on a hex, `rgb()` or named colour and on a radius, type size, duration, padding, margin or gap written out in a unit. An exception is a `stylelint-disable` comment with `-- why` beside it; don't add one for a value a token could carry.
   - Own values only in `panels/spotlights.css` and for what is drawn on a canvas (`canvas.css`).
 - Tests follow `docs/testing.md`: names in plain words, every test stands alone (each e2e test gets a new app and profile), no fixed waits, no cleanup code, no retries, no internet.
 - Unit tests run under `node --experimental-strip-types`: no parameter properties, enums or namespaces in anything they import.

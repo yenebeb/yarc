@@ -17,12 +17,12 @@
   top: anchor(bottom);
   left: anchor(left);
   position-try-fallbacks: flip-block, flip-inline;
-  margin: 8px 0;
+  margin: var(--spacing-sm) 0;
   width: 232px;
-  padding: 10px;
+  padding: var(--spacing-md);
   display: none;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--spacing-md);
   color: var(--text);
   background: var(--panel);
   border: 1px solid var(--panel-line);
@@ -48,9 +48,10 @@
 
 .cp-thumb {
   position: absolute;
-  width: 14px;
-  height: 14px;
-  margin: -7px 0 0 -7px;
+  --thumb: 14px;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin: calc(var(--thumb) / -2) 0 0 calc(var(--thumb) / -2);
   border-radius: 50%;
   border: 2px solid var(--white);
   box-shadow: 0 0 0 1px var(--edge-strong), var(--shadow-knob);
@@ -79,7 +80,7 @@
 .cp-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--spacing-sm);
 }
 
 .cp-preview {
@@ -93,6 +94,6 @@
 .cp-hex {
   flex: 1;
   min-width: 0;
-  padding: 5px 8px;
+  padding: var(--spacing-2xs) var(--spacing-sm);
   font-variant-numeric: tabular-nums;
 }
