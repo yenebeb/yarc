@@ -130,3 +130,12 @@ body.sea {
   font-size: 14px;
   font-weight: 600;
 }
+
+.home .files {
+  list-style: none;
+  padding: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
