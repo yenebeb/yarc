@@ -139,3 +139,23 @@ body.sea {
 [hidden] {
   display: none !important;
 }
+
+.home .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 24px 0 0;
+}
+
+.home .buttons img {
+  display: block;
+  width: auto;
+  height: 64px;
+}
+
+.home .more {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
