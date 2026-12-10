@@ -127,7 +127,7 @@ test('on Windows and Linux, a toolbar shares the strip with the native window bu
   await expect.poll(overlayKind).toBe('settings')
 })
 
-test('on Windows and Linux, the address can move to the sidebar: the strip across the top goes, the page keeps its tab, and the window buttons YARC draws come up at the top-right edge', async () => {
+test('on Windows and Linux, the address can move to the sidebar: the strip across the top goes, the page keeps its tab, and a title bar YARC draws drops down from the top edge, or stays when locked', async () => {
   test.skip(process.platform === 'darwin', 'Windows and Linux only: on macOS the address is always in the sidebar')
   const tab = await openTab('/address-in-sidebar')
 
@@ -147,10 +147,21 @@ test('on Windows and Linux, the address can move to the sidebar: the strip acros
   await expect.poll(overlayKind, 'the top edge brings down the title bar').toBe('title-bar')
   await expect((await overlay()).locator('.title-bar')).toHaveCSS('-webkit-app-region', 'drag')
   await expect((await overlay()).locator('.title-bar')).toContainText((await state()).live[tab].title)
-  await (await overlay()).getByRole('button', { name: 'Maximize', exact: true }).click()
-  await expect.poll(async () => (await state()).maximized).toBe(true)
-  await dispatch({ type: 'windowButton', button: 'maximize' })
-  await expect.poll(async () => (await state()).maximized, 'the same button restores the window').toBe(false)
+  // Linux CI's Xvfb has no window manager to maximize or minimize a window, so the window's own calls are recorded instead.
+  await app.evaluate(() => {
+    const win = (globalThis as any).arcBrowser.window.win
+    const pressed: string[] = ((globalThis as any).pressedWindowButtons = [])
+    for (const call of ['minimize', 'maximize', 'unmaximize', 'close']) win[call] = () => pressed.push(call)
+  })
+  const bar = await overlay()
+  await bar.getByRole('button', { name: 'Maximize', exact: true }).click()
+  await bar.getByRole('button', { name: 'Minimize', exact: true }).click()
+  await bar.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect.poll(() => app.evaluate(() => (globalThis as any).pressedWindowButtons)).toEqual(['maximize', 'minimize', 'close'])
+  await app.evaluate(() => {
+    const win = (globalThis as any).arcBrowser.window.win
+    for (const call of ['minimize', 'maximize', 'unmaximize', 'close']) delete win[call]
+  })
 
   await ui.locator('.title-bar-edge').hover()
   await expect.poll(overlayKind).toBe('title-bar')
