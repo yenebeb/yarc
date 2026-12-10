@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 64" width="232" height="64" role="img" aria-label="Download YARC for Linux">
+<defs><linearGradient id="deep" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22355e"/><stop offset="1" stop-color="#0f1a33"/></linearGradient></defs>
+<rect x=".5" y=".5" width="231" height="63" rx="12" fill="url(#deep)" stroke="#f5c451" stroke-opacity=".45"/>
+<rect x="14" y="14" width="36" height="36" rx="9" fill="#ffffff" fill-opacity=".08"/>
+<g transform="translate(32 32)"><ellipse cx="0" cy="3" rx="6.8" ry="7.6" fill="#f4f3f8"/><circle cx="0" cy="-5.2" r="4.6" fill="#f4f3f8"/><ellipse cx="0" cy="4" rx="3.8" ry="5.2" fill="#22355e"/><circle cx="-1.7" cy="-6" r=".9" fill="#0f1a33"/><circle cx="1.7" cy="-6" r=".9" fill="#0f1a33"/><path d="M-1.8-3.8H1.8L0-2Z" fill="#f5c451"/><ellipse cx="-3.6" cy="10.4" rx="2.8" ry="1.2" fill="#f5c451"/><ellipse cx="3.6" cy="10.4" rx="2.8" ry="1.2" fill="#f5c451"/></g>
+<g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<text x="62" y="30" font-size="17" font-weight="600" fill="#f4f3f8">Linux</text>
+<text x="62" y="47" font-size="12" fill="#a6a3b8">.AppImage · 64-bit</text>
+</g>
+<circle cx="203" cy="32" r="15" fill="#f5c451"/>
+<path d="M203 24.5V38.5M197.5 33.5L203 39L208.5 33.5" fill="none" stroke="#0b0d17" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

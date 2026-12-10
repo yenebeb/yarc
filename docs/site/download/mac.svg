@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 64" width="232" height="64" role="img" aria-label="Download YARC for macOS, Apple silicon">
+<defs><linearGradient id="deep" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22355e"/><stop offset="1" stop-color="#0f1a33"/></linearGradient></defs>
+<rect x=".5" y=".5" width="231" height="63" rx="12" fill="url(#deep)" stroke="#f5c451" stroke-opacity=".45"/>
+<rect x="14" y="14" width="36" height="36" rx="9" fill="#ffffff" fill-opacity=".08"/>
+<g transform="translate(32 32)"><path d="M0-4C-3-6.5-9-6-9 1C-9 6-5.5 10.5-3 10.5C-1.5 10.5-1 9.6 0 9.6S1.5 10.5 3 10.5C5.5 10.5 9 6 9 1C9-6 3-6.5 0-4Z" fill="#f4f3f8"/><path d="M.6-5.6C.6-8.6 2.6-10.6 5.2-10.6C5.2-7.6 3.2-5.6.6-5.6Z" fill="#f4f3f8"/></g>
+<g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<text x="62" y="30" font-size="17" font-weight="600" fill="#f4f3f8">macOS</text>
+<text x="62" y="47" font-size="12" fill="#a6a3b8">.dmg · Apple silicon</text>
+</g>
+<circle cx="203" cy="32" r="15" fill="#f5c451"/>
+<path d="M203 24.5V38.5M197.5 33.5L203 39L208.5 33.5" fill="none" stroke="#0b0d17" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
