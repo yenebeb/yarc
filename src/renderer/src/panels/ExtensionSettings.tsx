@@ -55,8 +55,8 @@ function InstalledExtension({ profileId, extension }: { profileId: ID; extension
         </span>
       </div>
       {extension.unpacked && (
-        <button className="btn" onClick={() => dispatch({ type: 'reloadExtension', profileId, id: extension.id })}>
-          Reload
+        <button className="btn icon-only" aria-label="Reload" title="Reload" onClick={() => dispatch({ type: 'reloadExtension', profileId, id: extension.id })}>
+          <Icon name="reload" />
         </button>
       )}
       {extension.optionsUrl && (

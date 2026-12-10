@@ -250,6 +250,16 @@
   border-color: var(--set-input-line);
 }
 
+.settings .btn.icon-only {
+  display: inline-grid;
+  place-items: center;
+  padding: 6px 6.5px;
+}
+
+.settings .btn.icon-only .icon {
+  height: 1lh;
+}
+
 .settings .btn:hover {
   background: color-mix(in oklab, var(--text) 9%, transparent);
 }
