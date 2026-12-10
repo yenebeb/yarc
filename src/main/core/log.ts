@@ -19,7 +19,7 @@ export class LogFile {
     try {
       mkdirSync(dirname(this.file), { recursive: true })
       if (sizeOf(this.file) > MAX_BYTES) renameSync(this.file, `${this.file}.old`)
-      appendFileSync(this.file, `${this.now().toISOString()} ${level.toUpperCase()} ${text}\n`, { mode: 0o600 })
+      appendFileSync(this.file, `${this.now().toISOString()} ${level.toUpperCase()} ${onlyOrigins(text)}\n`, { mode: 0o600 })
     } catch {}
   }
 }
@@ -89,6 +89,20 @@ function contextLine(): string {
   } catch (err) {
     return `\n  context unavailable: ${describeError(err)}`
   }
+}
+
+const ADDRESS = /\b[a-z][a-z0-9+.-]*:\/\/[^\s'"<>()]+/gi
+
+// Electron warns with the whole address of a page that failed to load, incognito ones too: its path, query and sign-in stay out of the file.
+export function onlyOrigins(text: string): string {
+  return text.replace(ADDRESS, (address) => {
+    try {
+      const url = new URL(address)
+      return `${url.protocol}//${url.host}`
+    } catch {
+      return `${address.split(':')[0]}://…`
+    }
+  })
 }
 
 function sizeOf(file: string): number {

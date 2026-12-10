@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from '
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
-import { LogFile, logError, logProblem, setLogContext, startLog } from '../../src/main/core/log.ts'
+import { LogFile, logError, onlyOrigins, logProblem, setLogContext, startLog } from '../../src/main/core/log.ts'
 
 const noon = () => new Date('2026-11-20T12:00:00.000Z')
 const freshFile = () => join(mkdtempSync(join(tmpdir(), 'yarc-log-')), 'logs', 'main.log')
@@ -17,7 +17,19 @@ describe('the log file', () => {
     assert.equal(readFileSync(file, 'utf8'), '2026-11-20T12:00:00.000Z INFO window 1 opened\n2026-11-20T12:00:00.000Z ERROR activate failed\n')
   })
 
-  test('only this user can read it: it can name the pages that failed', { skip: process.platform === 'win32' }, () => {
+  test('an address keeps only its origin: no path, query, fragment or sign-in', () => {
+    const file = freshFile()
+    new LogFile(file, noon).write('error', "electron: Failed to load URL: https://user:hunter2@bank.example:8443/account?token=abc#otp with error: ERR_FAILED, then 'yarc://favicon/0f3a.png'")
+    const text = readFileSync(file, 'utf8')
+    assert.match(text, /Failed to load URL: https:\/\/bank\.example:8443 with error: ERR_FAILED, then 'yarc:\/\/favicon'\n$/)
+    assert.doesNotMatch(text, /hunter2|account|token|otp|0f3a/)
+  })
+
+  test('an address that does not parse is left out whole', () => {
+    assert.equal(onlyOrigins('loading http://[bad/secret?x=1 failed'), 'loading http://… failed')
+  })
+
+  test('only this user can read it: it can name the sites that failed', { skip: process.platform === 'win32' }, () => {
     const file = freshFile()
     new LogFile(file).write('info', 'started')
     assert.equal(statSync(file).mode & 0o777, 0o600)
