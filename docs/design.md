@@ -200,7 +200,7 @@ Native views, bottom to top: the window's UI (sidebar, pane bars), tab pages, th
 ## Rules these values follow
 
 - A colour used for a state (danger, warning, success, disabled, scrim) is a token in `tokens.css`, not a literal.
-- No hex colour outside `tokens.css`, `canvas.css` and `panels/spotlights.css`; `test/unit/design-tokens.test.ts` fails on one and names the few exceptions. It also fails on an `rgb()` colour outside a token definition, and on a radius, type size or duration written out in a unit. A one-off tint is a token mixed with `transparent` (`color-mix(in srgb, var(--black) 32%, transparent)`).
+- No hex, `rgb()` or named colour outside `tokens.css`, `canvas.css` and `panels/spotlights.css`, and no radius, type size or duration written out in a unit: `pnpm lint` (Stylelint, `stylelint.config.mjs`) fails on one, in the editor and in CI. The few exceptions (a surface's own tokens, the hue wheel) carry a `stylelint-disable` comment saying why. A one-off tint is a token mixed with `transparent` (`color-mix(in srgb, var(--black) 32%, transparent)`).
 - A radius, type size or duration that is on a scale uses its token. Spotlight pictures and what is drawn on a canvas keep their own values.
 - A size the main process also needs lives in `src/shared/` and reaches the CSS as a custom property (`SIDEBAR_CSS_LENGTHS`, set in `src/renderer/src/api.ts`).
 - The canvas's tokens are prefixed `--canvas-`; a spotlight picture placed on a board gets `--accent`, `--line` and `--hover` mapped from them.

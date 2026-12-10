@@ -1,3 +1,4 @@
+/* stylelint-disable color-no-hex, function-disallowed-list -- Settings has its own surfaces, the --set-* tokens (docs/design.md) */
 .panel.sheet.settings {
   --set-nav: color-mix(in oklab, var(--space) 10%, #f1f0f5);
   --set-bg: color-mix(in oklab, var(--space) 4%, #f7f6fa);
@@ -31,6 +32,7 @@
   --set-off: rgb(255 255 255 / 0.18);
   --set-fill: color-mix(in oklab, var(--space) 78%, #000);
 }
+/* stylelint-enable color-no-hex, function-disallowed-list */
 
 .settings .set-nav {
   flex: none;

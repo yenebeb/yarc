@@ -3,6 +3,7 @@ body.page-prompt #root {
   background: transparent;
 }
 
+/* stylelint-disable color-no-hex, function-disallowed-list -- the permission prompt's neutral --perm-* greys ignore the space */
 .page-prompt {
   --perm-bg: #f4f3f6;
   --perm-edge: rgb(0 0 0 / 0.14);
@@ -30,6 +31,7 @@ body.page-prompt #root {
   --perm-primary-edge: rgb(255 255 255 / 0.1);
   --perm-shadow: 0 6px 16px rgb(0 0 0 / 0.4), 0 0 0 0.5px rgb(0 0 0 / 0.6);
 }
+/* stylelint-enable color-no-hex, function-disallowed-list */
 
 .perm {
   position: absolute;
