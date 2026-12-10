@@ -805,7 +805,7 @@ test('Load unpacked in Settings loads a folder’s extension, Reload picks up it
   await answerOpenDialogWith(folder)
   await (await overlay()).getByRole('button', { name: 'Load unpacked…' }).click()
   await expect((await toasts()).locator('.toast', { hasText: 'Loaded my own extension' })).toBeVisible()
-  await expect((await openSettings()).locator('.set-ext-id')).toContainText('Unpacked · ')
+  await expect((await openSettings()).locator('.set-tag')).toHaveText('Unpacked')
 
   writeFileSync(join(folder, 'manifest.json'), JSON.stringify({ manifest_version: 3, name: 'my own extension, edited', version: '1.1' }))
   await (await openSettings()).getByRole('button', { name: 'Reload' }).click()

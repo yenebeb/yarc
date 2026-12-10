@@ -274,7 +274,6 @@ export interface DownloadItemInfo {
 export interface ExtensionInfo {
   id: string
   name: string
-  icon?: string
   optionsUrl?: string
   unpacked?: boolean
 }
