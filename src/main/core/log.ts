@@ -19,7 +19,7 @@ export class LogFile {
     try {
       mkdirSync(dirname(this.file), { recursive: true })
       if (sizeOf(this.file) > MAX_BYTES) renameSync(this.file, `${this.file}.old`)
-      appendFileSync(this.file, `${this.now().toISOString()} ${level.toUpperCase()} ${onlyOrigins(text)}\n`, { mode: 0o600 })
+      appendFileSync(this.file, `${this.now().toISOString()} ${level.toUpperCase()} ${shortenAddresses(text)}\n`, { mode: 0o600 })
     } catch {}
   }
 }
@@ -93,7 +93,7 @@ function contextLine(): string {
 
 const ADDRESS = /\b[a-z][a-z0-9+.-]{0,31}:\/\/\S+/gi
 
-export function onlyOrigins(text: string): string {
+export function shortenAddresses(text: string): string {
   return text.replace(ADDRESS, (address: string, start: number) => {
     const quote = text[start - 1]
     const closingQuote = (quote === "'" || quote === '"') && address.length > 1 && address.endsWith(quote) ? quote : ''
