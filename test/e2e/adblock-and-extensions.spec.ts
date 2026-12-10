@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   answerOpenDialogWith,
@@ -794,7 +794,7 @@ test('Remove in Settings uninstalls an extension once the question is confirmed,
   await expect(actionButton(ui, id)).toHaveCount(0)
 })
 
-test('Load unpacked in Settings loads a folder’s extension, again after a restart, and Remove leaves the folder', async () => {
+test('Load unpacked in Settings loads a folder’s extension, Reload picks up its edits, it loads again after a restart, and Remove leaves the folder', async () => {
   const folder = extensionDir({ 'manifest.json': { manifest_version: 3, name: 'my own extension', version: '1.0' } })
   const openSettings = async () => {
     await profileInFront()
@@ -806,6 +806,11 @@ test('Load unpacked in Settings loads a folder’s extension, again after a rest
   await (await overlay()).getByRole('button', { name: 'Load unpacked…' }).click()
   await expect((await toasts()).locator('.toast', { hasText: 'Loaded my own extension' })).toBeVisible()
   await expect((await openSettings()).locator('.set-ext-id')).toContainText('Unpacked · ')
+
+  writeFileSync(join(folder, 'manifest.json'), JSON.stringify({ manifest_version: 3, name: 'my own extension, edited', version: '1.1' }))
+  await (await openSettings()).getByRole('button', { name: 'Reload' }).click()
+  await expect((await toasts()).locator('.toast', { hasText: 'Reloaded my own extension, edited' })).toBeVisible()
+  await expect((await openSettings()).locator('.set-row-title')).toHaveText('my own extension, edited')
 
   await restart()
   const row = await openSettings()
@@ -832,6 +837,7 @@ test('Options in Settings opens an extension’s options page in a tab, beside i
   const settings = await overlay()
   await expect(settings.locator('.set-ext', { hasText: 'plain' }).getByRole('button', { name: 'Remove' })).toBeVisible()
   await expect(settings.locator('.set-ext', { hasText: 'plain' }).getByRole('button', { name: 'Options' })).toHaveCount(0)
+  await expect(settings.locator('.set-ext', { hasText: 'plain' }).getByRole('button', { name: 'Reload' })).toHaveCount(0)
 
   const configurable = settings.locator('.set-ext', { hasText: 'configurable' })
   expect(await configurable.locator('.set-row-title').evaluate((title) => title.scrollWidth <= title.clientWidth)).toBe(true)

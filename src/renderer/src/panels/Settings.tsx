@@ -447,6 +447,11 @@ function Extensions({ state }: { state: AppState }) {
             {extension.icon ? <img className="set-ext-icon" src={extension.icon} alt="" /> : <span className="set-ext-icon"><Icon name="puzzle" /></span>}
             <span className="set-row-title" title={nameAndId(extension)}>{extension.name}</span>
             <span className="set-ext-id" title={nameAndId(extension)}>{extension.unpacked ? `Unpacked · ${extension.id}` : extension.id}</span>
+            {extension.unpacked && (
+              <button className="btn" onClick={() => dispatch({ type: 'reloadExtension', profileId: space.profileId, id: extension.id })}>
+                Reload
+              </button>
+            )}
             {extension.optionsUrl && (
               <button className="btn" onClick={() => dispatch({ type: 'extensionOptions', profileId: space.profileId, id: extension.id })}>
                 Options

@@ -594,6 +594,8 @@ async function perform(browser: Browser, action: Action): Promise<void> {
       return
     case 'loadUnpackedExtension':
       return loadUnpackedExtension(browser, action.profileId)
+    case 'reloadExtension':
+      return toastWhenLoaded(browser, browser.cur, browser.extensions.reload(action.profileId, action.id), 'Reloaded')
     case 'extensionOptions': {
       const optionsUrl = browser.extensionList[action.profileId]?.find((extension) => extension.id === action.id)?.optionsUrl
       if (!optionsUrl) return
@@ -612,8 +614,12 @@ async function loadUnpackedExtension(browser: Browser, profileId: ID): Promise<v
   const window = browser.cur
   const { canceled, filePaths } = await dialog.showOpenDialog(browser.window.win, { title: 'Load an unpacked extension', buttonLabel: 'Load', properties: ['openDirectory'] })
   if (canceled || !filePaths[0]) return
-  const toastText = await browser.extensions.loadUnpacked(profileId, filePaths[0]).then(
-    (name) => `Loaded ${name}`,
+  await toastWhenLoaded(browser, window, browser.extensions.loadUnpacked(profileId, filePaths[0]), 'Loaded')
+}
+
+async function toastWhenLoaded(browser: Browser, window: Browser['cur'], loading: Promise<string>, done: string): Promise<void> {
+  const toastText = await loading.then(
+    (name) => `${done} ${name}`,
     (error: Error) => `Couldn’t load it: ${error.message}`
   )
   browser.resumeIn(window, () => browser.toast(toastText))

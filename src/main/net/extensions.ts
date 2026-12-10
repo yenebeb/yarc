@@ -174,15 +174,23 @@ export class Extensions {
     if (!profile) throw new Error('this profile has no extensions')
     const problem = await unpackedProblem(folder)
     if (problem) throw new Error(problem)
+    const savedBefore = profile.unpacked.has(folder)
     profile.unpacked.add(folder)
     const loadedBefore = profile.session.extensions.getAllExtensions().find((extension) => extension.path === folder)
     if (loadedBefore) profile.session.extensions.removeExtension(loadedBefore.id)
     try {
       return (await profile.session.extensions.loadExtension(folder)).name
     } catch (err) {
-      profile.unpacked.forget(folder)
+      if (!savedBefore) profile.unpacked.forget(folder)
       throw err
     }
+  }
+
+  async reload(profileId: ID, extensionId: string): Promise<string> {
+    const profile = this.byProfile.get(profileId)
+    const folder = profile?.session.extensions.getExtension(extensionId)?.path
+    if (!folder || !profile?.unpacked.has(folder)) throw new Error('only an unpacked extension can be reloaded')
+    return this.loadUnpacked(profileId, folder)
   }
 
   async remove(profileId: ID, extensionId: string): Promise<void> {
