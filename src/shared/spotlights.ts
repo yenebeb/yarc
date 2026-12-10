@@ -12,10 +12,22 @@ export interface Spotlight {
   title: string
   text: string
   actions?: SpotlightAction[]
+  /** About something Windows and Linux have and the Mac always had or never will. */
+  notOnMac?: boolean
 }
 
 /** Newest first. */
 export const SPOTLIGHTS: Spotlight[] = [
+  {
+    id: 'address-in-sidebar',
+    title: 'The whole window for your pages',
+    text:
+      'Put the address in the sidebar and the bar across the top goes: pages reach the top of the window, as on a Mac. ' +
+      'Move the pointer to the top edge and a title bar drops down to drag the window or minimize, maximize and close it. ' +
+      'Pin it, or press Ctrl+Shift+S, to keep it there.',
+    actions: [{ label: 'Settings', command: 'settings' }],
+    notOnMac: true
+  },
   {
     id: 'sea',
     title: 'The Sea, and a start page',
@@ -114,6 +126,9 @@ export const SPOTLIGHTS: Spotlight[] = [
 ]
 
 export const RECENT_SPOTLIGHTS = 3
+
+/** What this computer's What's New can show. */
+export const spotlightsFor = (platform: string, catalogue = SPOTLIGHTS): Spotlight[] => catalogue.filter((feature) => !(feature.notOnMac && platform === 'darwin'))
 
 export function unseenSpotlights(catalogue: Spotlight[], seen: readonly string[] | undefined): string[] {
   return catalogue.filter((s) => !seen?.includes(s.id)).map((s) => s.id)
