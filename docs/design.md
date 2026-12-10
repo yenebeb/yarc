@@ -38,7 +38,7 @@ Tokens are CSS custom properties in `src/renderer/src/tokens.css`: light on `:ro
 
 The window background is `linear-gradient(160deg, --bg, --bg-2)`. On macOS it is `linear-gradient(170deg, --vibrant-1, --vibrant-2)` over native vibrancy. Both carry a noise layer at 22%.
 
-The same in light and dark: `--danger` `#d33`, `--warning` `#d97706`, `--success` `#30a46c`, `--disabled-opacity` 0.4, `--float` / `--float-hover` / `--float-text` for dark round controls (Peek buttons, the notice), `--on-dark` / `-2` / `-3` (white at 85 / 55 / 42%), `--on-dark-line`, `--on-dark-hover`, `--on-dark-fill` and `--on-dark-press` for what sits on an always-dark bar (the Little Window, the selected command bar result, the floating player), and `--white` / `--black` for text on a coloured fill, knobs and mixing.
+The same in light and dark: `--danger` `#d33`, `--warning` `#d97706`, `--success` `#30a46c`, `--disabled-opacity` 0.4, `--float` / `--float-hover` / `--float-text` for dark round controls (Peek buttons, the notice), `--on-dark` / `-2` / `-3` (white at 85 / 55 / 42%), `--on-dark-line`, `--on-dark-hover`, `--on-dark-fill` and `--on-dark-press` for what sits on an always-dark bar (the Little Window, the selected command bar result, the floating player), `--little-bar` `#0d0b18` for the Little Window's bar, `--extension-tile` (grey) and `--shadow-badge` for an extension with no icon and its badge, `--ink-on-white` for an icon on a white tile in either appearance, and `--white` / `--black` for text on a coloured fill, knobs and mixing.
 
 The palette offered for a space is `SPACE_COLORS` in `src/shared/colors.ts`: `#7c6cf2` (default), `#e0607e`, `#3fa7d6`, `#3dbb8a`, `#f2a541`, `#c06cf2`, `#5b7bd6`, `#8a8a8a`, plus any colour from the HSV picker.
 
@@ -109,7 +109,7 @@ On a canvas: title 36/700, heading 24/600, body 16/400, line height 1.25.
 
 Settings and Library cards use `--radius-xl`; a switch and the notice are pills.
 
-Spacing (padding, margin, gap) is `--spacing-4xs` to `--spacing-9xl`: 1, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 64. A value between two steps takes the smaller. A length that is geometry rather than spacing gets a custom property named for what it is, beside its use: `--traffic-lights-room` (70, the Little Window 83), `--grip` and `--thumb` (a negative margin is `calc(var(--thumb) / -2)`), `--empty-drop`, `--welcome-top`. A negative step is `calc(-1 * var(--spacing-xs))`.
+Spacing (padding, margin, gap) is `--spacing-4xs` to `--spacing-9xl`: 1, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 64. A value between two steps takes the smaller. A length that is geometry rather than spacing gets a custom property named for what it is, beside its use: `--traffic-lights-room` (70, the Little Window 83), `--grip` and `--thumb` (a negative margin is `calc(var(--thumb) / -2)`), `--empty-drop`, `--welcome-top`, `--lift-above-middle` (the question card sits 8vh above the middle). A negative step is `calc(-1 * var(--spacing-xs))`.
 
 Shadows: `--active-shadow` for a selected row or tab, `--shadow-lg` for every floating panel, `--agent-edge` for the ring around a page an AI app works in, `--shadow-toast` for a toast, `--shadow-sm` for pills and media cards, `--shadow-md` for things lifted off the page (Peek buttons, split drop zones, the boards button), `--shadow-knob` for a switch or slider knob, `--shadow-art` (a `filter`) for an illustration, `--text-shadow` for text on a picture. `--edge` / `--edge-strong` are the thin dark rings around a swatch or knob.
 

@@ -13,7 +13,7 @@ export default {
         '/^border(-[a-z]+)*-radius$/': ['%'],
         '/^font(-size)?$/': ['%'],
         '/^(transition|animation)(-duration|-delay)?$/': [],
-        '/^(padding|margin)(-[a-z-]+)?$/': ['%', 'vh'],
+        '/^(padding|margin)(-[a-z-]+)?$/': ['%'],
         '/^(gap|row-gap|column-gap)$/': ['%']
       },
       { message: 'Use a --radius-, --type-, --duration- or --spacing- token, or a named custom property for geometry' }

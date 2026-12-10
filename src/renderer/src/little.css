@@ -1,6 +1,4 @@
 body.page-little {
-  /* stylelint-disable-next-line color-no-hex -- the Little Window bar is always dark */
-  --little-bar: #0d0b18;
   background: var(--little-bar);
 }
 

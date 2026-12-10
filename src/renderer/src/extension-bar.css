@@ -30,8 +30,7 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-xs);
-  /* stylelint-disable-next-line color-no-hex -- an extension without an icon gets a grey letter tile, whatever the space */
-  background: #757575;
+  background: var(--extension-tile);
   color: var(--white);
   font-size: var(--type-xs);
   text-transform: uppercase;
@@ -46,8 +45,7 @@
   padding: 0 var(--spacing-3xs);
   box-sizing: border-box;
   border-radius: var(--radius-3xs);
-  /* stylelint-disable-next-line color-no-hex -- an extension's badge has a grey edge, whatever the space */
-  box-shadow: 0 0 1px 1px #444;
+  box-shadow: var(--shadow-badge);
   font-size: var(--type-3xs);
   line-height: 1.5;
   white-space: nowrap;

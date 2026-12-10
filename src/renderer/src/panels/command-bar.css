@@ -147,8 +147,7 @@
 
 .command .result.sel .ico {
   background: var(--white);
-  /* stylelint-disable-next-line color-no-hex -- the selected result's icon is dark on a white tile in light and dark */
-  color: #1d1b22;
+  color: var(--ink-on-white);
 }
 
 .command .result.sel .s,

@@ -9,8 +9,8 @@ body.page-question #root {
   inset: 0;
   display: grid;
   place-items: center;
-  /* A little above the middle, where a card reads as centred. */
-  padding-bottom: 8vh;
+  --lift-above-middle: 8vh;
+  padding-bottom: var(--lift-above-middle);
   background: color-mix(in oklab, var(--space-strong) 46%, var(--scrim));
   animation: question-dim var(--duration-fade) var(--ease);
 }
