@@ -609,12 +609,14 @@ async function perform(browser: Browser, action: Action): Promise<void> {
 }
 
 async function loadUnpackedExtension(browser: Browser, profileId: ID): Promise<void> {
+  const window = browser.cur
   const { canceled, filePaths } = await dialog.showOpenDialog(browser.window.win, { title: 'Load an unpacked extension', buttonLabel: 'Load', properties: ['openDirectory'] })
   if (canceled || !filePaths[0]) return
-  await browser.extensions.loadUnpacked(profileId, filePaths[0]).then(
-    (name) => browser.toast(`Loaded ${name}`),
-    (error: Error) => browser.toast(`Couldn’t load it: ${error.message}`)
+  const result = await browser.extensions.loadUnpacked(profileId, filePaths[0]).then(
+    (name) => `Loaded ${name}`,
+    (error: Error) => `Couldn’t load it: ${error.message}`
   )
+  browser.resumeIn(window, () => browser.toast(result))
 }
 
 function toggleSidebar(browser: Browser): void {

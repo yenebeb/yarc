@@ -136,9 +136,7 @@ export class Extensions {
     } catch (err) {
       console.error('[extensions] web store setup failed', err)
     }
-    for (const unpackedFolder of unpacked.list()) {
-      await rt.session.extensions.loadExtension(unpackedFolder).catch((err: unknown) => console.warn('[extensions] could not load an unpacked extension', err))
-    }
+    await this.loadSavedUnpacked(rt.session, unpacked)
     refresh()
     if (perf) setTimeout(() => void this.reportBackgrounds(rt.session), BACKGROUNDS_SETTLED_AFTER)
     const update = () => updateExtensions(rt.session).catch((err: unknown) => console.warn('[extensions] update failed', err))
@@ -159,6 +157,16 @@ export class Extensions {
     }
   }
 
+  /** One loaded or removed from Settings meanwhile is left as it is; one checked again, as its manifest may have changed since. */
+  private async loadSavedUnpacked(ses: Session, unpacked: UnpackedFolders): Promise<void> {
+    for (const unpackedFolder of [...unpacked.list()]) {
+      if (!unpacked.has(unpackedFolder) || ses.extensions.getAllExtensions().some((extension) => extension.path === unpackedFolder)) continue
+      const problem = await unpackedProblem(unpackedFolder)
+      if (problem) console.warn(`[extensions] an unpacked extension isn’t loaded: ${problem}`)
+      else await ses.extensions.loadExtension(unpackedFolder).catch((err: unknown) => console.warn('[extensions] could not load an unpacked extension', err))
+    }
+  }
+
   /** Loads the extension in `folder` into the profile, and again from there at every launch. Resolves to its name; rejects with words for the user. */
   async loadUnpacked(profileId: ID, folder: string): Promise<string> {
     // A profile starts, and sets its extensions up, with its first page.
@@ -167,9 +175,9 @@ export class Extensions {
     if (!profile) throw new Error('this profile has no extensions')
     const problem = await unpackedProblem(folder)
     if (problem) throw new Error(problem)
+    profile.unpacked.add(folder)
     const loadedBefore = profile.session.extensions.getAllExtensions().find((extension) => extension.path === folder)
     if (loadedBefore) profile.session.extensions.removeExtension(loadedBefore.id)
-    profile.unpacked.add(folder)
     try {
       return (await profile.session.extensions.loadExtension(folder)).name
     } catch (err) {

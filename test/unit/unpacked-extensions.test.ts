@@ -34,3 +34,10 @@ test('only a folder with a manifest, not from the Web Store, loads unpacked', as
   writeFileSync(join(folder, 'manifest.json'), JSON.stringify({ name: 'Mine', manifest_version: 3, version: '1.0' }))
   assert.equal(await unpackedProblem(folder), undefined)
 })
+
+test('a folder whose record can’t be saved isn’t remembered', () => {
+  const missing = join(mkdtempSync(join(tmpdir(), 'unpacked-')), 'gone', 'unpacked-extensions.json')
+  const folders = new UnpackedFolders(missing)
+  assert.throws(() => folders.add(join(tmpdir(), 'mine')))
+  assert.deepEqual(folders.list(), [])
+})

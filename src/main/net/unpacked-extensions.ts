@@ -29,24 +29,19 @@ export class UnpackedFolders {
     return this.all.includes(resolve(folder))
   }
 
+  /** Throws when the record can't be saved, and then changes nothing. */
   add(folder: string): void {
-    if (this.has(folder)) return
-    this.all.push(resolve(folder))
-    this.save()
+    if (!this.has(folder)) this.save([...this.all, resolve(folder)])
   }
 
+  /** Throws when the record can't be saved, and then changes nothing. */
   forget(folder: string): void {
-    if (!this.has(folder)) return
-    this.all = this.all.filter((kept) => kept !== resolve(folder))
-    this.save()
+    if (this.has(folder)) this.save(this.all.filter((kept) => kept !== resolve(folder)))
   }
 
-  private save(): void {
-    try {
-      writeFileAtomic(this.file, JSON.stringify(this.all))
-    } catch (err) {
-      console.warn('[extensions] could not save the unpacked extensions', err)
-    }
+  private save(folders: string[]): void {
+    writeFileAtomic(this.file, JSON.stringify(folders))
+    this.all = folders
   }
 }
 

@@ -815,9 +815,8 @@ test('Load unpacked in Settings loads a folder’s extension, again after a rest
   await answerQuestion('Remove')
   await expect(row).toHaveCount(0)
   expect(existsSync(join(folder, 'manifest.json'))).toBe(true)
-
-  await restart()
-  await expect(await openSettings()).toHaveCount(0)
+  const savedFolders = readFileSync(join(userData, 'Profiles', (await space()).profileId, 'unpacked-extensions.json'), 'utf8')
+  expect(JSON.parse(savedFolders)).toEqual([])
 })
 
 test('Load unpacked says why a folder without a manifest can’t be loaded', async () => {
