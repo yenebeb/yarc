@@ -29,6 +29,22 @@ describe('the log file', () => {
     assert.equal(onlyOrigins('loading http://[bad/secret?x=1 failed'), 'loading http://… failed')
   })
 
+  test('brackets and apostrophes in a path do not end the address early', () => {
+    assert.equal(onlyOrigins('Failed to load URL: http://127.0.0.1:1/a(b)?token=secret with error'), 'Failed to load URL: http://127.0.0.1:1 with error')
+    assert.equal(onlyOrigins("Failed to load URL: https://x.example/it's?token=secret with error"), 'Failed to load URL: https://x.example with error')
+  })
+
+  test('a quoted address keeps its closing quote, even with a quote inside it', () => {
+    assert.equal(onlyOrigins("then 'https://x.example/it's?token=secret' and"), "then 'https://x.example' and")
+    assert.equal(onlyOrigins('then "https://x.example/a?token=secret" and'), 'then "https://x.example" and')
+  })
+
+  test('a long line without addresses is cleaned in linear time', () => {
+    const started = performance.now()
+    assert.equal(onlyOrigins('a.'.repeat(200_000)), 'a.'.repeat(200_000))
+    assert.ok(performance.now() - started < 1000)
+  })
+
   test('only this user can read it: it can name the sites that failed', { skip: process.platform === 'win32' }, () => {
     const file = freshFile()
     new LogFile(file).write('info', 'started')

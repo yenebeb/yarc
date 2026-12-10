@@ -91,18 +91,25 @@ function contextLine(): string {
   }
 }
 
-const ADDRESS = /\b[a-z][a-z0-9+.-]*:\/\/[^\s'"<>()]+/gi
+// Up to the next space: Chromium keeps ( ) ' in an address's path but percent-encodes spaces. A bounded scheme keeps the search linear.
+const ADDRESS = /\b[a-z][a-z0-9+.-]{0,31}:\/\/\S+/gi
 
 // Electron warns with the whole address of a page that failed to load, incognito ones too: its path, query and sign-in stay out of the file.
 export function onlyOrigins(text: string): string {
-  return text.replace(ADDRESS, (address) => {
-    try {
-      const url = new URL(address)
-      return `${url.protocol}//${url.host}`
-    } catch {
-      return `${address.split(':')[0]}://…`
-    }
+  return text.replace(ADDRESS, (address: string, start: number) => {
+    const quote = text[start - 1]
+    const closingQuote = (quote === "'" || quote === '"') && address.length > 1 && address.endsWith(quote) ? quote : ''
+    return originOf(closingQuote ? address.slice(0, -1) : address) + closingQuote
   })
+}
+
+function originOf(address: string): string {
+  try {
+    const url = new URL(address)
+    return `${url.protocol}//${url.host}`
+  } catch {
+    return `${address.slice(0, address.indexOf(':'))}://…`
+  }
 }
 
 function sizeOf(file: string): number {
