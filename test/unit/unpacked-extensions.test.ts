@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { UnpackedFolders, unpackedProblem } from '../../src/main/net/unpacked-extensions.ts'
+import { isInside, UnpackedFolders, unpackedProblem } from '../../src/main/net/unpacked-extensions.ts'
 
 test('unpacked folders are remembered across launches, once each', () => {
   const profile = mkdtempSync(join(tmpdir(), 'unpacked-'))
@@ -42,4 +42,12 @@ test('a folder whose record can’t be saved isn’t remembered', () => {
   const folders = new UnpackedFolders(missing)
   assert.throws(() => folders.add(join(tmpdir(), 'mine')))
   assert.deepEqual(folders.list(), [])
+})
+
+test('a folder inside the profile’s own Extensions folder is inside it; the folder itself and its neighbours aren’t', () => {
+  const managed = join(tmpdir(), 'Profile', 'Extensions')
+  assert.equal(isInside(managed, join(managed, 'abc', '1.0_0')), true)
+  assert.equal(isInside(managed, managed), false)
+  assert.equal(isInside(managed, join(managed, '..', 'Extensions2', 'abc')), false)
+  assert.equal(isInside(managed, join(tmpdir(), 'elsewhere')), false)
 })

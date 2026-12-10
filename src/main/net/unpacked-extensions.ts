@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import { writeFileAtomic } from '../core/atomic-file.ts'
 
 /** electron-chrome-web-store updates such an extension in place and then deletes the folder it was loaded from. */
@@ -52,4 +52,9 @@ export async function unpackedProblem(folder: string): Promise<string | undefine
   if (typeof manifest !== 'object' || manifest === null || Array.isArray(manifest)) return 'its manifest.json isn’t an extension’s manifest'
   if ((manifest as { update_url?: unknown }).update_url === WEB_STORE_UPDATE_URL) return 'it comes from the Chrome Web Store, so install it from there'
   return undefined
+}
+
+export function isInside(parent: string, folder: string): boolean {
+  const path = relative(resolve(parent), resolve(folder))
+  return path !== '' && !path.startsWith('..') && !isAbsolute(path)
 }

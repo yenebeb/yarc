@@ -7,7 +7,7 @@ import type { ID } from '../../shared/types'
 import type { Browser } from '../browser'
 import { NetRules } from './declarative-net-request'
 import { ExtensionGrants, type Grant } from './extension-grants'
-import { UnpackedFolders, unpackedProblem } from './unpacked-extensions'
+import { isInside, UnpackedFolders, unpackedProblem } from './unpacked-extensions'
 import { logInfo } from '../core/log'
 import { perf } from '../core/perf'
 import { listenBeforeSendHeaders, type ProfileRuntime } from '../core/profiles'
@@ -159,9 +159,10 @@ export class Extensions {
 
   private async loadSavedUnpacked(profileSession: Session, unpacked: UnpackedFolders): Promise<void> {
     for (const unpackedFolder of [...unpacked.list()]) {
-      if (!unpacked.has(unpackedFolder) || profileSession.extensions.getAllExtensions().some((extension) => extension.path === unpackedFolder)) continue
       // Its manifest may have changed since it was loaded from Settings.
       const problem = await unpackedProblem(unpackedFolder)
+      // Settings may have loaded or removed it while the manifest was read.
+      if (!unpacked.has(unpackedFolder) || profileSession.extensions.getAllExtensions().some((extension) => extension.path === unpackedFolder)) continue
       if (problem) console.warn(`[extensions] an unpacked extension isn’t loaded: ${problem}`)
       else await profileSession.extensions.loadExtension(unpackedFolder).catch((err: unknown) => console.warn('[extensions] could not load an unpacked extension', err))
     }
@@ -172,6 +173,7 @@ export class Extensions {
     if (!this.browser.incognito) this.browser.profiles.get(profileId)
     const profile = this.byProfile.get(profileId)
     if (!profile) throw new Error('this profile has no extensions')
+    if (isInside(profile.folder, folder)) throw new Error('it’s already installed from the Chrome Web Store')
     const problem = await unpackedProblem(folder)
     if (problem) throw new Error(problem)
     const savedBefore = profile.unpacked.has(folder)
