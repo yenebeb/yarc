@@ -7,6 +7,7 @@ import type { ID } from '../../shared/types'
 import type { Browser } from '../browser'
 import { NetRules } from './declarative-net-request'
 import { ExtensionGrants, type Grant } from './extension-grants'
+import { UnpackedFolders, unpackedProblem } from './unpacked-extensions'
 import { logInfo } from '../core/log'
 import { perf } from '../core/perf'
 import { listenBeforeSendHeaders, type ProfileRuntime } from '../core/profiles'
@@ -27,6 +28,7 @@ interface ProfileExtensions {
   folder: string
   grants: ExtensionGrants
   rules: NetRules
+  unpacked: UnpackedFolders
 }
 
 export class Extensions {
@@ -50,6 +52,7 @@ export class Extensions {
       b.store.save()
     }
     const grants = new ExtensionGrants(join(b.profiles.dir(rt.id), 'extension-permissions.json'))
+    const unpacked = new UnpackedFolders(join(b.profiles.dir(rt.id), 'unpacked-extensions.json'))
     const rules = new NetRules(
       rt.session,
       join(b.profiles.dir(rt.id), 'Extension Rules'),
@@ -107,7 +110,7 @@ export class Extensions {
       const origin = b.sidebarOrigin(clickedWindow.win) ?? { x: 0, y: 0 }
       menu.popup({ window: clickedWindow.win, x: Math.floor(anchorRect.x + origin.x), y: Math.floor(anchorRect.y + anchorRect.height + origin.y) })
     })
-    this.byProfile.set(rt.id, { library: ext, session: rt.session, folder, grants, rules })
+    this.byProfile.set(rt.id, { library: ext, session: rt.session, folder, grants, rules, unpacked })
     // After the library's preload (registered above), so `chrome` already has its APIs to copy.
     const filePath = join(__dirname, '../preload/extension-browser.js')
     rt.session.registerPreloadScript({ id: 'yarc-browser-namespace', type: 'frame', filePath })
@@ -117,7 +120,7 @@ export class Extensions {
       b.extensionList[rt.id] = rt.session.extensions
         .getAllExtensions()
         .filter((extension) => extension.id !== unloadedId)
-        .map((extension) => ({ id: extension.id, name: extension.name, optionsUrl: optionsUrl(extension) }))
+        .map((extension) => ({ id: extension.id, name: extension.name, optionsUrl: optionsUrl(extension), unpacked: unpacked.has(extension.path) || undefined }))
       b.emitSoon()
     }
     rt.session.extensions.on('extension-loaded', () => refresh())
@@ -132,6 +135,9 @@ export class Extensions {
       })
     } catch (err) {
       console.error('[extensions] web store setup failed', err)
+    }
+    for (const unpackedFolder of unpacked.list()) {
+      await rt.session.extensions.loadExtension(unpackedFolder).catch((err: unknown) => console.warn('[extensions] could not load an unpacked extension', err))
     }
     refresh()
     if (perf) setTimeout(() => void this.reportBackgrounds(rt.session), BACKGROUNDS_SETTLED_AFTER)
@@ -153,10 +159,34 @@ export class Extensions {
     }
   }
 
+  /** Loads the extension in `folder` into the profile, and again from there at every launch. Resolves to its name; rejects with words for the user. */
+  async loadUnpacked(profileId: ID, folder: string): Promise<string> {
+    // A profile starts, and sets its extensions up, with its first page.
+    if (!this.browser.incognito) this.browser.profiles.get(profileId)
+    const profile = this.byProfile.get(profileId)
+    if (!profile) throw new Error('this profile has no extensions')
+    const problem = await unpackedProblem(folder)
+    if (problem) throw new Error(problem)
+    const loadedBefore = profile.session.extensions.getAllExtensions().find((extension) => extension.path === folder)
+    if (loadedBefore) profile.session.extensions.removeExtension(loadedBefore.id)
+    profile.unpacked.add(folder)
+    try {
+      return (await profile.session.extensions.loadExtension(folder)).name
+    } catch (err) {
+      profile.unpacked.forget(folder)
+      throw err
+    }
+  }
+
   async remove(profileId: ID, extensionId: string): Promise<void> {
     const profile = this.byProfile.get(profileId)
     if (!profile) return
-    await uninstallExtension(extensionId, { session: profile.session, extensionsPath: profile.folder })
+    const loadedFrom = profile.session.extensions.getExtension(extensionId)?.path
+    // An unpacked extension's folder is the user's own: only YARC's record of it goes.
+    if (loadedFrom && profile.unpacked.has(loadedFrom)) {
+      profile.unpacked.forget(loadedFrom)
+      profile.session.extensions.removeExtension(extensionId)
+    } else await uninstallExtension(extensionId, { session: profile.session, extensionsPath: profile.folder })
     this.browser.setExtensionPin(profileId, extensionId, false)
     profile.grants.forget(extensionId)
     await profile.rules.forget(extensionId)

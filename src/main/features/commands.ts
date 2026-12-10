@@ -592,6 +592,8 @@ async function perform(browser: Browser, action: Action): Promise<void> {
       browser.setOverlay({ kind: 'none' }, false)
       browser.tabs.newTab('https://chromewebstore.google.com/category/extensions')
       return
+    case 'loadUnpackedExtension':
+      return loadUnpackedExtension(browser, action.profileId)
     case 'extensionOptions': {
       const optionsUrl = browser.extensionList[action.profileId]?.find((extension) => extension.id === action.id)?.optionsUrl
       if (!optionsUrl) return
@@ -604,6 +606,15 @@ async function perform(browser: Browser, action: Action): Promise<void> {
     case 'bend':
       return browser.bends.run(browser, action)
   }
+}
+
+async function loadUnpackedExtension(browser: Browser, profileId: ID): Promise<void> {
+  const { canceled, filePaths } = await dialog.showOpenDialog(browser.window.win, { title: 'Load an unpacked extension', buttonLabel: 'Load', properties: ['openDirectory'] })
+  if (canceled || !filePaths[0]) return
+  await browser.extensions.loadUnpacked(profileId, filePaths[0]).then(
+    (name) => browser.toast(`Loaded ${name}`),
+    (error: Error) => browser.toast(`Couldn’t load it: ${error.message}`)
+  )
 }
 
 function toggleSidebar(browser: Browser): void {

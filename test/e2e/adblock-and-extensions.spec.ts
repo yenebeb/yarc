@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  answerOpenDialogWith,
   answerQuestion,
   app,
   base,
@@ -791,6 +792,38 @@ test('Remove in Settings uninstalls an extension once the question is confirmed,
   expect(Object.values((await state()).extensions).flat().map((extension) => extension.id)).not.toContain(id)
   await expect.poll(pinsInFront).not.toContain(id)
   await expect(actionButton(ui, id)).toHaveCount(0)
+})
+
+test('Load unpacked in Settings loads a folder’s extension, again after a restart, and Remove leaves the folder', async () => {
+  const folder = extensionDir({ 'manifest.json': { manifest_version: 3, name: 'my own extension', version: '1.0' } })
+  const openSettings = async () => {
+    await profileInFront()
+    await dispatch({ type: 'overlay', mode: { kind: 'settings', section: 'extensions' } })
+    return (await overlay()).locator('.set-ext', { hasText: 'my own extension' })
+  }
+  await dispatch({ type: 'overlay', mode: { kind: 'settings', section: 'extensions' } })
+  await answerOpenDialogWith(folder)
+  await (await overlay()).getByRole('button', { name: 'Load unpacked…' }).click()
+  await expect((await toasts()).locator('.toast', { hasText: 'Loaded my own extension' })).toBeVisible()
+  await expect((await openSettings()).locator('.set-ext-id')).toContainText('Unpacked · ')
+
+  await restart()
+  const row = await openSettings()
+  await expect(row).toHaveCount(1)
+  await row.getByRole('button', { name: 'Remove' }).click()
+  await expect(await question()).toContainText('Its folder stays where it is.')
+  await answerQuestion('Remove')
+  await expect(row).toHaveCount(0)
+  expect(existsSync(join(folder, 'manifest.json'))).toBe(true)
+
+  await restart()
+  await expect(await openSettings()).toHaveCount(0)
+})
+
+test('Load unpacked says why a folder without a manifest can’t be loaded', async () => {
+  await answerOpenDialogWith(extensionDir({ 'readme.txt': 'not an extension' }))
+  await dispatch({ type: 'loadUnpackedExtension', profileId: (await space()).profileId })
+  await expect((await toasts()).locator('.toast', { hasText: 'Couldn’t load it: the folder has no manifest.json' })).toBeVisible()
 })
 
 test('Options in Settings opens an extension’s options page in a tab, beside its whole name with the id in its tooltip, and an extension without one has no such button', async () => {

@@ -429,6 +429,11 @@ function Extensions({ state }: { state: AppState }) {
             Get extensions
           </button>
         </Row>
+        <Row title="Unpacked extension" hint="A folder with a manifest.json, such as an extension you’re making. YARC loads it from there.">
+          <button className="btn" onClick={() => dispatch({ type: 'loadUnpackedExtension', profileId: space.profileId })}>
+            Load unpacked…
+          </button>
+        </Row>
       </Group>
       <p className="set-note">
         Extensions are installed per profile, so they only show up in spaces that use the same profile. Showing{' '}
@@ -441,7 +446,7 @@ function Extensions({ state }: { state: AppState }) {
           <div key={extension.id} className="set-row set-ext">
             {extension.icon ? <img className="set-ext-icon" src={extension.icon} alt="" /> : <span className="set-ext-icon"><Icon name="puzzle" /></span>}
             <span className="set-row-title" title={nameAndId(extension)}>{extension.name}</span>
-            <span className="set-ext-id" title={nameAndId(extension)}>{extension.id}</span>
+            <span className="set-ext-id" title={nameAndId(extension)}>{extension.unpacked ? `Unpacked · ${extension.id}` : extension.id}</span>
             {extension.optionsUrl && (
               <button className="btn" onClick={() => dispatch({ type: 'extensionOptions', profileId: space.profileId, id: extension.id })}>
                 Options
