@@ -6,7 +6,6 @@ import { writeFileAtomic } from '../core/atomic-file.ts'
 /** electron-chrome-web-store updates such an extension in place and then deletes the folder it was loaded from. */
 const WEB_STORE_UPDATE_URL = 'https://clients2.google.com/service/update2/crx'
 
-/** The folders of a profile's unpacked extensions, loaded from where they are, as Chrome does. */
 export class UnpackedFolders {
   private file: string
   private all: string[]
@@ -29,12 +28,10 @@ export class UnpackedFolders {
     return this.all.includes(resolve(folder))
   }
 
-  /** Throws when the record can't be saved, and then changes nothing. */
   add(folder: string): void {
     if (!this.has(folder)) this.save([...this.all, resolve(folder)])
   }
 
-  /** Throws when the record can't be saved, and then changes nothing. */
   forget(folder: string): void {
     if (this.has(folder)) this.save(this.all.filter((kept) => kept !== resolve(folder)))
   }
@@ -45,14 +42,14 @@ export class UnpackedFolders {
   }
 }
 
-/** Why the folder can't be loaded as an unpacked extension, in words for the user; undefined when it can. */
 export async function unpackedProblem(folder: string): Promise<string | undefined> {
-  let manifest: { update_url?: unknown }
+  let manifest: unknown
   try {
-    manifest = JSON.parse(await readFile(join(folder, 'manifest.json'), 'utf8')) as { update_url?: unknown }
+    manifest = JSON.parse(await readFile(join(folder, 'manifest.json'), 'utf8'))
   } catch (err) {
     return (err as NodeJS.ErrnoException).code === 'ENOENT' ? 'the folder has no manifest.json' : 'its manifest.json isn’t valid JSON'
   }
-  if (manifest.update_url === WEB_STORE_UPDATE_URL) return 'it comes from the Chrome Web Store, so install it from there'
+  if (typeof manifest !== 'object' || manifest === null || Array.isArray(manifest)) return 'its manifest.json isn’t an extension’s manifest'
+  if ((manifest as { update_url?: unknown }).update_url === WEB_STORE_UPDATE_URL) return 'it comes from the Chrome Web Store, so install it from there'
   return undefined
 }

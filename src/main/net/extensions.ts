@@ -157,17 +157,16 @@ export class Extensions {
     }
   }
 
-  /** One loaded or removed from Settings meanwhile is left as it is; one checked again, as its manifest may have changed since. */
-  private async loadSavedUnpacked(ses: Session, unpacked: UnpackedFolders): Promise<void> {
+  private async loadSavedUnpacked(profileSession: Session, unpacked: UnpackedFolders): Promise<void> {
     for (const unpackedFolder of [...unpacked.list()]) {
-      if (!unpacked.has(unpackedFolder) || ses.extensions.getAllExtensions().some((extension) => extension.path === unpackedFolder)) continue
+      if (!unpacked.has(unpackedFolder) || profileSession.extensions.getAllExtensions().some((extension) => extension.path === unpackedFolder)) continue
+      // Its manifest may have changed since it was loaded from Settings.
       const problem = await unpackedProblem(unpackedFolder)
       if (problem) console.warn(`[extensions] an unpacked extension isn’t loaded: ${problem}`)
-      else await ses.extensions.loadExtension(unpackedFolder).catch((err: unknown) => console.warn('[extensions] could not load an unpacked extension', err))
+      else await profileSession.extensions.loadExtension(unpackedFolder).catch((err: unknown) => console.warn('[extensions] could not load an unpacked extension', err))
     }
   }
 
-  /** Loads the extension in `folder` into the profile, and again from there at every launch. Resolves to its name; rejects with words for the user. */
   async loadUnpacked(profileId: ID, folder: string): Promise<string> {
     // A profile starts, and sets its extensions up, with its first page.
     if (!this.browser.incognito) this.browser.profiles.get(profileId)

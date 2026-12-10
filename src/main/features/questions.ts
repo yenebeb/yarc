@@ -26,6 +26,6 @@ export function removingExtension(browser: Browser, profileId: ID, id: string): 
   const extension = browser.extensionList[profileId]?.find((listed) => listed.id === id)
   const name = extension?.name ?? 'this extension'
   const profile = browser.store.profile(profileId)?.name ?? 'this profile'
-  const folderToo = extension?.unpacked ? ' Its folder stays where it is.' : ''
-  return { message: `Remove “${name}”?`, detail: `It is removed from the profile “${profile}”, along with its data.${folderToo}`, button: 'Remove' }
+  const folderStays = extension?.unpacked ? ' Its folder stays where it is.' : ''
+  return { message: `Remove “${name}”?`, detail: `It is removed from the profile “${profile}”, along with its data.${folderStays}`, button: 'Remove' }
 }

@@ -276,7 +276,6 @@ export interface ExtensionInfo {
   name: string
   icon?: string
   optionsUrl?: string
-  /** Loaded from a folder of the user's, not installed from the Chrome Web Store. */
   unpacked?: boolean
 }
 

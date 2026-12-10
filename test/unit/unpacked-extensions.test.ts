@@ -29,6 +29,8 @@ test('only a folder with a manifest, not from the Web Store, loads unpacked', as
   assert.match((await unpackedProblem(folder)) ?? '', /no manifest\.json/)
   writeFileSync(join(folder, 'manifest.json'), '{ broken')
   assert.match((await unpackedProblem(folder)) ?? '', /isn’t valid JSON/)
+  writeFileSync(join(folder, 'manifest.json'), 'null')
+  assert.match((await unpackedProblem(folder)) ?? '', /isn’t an extension’s manifest/)
   writeFileSync(join(folder, 'manifest.json'), JSON.stringify({ name: 'Store', update_url: 'https://clients2.google.com/service/update2/crx' }))
   assert.match((await unpackedProblem(folder)) ?? '', /Chrome Web Store/)
   writeFileSync(join(folder, 'manifest.json'), JSON.stringify({ name: 'Mine', manifest_version: 3, version: '1.0' }))

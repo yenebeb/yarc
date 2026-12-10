@@ -612,11 +612,11 @@ async function loadUnpackedExtension(browser: Browser, profileId: ID): Promise<v
   const window = browser.cur
   const { canceled, filePaths } = await dialog.showOpenDialog(browser.window.win, { title: 'Load an unpacked extension', buttonLabel: 'Load', properties: ['openDirectory'] })
   if (canceled || !filePaths[0]) return
-  const result = await browser.extensions.loadUnpacked(profileId, filePaths[0]).then(
+  const toastText = await browser.extensions.loadUnpacked(profileId, filePaths[0]).then(
     (name) => `Loaded ${name}`,
     (error: Error) => `Couldn’t load it: ${error.message}`
   )
-  browser.resumeIn(window, () => browser.toast(result))
+  browser.resumeIn(window, () => browser.toast(toastText))
 }
 
 function toggleSidebar(browser: Browser): void {
