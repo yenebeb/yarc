@@ -97,11 +97,11 @@ export function onlyOrigins(text: string): string {
   return text.replace(ADDRESS, (address: string, start: number) => {
     const quote = text[start - 1]
     const closingQuote = (quote === "'" || quote === '"') && address.length > 1 && address.endsWith(quote) ? quote : ''
-    return originOf(closingQuote ? address.slice(0, -1) : address) + closingQuote
+    return cutToOrigin(closingQuote ? address.slice(0, -1) : address) + closingQuote
   })
 }
 
-function originOf(address: string): string {
+function cutToOrigin(address: string): string {
   try {
     const url = new URL(address)
     return `${url.protocol}//${url.host}`
