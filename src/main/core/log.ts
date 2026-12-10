@@ -91,10 +91,8 @@ function contextLine(): string {
   }
 }
 
-// Up to the next space: Chromium keeps ( ) ' in an address's path but percent-encodes spaces. A bounded scheme keeps the search linear.
 const ADDRESS = /\b[a-z][a-z0-9+.-]{0,31}:\/\/\S+/gi
 
-// Electron warns with the whole address of a page that failed to load, incognito ones too: its path, query and sign-in stay out of the file.
 export function onlyOrigins(text: string): string {
   return text.replace(ADDRESS, (address: string, start: number) => {
     const quote = text[start - 1]
