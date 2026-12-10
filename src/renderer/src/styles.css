@@ -42,7 +42,7 @@ body.sea-space .sidebar.floating {
   border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--panel);
-  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06);
+  box-shadow: var(--active-shadow);
   cursor: default;
 }
 
@@ -60,7 +60,7 @@ body.sea-space .sidebar.floating {
   font-family: var(--font);
   font-size: var(--type-xs);
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--field);
   border: 1px solid var(--line);
   color: var(--text-2);
@@ -84,10 +84,10 @@ body.sea-space .sidebar.floating {
   top: 50%;
   height: 36px;
   margin-top: -18px;
-  border-radius: 2px;
+  border-radius: var(--radius-3xs);
   background: var(--text-3);
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity var(--duration-fade);
 }
 
 .split-handle.column::after {
@@ -204,7 +204,7 @@ body.sea-space .sidebar.floating {
   border-radius: 50%;
   background: var(--float);
   color: var(--float-text);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  box-shadow: var(--shadow-md);
   cursor: pointer;
 }
 
@@ -221,7 +221,7 @@ body.sea-space .sidebar.floating {
   padding: 0 16px;
   background: var(--float);
   color: var(--float-text);
-  border-radius: 22px;
+  border-radius: var(--radius-pill);
   font-size: var(--type-md);
   white-space: nowrap;
   overflow: hidden;
@@ -393,8 +393,8 @@ select:focus {
 
 /* Overrides .icon-btn:hover, so it stays after it here: little.css loads before this shared stylesheet. */
 .little-url .icon-btn:hover {
-  background: rgb(255 255 255 / 0.1);
-  color: rgb(255 255 255 / 0.85);
+  background: var(--on-dark-fill);
+  color: var(--on-dark);
 }
 
 .split-drop {
@@ -406,16 +406,16 @@ select:focus {
   display: grid;
   place-items: center;
   border-radius: var(--radius-md);
-  background: color-mix(in oklab, var(--accent) 22%, rgb(255 255 255 / 0.35));
+  background: color-mix(in oklab, var(--accent) 22%, color-mix(in srgb, var(--white) 35%, transparent));
   border: 2px solid color-mix(in oklab, var(--accent) 70%, transparent);
-  box-shadow: 0 8px 30px rgb(0 0 0 / 0.18);
+  box-shadow: var(--shadow-md);
   backdrop-filter: blur(8px);
   pointer-events: none;
   transition:
-    left 0.12s ease-out,
-    top 0.12s ease-out,
-    width 0.12s ease-out,
-    height 0.12s ease-out;
+    left var(--duration-fade) var(--ease),
+    top var(--duration-fade) var(--ease),
+    width var(--duration-fade) var(--ease),
+    height var(--duration-fade) var(--ease);
 }
 
 .split-drop-tab,
@@ -429,7 +429,7 @@ select:focus {
   font-size: var(--type-md);
   background: var(--panel);
   color: var(--text);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+  box-shadow: var(--shadow-md);
 }
 
 .split-drop-tab span {

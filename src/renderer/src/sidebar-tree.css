@@ -51,7 +51,7 @@
   bottom: 5px;
   width: 4px;
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--radius-3xs);
   background: var(--text-3);
 }
 
@@ -129,7 +129,7 @@
   min-width: 0;
   border: 0;
   outline: 2px solid var(--accent);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--panel);
   padding: 3px 5px;
 }
@@ -144,7 +144,7 @@
 .favicon-wrap .reset {
   position: absolute;
   inset: -4px;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   display: none;
   place-items: center;
   background: var(--panel);
@@ -165,7 +165,7 @@
   border-radius: 50%;
   border: 2px solid var(--line);
   border-top-color: var(--accent);
-  animation: spin 0.7s linear infinite;
+  animation: spin var(--duration-spin) linear infinite;
   flex: none;
   margin: 1px;
 }
@@ -251,7 +251,7 @@
   left: 8px;
   right: 8px;
   height: 2px;
-  border-radius: 1px;
+  border-radius: var(--radius-3xs);
   background: var(--accent);
 }
 

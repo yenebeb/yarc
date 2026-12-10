@@ -10,8 +10,8 @@
   max-height: calc(100vh - 48px);
   display: flex;
   flex-direction: column;
-  border-radius: 20px;
-  animation: intro-pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  border-radius: var(--radius-3xl);
+  animation: intro-pop var(--duration-rise) var(--ease-spring);
 }
 
 .intro.whats-new {
@@ -38,7 +38,7 @@
   height: 64px;
   display: block;
   margin: 0 auto 12px;
-  filter: drop-shadow(0 6px 14px rgb(20 10 40 / 0.25));
+  filter: var(--shadow-art);
 }
 
 .intro-hero h1 {
@@ -65,7 +65,7 @@
 }
 
 .intro-hero.compact h1 {
-  font-size: 22px;
+  font-size: var(--type-title);
 }
 
 .intro-body {
@@ -137,7 +137,7 @@
 
 .spotlight-text h1 {
   margin: 4px 0 0;
-  font-size: 22px;
+  font-size: var(--type-title);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -210,7 +210,7 @@
 
 .tour-dots i.on {
   width: 16px;
-  border-radius: 3px;
+  border-radius: var(--radius-2xs);
   background: var(--accent);
 }
 
@@ -221,11 +221,11 @@
   display: flex;
   flex-direction: column;
   padding: 12px 14px 12px 18px;
-  border-radius: 16px;
+  border-radius: var(--radius-3xl);
   background:
     linear-gradient(135deg, color-mix(in oklab, var(--space) 22%, transparent), transparent 60%),
     var(--panel);
-  animation: tour-rise 0.2s ease-out;
+  animation: tour-rise var(--duration-rise) var(--ease);
 }
 
 @keyframes tour-rise {
@@ -277,7 +277,7 @@
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   font-size: var(--type-sm);
   font-weight: 600;
   color: var(--accent);

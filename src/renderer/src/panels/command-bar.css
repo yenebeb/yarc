@@ -85,7 +85,7 @@
 .result .ico img {
   width: 16px;
   height: 16px;
-  border-radius: 3px;
+  border-radius: var(--radius-2xs);
 }
 
 .command .field {
@@ -152,7 +152,7 @@
 
 .command .result.sel .s,
 .command .result.sel .hint {
-  color: rgb(255 255 255 / 0.85);
+  color: var(--on-dark);
 }
 
 .command .result .hint {

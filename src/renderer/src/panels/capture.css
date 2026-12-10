@@ -23,10 +23,10 @@
   box-shadow: 0 0 0 9999px var(--scrim);
   pointer-events: none;
   transition:
-    left 0.08s ease-out,
-    top 0.08s ease-out,
-    width 0.08s ease-out,
-    height 0.08s ease-out;
+    left var(--duration-fade) var(--ease),
+    top var(--duration-fade) var(--ease),
+    width var(--duration-fade) var(--ease),
+    height var(--duration-fade) var(--ease);
 }
 
 .capture-area.chosen {

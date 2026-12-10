@@ -15,7 +15,7 @@ body.page-little::before {
 
 .little-bar {
   height: 47px;
-  color: rgb(255 255 255 / 0.85);
+  color: var(--on-dark);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -46,7 +46,7 @@ body.page-little::before {
   gap: 4px;
   padding: 0 4px;
   border-radius: var(--radius-sm);
-  background: rgb(255 255 255 / 0.1);
+  background: var(--on-dark-fill);
 }
 
 .little-profile {
@@ -57,8 +57,8 @@ body.page-little::before {
   align-items: center;
   gap: 5px;
   padding: 0 8px 0 5px;
-  border-radius: 5px;
-  background: rgb(0 0 0 / 0.18);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--black) 18%, transparent);
   font-size: var(--type-md);
   font-weight: 600;
   white-space: nowrap;
@@ -73,7 +73,7 @@ body.page-little::before {
 }
 
 .little-profile:hover {
-  background: rgb(255 255 255 / 0.08);
+  background: var(--on-dark-hover);
 }
 
 .little-host {
@@ -94,7 +94,7 @@ body.page-little::before {
   margin-left: auto;
   width: 26px;
   height: 26px;
-  color: rgb(255 255 255 / 0.42);
+  color: var(--on-dark-3);
 }
 
 .little-open {
@@ -102,13 +102,13 @@ body.page-little::before {
   display: flex;
   align-items: stretch;
   border-radius: var(--radius-sm);
-  border: 1px solid rgb(255 255 255 / 0.12);
+  border: 1px solid var(--on-dark-line);
   background: color-mix(in oklab, var(--little-bar) 55%, var(--black));
   overflow: hidden;
 }
 
 .little-open button:hover {
-  background: rgb(255 255 255 / 0.07);
+  background: var(--on-dark-hover);
 }
 
 .little-open-main {
@@ -123,24 +123,24 @@ body.page-little::before {
 }
 
 .little-open-main .dim {
-  color: rgb(255 255 255 / 0.55);
+  color: var(--on-dark-2);
 }
 
 .little-open-main kbd {
   margin-left: 4px;
   padding: 1px 5px;
   border-radius: var(--radius-xs);
-  background: rgb(255 255 255 / 0.1);
+  background: var(--on-dark-fill);
   font: inherit;
   font-size: var(--type-sm);
   font-weight: 600;
-  color: rgb(255 255 255 / 0.5);
+  color: var(--on-dark-2);
 }
 
 .little-open-more {
   width: 28px;
   display: grid;
   place-items: center;
-  border-left: 1px solid rgb(255 255 255 / 0.12);
-  color: rgb(255 255 255 / 0.55);
+  border-left: 1px solid var(--on-dark-line);
+  color: var(--on-dark-2);
 }
