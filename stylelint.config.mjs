@@ -8,11 +8,11 @@ export default {
     'color-no-hex': [true, { message: 'Use a colour token from tokens.css' }],
     'color-named': ['never', { message: 'Use --white, --black or another colour token' }],
     'function-disallowed-list': [['rgb', 'rgba', 'hsl', 'hsla'], { message: 'Use a colour token, or one mixed with transparent' }],
-    'declaration-property-unit-disallowed-list': [
+    'declaration-property-unit-allowed-list': [
       {
-        '/^border(-[a-z]+)*-radius$/': ['px', 'rem', 'em'],
-        '/^font(-size)?$/': ['px', 'rem', 'em'],
-        '/^(transition|animation)(-duration|-delay)?$/': ['s', 'ms']
+        '/^border(-[a-z]+)*-radius$/': ['%'],
+        '/^font(-size)?$/': ['%'],
+        '/^(transition|animation)(-duration|-delay)?$/': []
       },
       { message: 'Use a --radius-, --type- or --duration- token' }
     ]
