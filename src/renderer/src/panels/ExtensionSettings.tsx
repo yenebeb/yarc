@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { AppState, ExtensionInfo, ID } from '../../../shared/types'
 import { activeSpace, dispatch } from '../api'
 import { partitionOf } from '../ExtensionBar'
@@ -42,7 +42,13 @@ function InstalledExtension({ profileId, extension }: { profileId: ID; extension
   const nameAndId = `${extension.name}\n${extension.id}`
   return (
     <div className="set-row set-ext">
-      <ExtensionIcon profileId={profileId} extensionId={extension.id} />
+      <ExtensionIcon profileId={profileId} extensionId={extension.id}>
+        {extension.unpacked && (
+          <button className="set-ext-reload" aria-label="Reload" title="Reload" onClick={() => dispatch({ type: 'reloadExtension', profileId, id: extension.id })}>
+            <Icon name="reload" size={12} stroke={2.2} />
+          </button>
+        )}
+      </ExtensionIcon>
       <div className="set-row-text">
         <span className="set-ext-name">
           <span className="set-row-title" title={nameAndId}>
@@ -54,11 +60,6 @@ function InstalledExtension({ profileId, extension }: { profileId: ID; extension
           {extension.id}
         </span>
       </div>
-      {extension.unpacked && (
-        <button className="btn icon-only" aria-label="Reload" title="Reload" onClick={() => dispatch({ type: 'reloadExtension', profileId, id: extension.id })}>
-          <Icon name="reload" />
-        </button>
-      )}
       {extension.optionsUrl && (
         <button className="btn" onClick={() => dispatch({ type: 'extensionOptions', profileId, id: extension.id })}>
           Options
@@ -72,8 +73,13 @@ function InstalledExtension({ profileId, extension }: { profileId: ID; extension
 }
 
 /** electron-chrome-extensions serves only the icon of an extension with a toolbar button; the others keep the puzzle. */
-function ExtensionIcon({ profileId, extensionId }: { profileId: ID; extensionId: string }) {
+function ExtensionIcon({ profileId, extensionId, children }: { profileId: ID; extensionId: string; children: ReactNode }) {
   const [missing, setMissing] = useState(false)
   const src = `crx://extension-icon/${extensionId}/32/2?partition=${encodeURIComponent(partitionOf(profileId))}`
-  return <span className="set-ext-icon">{missing ? <Icon name="puzzle" /> : <img src={src} alt="" onError={() => setMissing(true)} />}</span>
+  return (
+    <span className="set-ext-icon">
+      {missing ? <Icon name="puzzle" /> : <img src={src} alt="" onError={() => setMissing(true)} />}
+      {children}
+    </span>
+  )
 }
