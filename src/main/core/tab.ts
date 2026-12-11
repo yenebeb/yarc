@@ -15,7 +15,7 @@ import {
 import type { ID, LiveInfo } from '../../shared/types'
 import { problemOfFailedLoad, type PageProblem } from '../../shared/page-problems'
 import { hostOf, originOf } from '../../shared/url'
-import { acceptRefusedCertificate, refusedCertificateOf } from './certificate-exceptions'
+import { acceptRefusedCertificate, openedDespiteCertificate, refusedCertificateOf } from './certificate-exceptions'
 import { openExternalLink } from './external-links'
 import { FAVICON_EXT_TO_MIME, FAVICON_MAX } from './favicon-cache'
 import { perf } from './perf'
@@ -253,7 +253,8 @@ export class LiveTab {
       barColor: this.barColor,
       bends: 0,
       bendsAttention: false,
-      problem: this.problem
+      problem: this.problem,
+      unverified: this.problem?.kind === 'certificate' || openedDespiteCertificate(this.session, wc.getURL()) || undefined
     }
   }
 

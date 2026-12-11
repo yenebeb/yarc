@@ -17,6 +17,11 @@ export function refuseCertificateErrors(): void {
   })
 }
 
+export function openedDespiteCertificate(session: Session, url: string): boolean {
+  const site = `${URL.parse(url)?.host ?? url} `
+  return [...(acceptedIn.get(session) ?? [])].some((accepted) => accepted.startsWith(site))
+}
+
 export const refusedCertificateOf = (wc: WebContents): string | undefined => refusedIn.get(wc)
 
 export function acceptRefusedCertificate(wc: WebContents, refused: string): boolean {
