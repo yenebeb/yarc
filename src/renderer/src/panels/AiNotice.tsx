@@ -3,6 +3,7 @@ import { AI_NOTICE, AI_SITE_LIST } from '../../../shared/ai-sites'
 import type { ID } from '../../../shared/types'
 import { dispatch } from '../api'
 import { Icon } from '../icons'
+import './ai-notice.css'
 
 const STAYS_MS = 10_000
 /** So it doesn't vanish the moment the pointer leaves it. */
