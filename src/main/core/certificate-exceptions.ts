@@ -17,7 +17,6 @@ export function refuseCertificateErrors(): void {
   })
 }
 
-/** False when this page was never refused for its certificate. */
 export function acceptRefusedCertificate(wc: WebContents): boolean {
   const refused = refusedIn.get(wc)
   if (!refused) return false
