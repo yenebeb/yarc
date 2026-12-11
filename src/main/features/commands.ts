@@ -330,7 +330,7 @@ async function perform(browser: Browser, action: Action): Promise<void> {
       return browser.emitSoon()
     }
     case 'openDespiteCertificate':
-      return browser.live.get(action.id)?.openDespiteCertificate()
+      return browser.live.get(action.id)?.openDespiteCertificate(action.refusedCertificate)
     case 'media':
       return browser.media.card(action.id, action.op)
     case 'back':

@@ -7,6 +7,8 @@ export interface PageProblem {
   kind: PageProblemKind
   host: string
   code?: string
+  /** Which site and certificate were refused, so Open Anyway accepts what its card showed and nothing that failed since. */
+  refusedCertificate?: string
 }
 
 /** Chromium's net error codes (net/base/net_error_list.h). */

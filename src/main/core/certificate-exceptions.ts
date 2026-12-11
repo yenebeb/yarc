@@ -17,9 +17,10 @@ export function refuseCertificateErrors(): void {
   })
 }
 
-export function acceptRefusedCertificate(wc: WebContents): boolean {
-  const refused = refusedIn.get(wc)
-  if (!refused) return false
+export const refusedCertificateOf = (wc: WebContents): string | undefined => refusedIn.get(wc)
+
+export function acceptRefusedCertificate(wc: WebContents, refused: string): boolean {
+  if (refusedIn.get(wc) !== refused) return false
   acceptedIn.set(wc.session, (acceptedIn.get(wc.session) ?? new Set<string>()).add(refused))
   return true
 }

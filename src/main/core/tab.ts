@@ -15,7 +15,7 @@ import {
 import type { ID, LiveInfo } from '../../shared/types'
 import { problemOfFailedLoad, type PageProblem } from '../../shared/page-problems'
 import { hostOf, originOf } from '../../shared/url'
-import { acceptRefusedCertificate } from './certificate-exceptions'
+import { acceptRefusedCertificate, refusedCertificateOf } from './certificate-exceptions'
 import { openExternalLink } from './external-links'
 import { FAVICON_EXT_TO_MIME, FAVICON_MAX } from './favicon-cache'
 import { perf } from './perf'
@@ -222,8 +222,8 @@ export class LiveTab {
     queueMicrotask(() => this.host.onTabProblem?.(this))
   }
 
-  openDespiteCertificate(): void {
-    if (this.problem?.kind === 'certificate' && acceptRefusedCertificate(this.wc)) this.wc.reload()
+  openDespiteCertificate(shownOnCard: string): void {
+    if (this.problem?.refusedCertificate === shownOnCard && acceptRefusedCertificate(this.wc, shownOnCard)) this.wc.reload()
   }
 
   get neverLoaded(): boolean {
@@ -331,7 +331,7 @@ export class LiveTab {
     wc.on('did-fail-load', (_e, errorCode, errorDescription, url, isMainFrame) => {
       if (this.restoring && url === this.wantedUrl) return
       const problem = isMainFrame ? problemOfFailedLoad(errorCode, errorDescription, url) : undefined
-      if (problem) this.setProblem(problem)
+      if (problem) this.setProblem(problem.kind === 'certificate' ? { ...problem, refusedCertificate: refusedCertificateOf(wc) } : problem)
     })
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (isMainFrame) this.host.onTabChanged(this, { url })
