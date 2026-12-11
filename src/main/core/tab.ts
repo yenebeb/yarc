@@ -15,6 +15,7 @@ import {
 import type { ID, LiveInfo } from '../../shared/types'
 import { problemOfFailedLoad, type PageProblem } from '../../shared/page-problems'
 import { hostOf, originOf } from '../../shared/url'
+import { acceptRefusedCertificate } from './certificate-exceptions'
 import { openExternalLink } from './external-links'
 import { FAVICON_EXT_TO_MIME, FAVICON_MAX } from './favicon-cache'
 import { perf } from './perf'
@@ -219,6 +220,10 @@ export class LiveTab {
     this.problem = problem
     // Not at once: Electron refuses an address that can't be one inside loadURL, so inside the constructor, before the host has this tab to lay out.
     queueMicrotask(() => this.host.onTabProblem?.(this))
+  }
+
+  openDespiteCertificate(): void {
+    if (this.problem?.kind === 'certificate' && acceptRefusedCertificate(this.wc)) this.wc.reload()
   }
 
   get neverLoaded(): boolean {
