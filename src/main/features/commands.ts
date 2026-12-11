@@ -456,6 +456,7 @@ async function perform(browser: Browser, action: Action): Promise<void> {
       browser.tour = undefined
       return browser.setOverlay({ kind: 'none' })
     case 'settings':
+      if (action.patch.aiHints !== undefined) setAiHintsEverywhere(browser, action.patch.aiHints)
       return changeSettings(browser, action.patch)
     case 'recordShortcut':
       browser.recordingShortcut = action.on === true
@@ -578,8 +579,10 @@ async function perform(browser: Browser, action: Action): Promise<void> {
     case 'aiHintsOff':
       browser.setOverlay({ kind: 'none' }, false)
       setAiHintsEverywhere(browser, false)
-      return browser.toast('AI hints are off everywhere', { press: { kind: 'aiHintsOn' } })
+      return browser.toast('AI hints are off everywhere', { press: { kind: 'aiHintsOn', turnedOff: ++aiHintsTurnedOff } })
     case 'aiHintsOn':
+      // As for ad blocking: an Undo left over from an earlier Turn Off Everywhere must not undo a later one.
+      if (action.turnedOff !== aiHintsTurnedOff) return browser.toast('AI hints were turned off again since. Turn them on in Settings.')
       return setAiHintsEverywhere(browser, true)
     case 'extensionsPopover': {
       if (browser.cur.peek) browser.expandPeek()
@@ -684,8 +687,10 @@ function setAdblockEverywhere(browser: Browser, on: boolean): void {
   browser.emitAll()
 }
 
+let aiHintsTurnedOff = 0
+
 function setAiHintsEverywhere(browser: Browser, on: boolean): void {
-  for (const owner of new Set([browser, browser.main ?? browser])) changeSettings(owner, { aiHints: on })
+  for (const owner of browser.everyController()) changeSettings(owner, { aiHints: on })
   browser.emitAll()
 }
 
@@ -694,6 +699,7 @@ function changeSettings(browser: Browser, patch: Extract<Action, { type: 'settin
   browser.adblock.sync(browser.state.settings)
   // Every window shares the list, and only the main settings say whether it is kept up to date.
   if (!browser.main) browser.aiHints.sync(browser.state.settings.aiHints)
+  if (patch.aiHints !== undefined) browser.dropAiNoticesSwitchedOff()
   if (patch.theme) nativeTheme.themeSource = patch.theme
   if (patch.autoUpdate !== undefined) browser.updater.sync()
   if (patch.agentControl !== undefined || patch.agentPort !== undefined) void browser.agent?.sync()
@@ -724,7 +730,8 @@ function switchAiHintsOffOn(browser: Browser, tab: LiveTab | undefined): void {
   if (!host || settings.aiHintsOff.includes(host)) return
   settings.aiHintsOff = [...settings.aiHintsOff, host]
   browser.toast(`No AI hints on ${host}. Settings brings them back.`)
-  browser.relayout()
+  browser.dropAiNoticesSwitchedOff()
+  browser.changed()
 }
 
 function quietAiNoticesOn(browser: Browser, tab: LiveTab | undefined): void {

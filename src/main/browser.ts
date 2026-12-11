@@ -214,7 +214,7 @@ export class Browser implements TabHost {
     // engine.bin was built from Ghostery's stale copies of the lists.
     void rm(join(userData, 'adblock', 'engine.bin'), { force: true })
     this.adblock = new AdBlock(join(userData, 'adblock', 'lists.bin'), () => this.emitSlowly())
-    this.aiHints = new AiHints(join(userData, 'ai-hints', 'sites.txt'), () => this.emitSoon())
+    this.aiHints = new AiHints(join(userData, 'ai-hints', 'sites.txt'), () => this.emitAll())
     this.updater = new Updater(this)
     this.historySync = new HistorySync({
       get profileList() {
@@ -789,6 +789,11 @@ export class Browser implements TabHost {
     for (const browser of Browser.all) browser.emitSoon()
   }
 
+  /** The main controller and every incognito window's: each has its own copy of the settings. */
+  everyController(): Browser[] {
+    return [...Browser.all]
+  }
+
   toast(text: string, extras: Omit<ToastMessage, 'text'> = {}): void {
     const window = this.cur
     const win = this.window?.win
@@ -828,7 +833,7 @@ export class Browser implements TabHost {
   private toastPressed(press: ToastPress): void {
     if (press?.kind === 'undo') return this.sidebarUndo.undoStep(Number(press.step))
     if (press?.kind === 'adblockOn') return void dispatch(this, { type: 'adblockOn', turnedOff: Number(press.turnedOff) })
-    if (press?.kind === 'aiHintsOn') return void dispatch(this, { type: 'aiHintsOn' })
+    if (press?.kind === 'aiHintsOn') return void dispatch(this, { type: 'aiHintsOn', turnedOff: Number(press.turnedOff) })
     if (press?.kind !== 'download') return
     const download = this.downloads.items.find((item) => item.id === press.id)
     if (download?.state === 'completed') void this.downloads.open(download.id, false, this.window.win)
@@ -845,7 +850,13 @@ export class Browser implements TabHost {
     const notice = this.window.overlayMode
     if (notice.kind !== 'ai-notice') return
     const tab = this.activeTab()
-    if (tab?.itemId !== notice.itemId || hostOf(tab.wc.getURL()) !== notice.site) this.setOverlay({ kind: 'none' }, false)
+    const stillAbout = tab?.itemId === notice.itemId && hostOf(tab.wc.getURL()) === notice.site && this.aiHints.hinted(tab.wc.getURL(), this.state.settings)
+    if (!stillAbout) this.setOverlay({ kind: 'none' }, false)
+  }
+
+  /** After hints were switched off, everywhere or for a site: a notice may be showing in any window. */
+  dropAiNoticesSwitchedOff(): void {
+    for (const window of this.wins) if (window.open) this.inWin(window, () => this.dropAiNoticeLeftBehind())
   }
 
   private showNotice(text: string, closeAfterMs: number): void {
@@ -943,6 +954,7 @@ export class Browser implements TabHost {
     const tab = this.live.get(id)
     if (!tab) return
     this.media.gone(id)
+    this.aiHints.tabClosed(id)
     this.live.delete(id)
     for (const window of this.wins) {
       if (window.open) window.main.detach(tab.view)

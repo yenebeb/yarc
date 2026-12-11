@@ -23,11 +23,11 @@ export function AiNotice({ itemId, site, close }: { itemId: ID; site: string; cl
     }
   }, [pointerOver])
   const explain = (saysWho: HTMLElement | undefined) => {
-    setExplainedAt(saysWho?.getBoundingClientRect().left)
+    setExplainedAt(saysWho && Math.max(0, Math.min(saysWho.getBoundingClientRect().left, window.innerWidth - AI_NOTICE.explanationWidth)))
     dispatch({ type: 'aiHintsExplain', on: !!saysWho })
   }
   return (
-    <div className="ai-notice" style={{ '--notice-height': `${AI_NOTICE.height}px` } as CSSProperties}>
+    <div className="ai-notice" style={{ '--notice-height': `${AI_NOTICE.height}px`, '--explanation-width': `${AI_NOTICE.explanationWidth}px` } as CSSProperties}>
       <div className="ai-notice-bar" role="status" onMouseEnter={() => setPointerOver(true)} onMouseLeave={() => setPointerOver(false)}>
         <span className="ai-notice-badge">AI</span>
         <span className="ai-notice-text">{site} is on a list of sites written by AI</span>

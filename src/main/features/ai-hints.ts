@@ -15,6 +15,7 @@ export class AiHints {
   private on = false
   private nextCheck: NodeJS.Timeout | undefined
   private siteOfTab = new Map<ID, string>()
+  private switched = 0
 
   constructor(
     private listFile: string,
@@ -26,7 +27,8 @@ export class AiHints {
     if (on === this.on) return
     this.on = on
     clearTimeout(this.nextCheck)
-    if (on) void this.load()
+    this.switched++
+    if (on) void this.load(this.switched)
   }
 
   hinted(url: string, settings: HintSettings): boolean {
@@ -45,19 +47,27 @@ export class AiHints {
     this.siteOfTab.delete(tab)
   }
 
-  private async load(): Promise<void> {
+  /** `asOf`: the switching on this load belongs to. One that was switched off since, or on again, stops. */
+  private async load(asOf: number): Promise<void> {
+    const stillWanted = () => this.on && asOf === this.switched
     const age = await stat(this.listFile).then((info) => Date.now() - info.mtimeMs, () => Infinity)
-    const downloaded = age >= LIST_MAX_AGE && (await download(this.listFile))
-    if (age >= LIST_MAX_AGE && !downloaded) console.warn('[ai hints] could not download the site list')
+    const stale = age >= LIST_MAX_AGE
+    const downloaded = stale && stillWanted() && (await download(this.listFile))
+    if (!stillWanted()) return
+    if (stale && !downloaded) console.warn('[ai hints] could not download the site list')
     if (downloaded || !this.sites.size) {
       this.sites = parseAiSiteList(await readFile(this.listFile, 'utf8').catch(() => ''))
       this.onChange()
     }
-    if (this.on) this.nextCheck = setTimeout(() => void this.load(), LIST_CHECK_INTERVAL).unref()
+    this.nextCheck = setTimeout(() => void this.load(asOf), LIST_CHECK_INTERVAL).unref()
   }
 }
 
 async function download(file: string): Promise<boolean> {
-  const response = await aiSiteList().catch(() => undefined)
-  return !!response?.ok && writeFileAtomicAsync(file, await response.text())
+  try {
+    const response = await aiSiteList()
+    return response.ok && (await writeFileAtomicAsync(file, await response.text()))
+  } catch {
+    return false
+  }
 }

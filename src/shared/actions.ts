@@ -151,7 +151,7 @@ export type Action =
   /** No more notices on the tab's site; its badge stays. */
   | { type: 'aiHintsQuietSite'; id: ID }
   | { type: 'aiHintsOff' }
-  | { type: 'aiHintsOn' }
+  | { type: 'aiHintsOn'; turnedOff: number }
   /** No `sourceId` = cancel. `systemAudio` is Windows only. */
   | { type: 'sharePick'; id: string; sourceId?: string; systemAudio?: boolean }
   /** `reset` forgets the answer so the site asks again. */

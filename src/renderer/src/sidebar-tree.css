@@ -142,18 +142,23 @@
 }
 
 .ai-badge {
+  --badge-height: 11px;
+  --overhang-right: 5px;
+  --overhang-below: 4px;
+  --ring: 1.5px;
+
   position: absolute;
-  right: -5px;
-  bottom: -4px;
-  height: 11px;
-  box-shadow: 0 0 0 1.5px var(--panel);
+  right: calc(-1 * var(--overhang-right));
+  bottom: calc(-1 * var(--overhang-below));
+  height: var(--badge-height);
+  outline: var(--ring) solid var(--panel);
   padding: 0 var(--spacing-3xs);
   border-radius: var(--radius-2xs);
   background: var(--accent);
   color: var(--on-accent);
   font-size: var(--type-3xs);
   font-weight: 700;
-  line-height: 11px;
+  line-height: var(--badge-height);
 }
 
 .favicon-wrap .reset {

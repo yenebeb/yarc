@@ -26,14 +26,16 @@
 
 .ai-notice-badge {
   flex: none;
-  height: 18px;
+  --badge-height: 18px;
+
+  height: var(--badge-height);
   padding: 0 var(--spacing-2xs);
   border-radius: var(--radius-xs);
   background: var(--on-accent);
   color: var(--accent);
   font-size: var(--type-2xs);
   font-weight: 700;
-  line-height: 18px;
+  line-height: var(--badge-height);
 }
 
 .ai-notice-text {
@@ -47,7 +49,9 @@
   flex: none;
   color: color-mix(in srgb, var(--on-accent) 84%, transparent);
   text-decoration: underline dotted;
-  text-underline-offset: 3px;
+  --underline-gap: 3px;
+
+  text-underline-offset: var(--underline-gap);
   cursor: help;
 }
 
@@ -72,11 +76,10 @@
 }
 
 .ai-notice-explanation {
-  --explanation-width: 320px;
-
   position: fixed;
   top: calc(var(--notice-height) + var(--spacing-sm));
   width: var(--explanation-width);
+  max-width: 100%;
   margin: 0;
   padding: var(--spacing-md) var(--spacing-lg);
   box-sizing: border-box;
