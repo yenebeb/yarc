@@ -150,7 +150,14 @@ export class Tabs {
     this.browser.captureCurrent()
     const loaded = [...this.browser.live]
       .filter(([, tab]) => !tab.destroyed)
-      .map(([id, tab]) => ({ id, inUse: inAnyView(this.browser.state.windows, id) || tab.wc.isCurrentlyAudible() || this.browser.media.keepsLoaded(id) }))
+      .map(([id, tab]) => ({
+        id,
+        inUse:
+          inAnyView(this.browser.state.windows, id) ||
+          tab.wc.isCurrentlyAudible() ||
+          this.browser.media.keepsLoaded(id) ||
+          Boolean(this.browser.extensions.debuggerOf(tab))
+      }))
     const slept: ID[] = []
     for (const id of this.hidden.dueAt(now, loaded)) if (this.browser.sleepLive(id)) slept.push(id)
     this.browser.pruneSleeping()

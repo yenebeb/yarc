@@ -71,7 +71,9 @@ export const PAGE_IPC = {
   bendsChanged: 'yarc:bends-changed',
   bendsProbe: 'yarc:bends-probe',
   bendsProbed: 'yarc:bends-probed',
-  bendRan: 'yarc:bend-ran'
+  bendRan: 'yarc:bend-ran',
+  extensionDebugger: 'yarc:ext-debugger',
+  extensionDebuggerEvent: 'yarc:ext-debugger-event'
 } as const
 
 export interface EditRequest {

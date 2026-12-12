@@ -1045,11 +1045,21 @@ export class Browser implements TabHost {
     const views: AppState['layout']['views'] = []
     let splitId: ID | undefined
     const devtools: NonNullable<AppState['layout']['devtools']> = []
+    const debuggers: NonNullable<AppState['layout']['debuggers']> = []
     let pageArea: Rectangle | undefined
+    const belowBar = (area: Rectangle, height = PANE_BAR): Rectangle => ({
+      x: area.x,
+      y: area.y + height,
+      width: area.width,
+      height: Math.max(0, area.height - height)
+    })
     if (fullscreen && !fullscreen.destroyed) {
       fullscreen.view.setBorderRadius(0)
-      this.show([{ view: fullscreen.view, rect: content }])
-      views.push({ id: fullscreen.itemId, rect: content })
+      const debuggerInfo = this.incognito ? undefined : this.extensions.debuggerOf(fullscreen)
+      const fullRect = debuggerInfo ? belowBar(content) : content
+      if (debuggerInfo) debuggers.push({ id: fullscreen.itemId, extensionName: debuggerInfo.extensionName, rect: { x: content.x, y: content.y, width: content.width, height: PANE_BAR } })
+      this.show([{ view: fullscreen.view, rect: fullRect }])
+      views.push({ id: fullscreen.itemId, rect: fullRect })
     } else {
       const space = this.space
       const active = space.activeItemId && findItem(this.state, space.activeItemId) ? space.activeItemId : undefined
@@ -1077,16 +1087,20 @@ export class Browser implements TabHost {
             splitPaneBar: split ? PANE_BAR : 0
           })
           const area = docked?.page ?? pane.rect
+          const debuggerInfo = this.incognito ? undefined : this.extensions.debuggerOf(tab)
           if (split) {
-            const { x, y, width, height } = area
+            const { x, y, width } = area
             const bar = { x, y, width, height: PANE_BAR }
-            const rect = { x, y: y + PANE_BAR, width, height: Math.max(0, height - PANE_BAR) }
+            const rect = belowBar(area, debuggerInfo ? PANE_BAR * 2 : PANE_BAR)
+            if (debuggerInfo) debuggers.push({ id: pane.id, extensionName: debuggerInfo.extensionName, rect: { x, y: y + PANE_BAR, width, height: PANE_BAR } })
             if (!tab.problem) slots.push({ view: tab.view, rect })
             views.push({ id: pane.id, rect, bar })
             tab.sampleBarColor()
           } else {
-            if (!tab.problem) slots.push({ view: tab.view, rect: area })
-            views.push({ id: pane.id, rect: area })
+            const rect = debuggerInfo ? belowBar(area) : area
+            if (debuggerInfo) debuggers.push({ id: pane.id, extensionName: debuggerInfo.extensionName, rect: { x: area.x, y: area.y, width: area.width, height: PANE_BAR } })
+            if (!tab.problem) slots.push({ view: tab.view, rect })
+            views.push({ id: pane.id, rect })
             pageArea = area
           }
           if (devtoolsView && docked) {
@@ -1097,7 +1111,7 @@ export class Browser implements TabHost {
         this.show(slots)
       }
     }
-    this.cur.layout = { content: pageArea ?? content, views, splitId, devtools }
+    this.cur.layout = { content: pageArea ?? content, views, splitId, devtools, debuggers }
     this.tabs.hidden.shown(views.map((view) => view.id))
     mainWindow.toasts?.place(pageArea ?? content)
     if (this.cur.peek) mainWindow.setTop(this.cur.peek.tab.view, peekRects(content).card)
@@ -1122,6 +1136,23 @@ export class Browser implements TabHost {
 
   handleInput(event: Event, input: Input): void {
     handleInput(this, event, input)
+  }
+
+  relayoutTabByWcId(wcId: number): void {
+    for (const tab of this.live.values()) {
+      if (tab.destroyed || tab.wc.id !== wcId) continue
+      for (const window of this.wins) {
+        if (window.open && (window.main.isShown(tab.view) || window.layout.views.some((view) => view.id === tab.itemId))) {
+          this.inWin(window, () => this.layout())
+        }
+      }
+      return
+    }
+  }
+
+  detachDebugger(itemId: ID): void {
+    const tab = this.live.get(itemId)
+    if (tab) this.extensions.detachDebuggerByUser(tab)
   }
 
   runCommand(cmd: CommandId | string): void {
