@@ -117,11 +117,11 @@ Shadows: `--active-shadow` for a selected row or tab, `--shadow-lg` for every fl
 
 An animated sea behind the welcome, the start page and any space whose background is Sea (`src/renderer/src/sea/`). Its shape is `src/shared/sea.ts`; its colours are `--sea-*` tokens.
 
-- **Three times of day**, one per welcome screen: `night` (navy sky, gold moon, stars), `dawn` (violet into peach, a low sun, faint stars) and `sunrise` (lilac, a large pale sun, no stars). Each has `--sea-<time>-sky` (a gradient), `-disc`, `-glow` and `-wave-1` (back) to `-wave-4` (front). Stars are `--sea-star`.
+- **Three times of day**, one per welcome screen: `night` (the icon's night blue, gold moon, stars), `dawn` (violet into peach, a low sun, faint stars) and `sunrise` (lilac, a large pale sun, no stars). Each has `--sea-<time>-sky` (a gradient), `-disc`, `-glow` and `-wave-1` (back) to `-wave-4` (front). Stars are `--sea-star`.
 - **Four waves**, each a sine path twice the box's width that slides left by half and loops: 38, 26, 18 and 12 seconds, back to front. Only `transform` animates; there is no blur over the waves.
 - **In step everywhere.** A wave's `animation-delay` is minus the time since the start of its loop (`wavePhase`), so the overlay, the window and the practice page show the same sea.
 - **Moving only when seen.** Waves and stars run only with `data-moving` on `.sea` (the sea shows in the active tab of the focused window); otherwise they are paused. Reduce Motion stops them.
-- **Gold** `--gold` `#f5c451` is the moon and the welcome's first button.
+- **Gold** `--gold` `#ffbe32`, the gold of the icon's moon, is the moon and the welcome's first button.
 - **A space's background** is Colour or Sea (`Space.background`, the space editor). A new install's first space starts on the Sea; new and imported spaces keep their colour. A Sea space is always light (`appearanceOf` in `src/shared/sea.ts`), so the editor hides Appearance. Its colour is the Sea's (and the accent): the waves are it mixed toward `--white` and `--black`. Its second colour is the Sky's, mixed toward white into `--sea-horizon`; without one the sky stays sunrise.
 - **Favicons on light spaces** get `--favicon-edge`, a half-pixel dark halo: pages follow the system's appearance, so with macOS in dark mode a site like GitHub serves a white favicon that vanishes on a light tile.
 - **Frost.** On a Sea space the sidebar sits on `--sea-frost`, white-lilac at 72%: about as light as a colour background, with no `backdrop-filter`. The revealed sidebar puts the frost over `--panel`, since a page is under it.
