@@ -52,14 +52,14 @@ Three surfaces keep their own colours:
 
 `--font` is `-apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, sans-serif`, at a 13px base.
 
-One font is shipped: Space Grotesk 700, Latin only (`src/renderer/src/fonts/`, SIL Open Font License, credited in `NOTICE`). `--font-display` uses it for the welcome's titles and the "Y·RC" wordmark, whose A is the Captain logo, and for the two moments that stop you: the question card and a page that didn't load. Everywhere else headings are the system font. It is bundled and served from `yarc://ui/`, never fetched.
+One font is shipped: Space Grotesk 700, Latin only (`src/renderer/src/fonts/`, SIL Open Font License, credited in `NOTICE`). `--font-display` uses it for the welcome's titles and the wordmark, whose Y is the logo, and for the two moments that stop you: the question card and a page that didn't load. Everywhere else headings are the system font. It is bundled and served from `yarc://ui/`, never fetched.
 
 | Token | Size / weight | Used for |
 |---|---|---|
 | `--type-7xl` | 116 / 700, `--font-display` | "Hello." |
 | `--type-6xl` | 84 / 700, `--font-display` | "All aboard." |
 | `--type-5xl` | 60 / 700, `--font-display` | "Changing ships?" |
-| `--type-wordmark` | 44 / 700, `--font-display` | The "Y·RC" wordmark |
+| `--type-wordmark` | 44 / 700, `--font-display` | The wordmark |
 | `--type-4xl` | 26 / 700 | About title, a page that didn't load (`--font-display`) |
 | `--type-title` | 22 | Welcome and What's New card titles |
 | `--type-3xl` | 20 | Command bar input, Settings section title |
@@ -135,7 +135,7 @@ A new profile opens on a full-window welcome in the overlay (`panels/Onboarding.
 - **Changing ships?** (dawn): the browsers found, in a card on `--panel` with the space's primary button; the Arc line changes on 22 December 2026 (`arcLine`).
 - **All aboard.** (sunrise): what came over, the default-browser row, and "Left on the old ship" after an Arc import; Skip the Tour (white outline) and Show Me Around (white, `--sea-ink-strong`).
 
-Text on the night and dawn sky is `--sea-light-text` `#f4f3f8` and `--sea-light-text-2` `#d4d1e6`; on the sunrise sky `--sea-ink-strong` `#1b1840` and `--sea-ink`. The wordmark's A is `panels/captain-on-dark.svg`: the Captain with his A lightened to `#b9adff` so it reads on the night sky, an artwork file like `build/icon.svg`.
+Text on the night and dawn sky is `--sea-light-text` `#f4f3f8` and `--sea-light-text-2` `#d4d1e6`; on the sunrise sky `--sea-ink-strong` `#1b1840` and `--sea-ink`. The wordmark's Y is `panels/wordmark-y.svg`: `build/icon.svg` cropped to its artwork, whose white outline keeps it readable on the night sky.
 
 Leaving, the welcome sinks below the window edge in `--duration-sink`, then the sidebar slides in (`slide-in`), hidden until then. With Reduce Motion the welcome fades out instead.
 
