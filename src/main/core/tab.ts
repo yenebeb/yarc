@@ -19,6 +19,7 @@ import { acceptRefusedCertificate, openedDespiteCertificate, refusedCertificateO
 import { wireChromeWebStoreTab } from './chrome-web-store'
 import { isMainFrameExternalNav, openExternalLink, trackExternalGestures } from './external-links'
 import { FAVICON_EXT_TO_MIME, FAVICON_MAX } from './favicon-cache'
+import { isAgentTyping } from './page-typing'
 import { perf } from './perf'
 import { childPopupGuard, IGNORE_APP_REGIONS, isActivationInput, popupOptions, USER_ACTIVATION_MS, WEB_SCHEMES, wirePopup } from './popup'
 import type { SiteDecisions } from './site-permissions'
@@ -363,7 +364,10 @@ export class LiveTab {
       this.goingTo = details.url
       this.setPlaying(false)
     })
-    wc.on('before-input-event', (e, input) => this.host.onTabInput(this, e, input))
+    wc.on('before-input-event', (event, input) => {
+      if (isAgentTyping(wc)) return
+      this.host.onTabInput(this, event, input)
+    })
     wc.on('focus', () => this.host.onTabFocus(this))
     wc.on('context-menu', (_e, params) => this.host.showContextMenu(this, params))
     wc.on('found-in-page', (_e, result) => this.host.onFoundInPage(this, result))
@@ -384,6 +388,7 @@ export class LiveTab {
     })
     const externalGestureId = trackExternalGestures(wc)
     wc.on('input-event', (_e, input) => {
+      if (isAgentTyping(wc)) return
       if (input.type === 'mouseUp') this.lastClick = Date.now()
       if (isActivationInput(input)) this.lastActivation = Date.now()
     })
