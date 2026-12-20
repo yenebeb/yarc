@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { appearanceOf } from '../../shared/sea'
-import { useSeaNow } from './sea/Sea'
+import { useSeaNow } from './sea/useSeaNow'
 import { createRoot } from 'react-dom/client'
 import { MAX_PANES, paneIds, placePane, previewRect, sideAt, type Side } from '../../shared/split'
 import { showsPeekingSidebar, TOP_BAR_HEIGHT } from '../../shared/sidebar-geometry'

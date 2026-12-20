@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { BIG_DIPPER, LITTLE_DIPPER, NORTH_STAR, SEA_DRAWN_HEIGHT, seaNow, STAR_STAGGER_SECONDS, STARS, WAVES, wavePath, wavePhase, type Disc, type SeaTime, type SeaView } from '../../../shared/sea'
+import { useMemo, type CSSProperties } from 'react'
+import { BIG_DIPPER, LITTLE_DIPPER, NORTH_STAR, SEA_DRAWN_HEIGHT, STAR_STAGGER_SECONDS, STARS, WAVES, wavePath, wavePhase, type Disc, type SeaTime, type SeaView } from '../../../shared/sea'
 import './sea.css'
 
 const percent = (value: number) => `${value}%`
@@ -8,18 +8,6 @@ const COLOURS = ['sky-1', 'sky-2', 'sky-3', 'sky-4', 'disc', 'glow', 'wave-1', '
 
 const coloursOf = (from: SeaTime, to: SeaTime) =>
   Object.fromEntries(COLOURS.flatMap((colour) => [[`--from-${colour}`, `var(--sea-${from}-${colour})`], [`--to-${colour}`, `var(--sea-${to}-${colour})`]]))
-
-const MINUTE_MS = 60_000
-
-/** The sea of this minute, and whether text on it has to be light. */
-export function useSeaNow(followsSun: boolean, fixedHour?: number): { view: SeaView; dark: boolean } {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const everyMinute = setInterval(() => setNow(new Date()), MINUTE_MS)
-    return () => clearInterval(everyMinute)
-  }, [])
-  return useMemo(() => seaNow(followsSun, fixedHour, now), [followsSun, fixedHour, now])
-}
 
 /** `water` and `sky` tint a space's own sea, which still darkens with the hour; without them it keeps the time of day's colours. */
 export function Sea({ view, moving, water, sky }: { view: SeaView; moving: boolean; water?: string; sky?: string }) {

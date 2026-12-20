@@ -4,7 +4,8 @@ import { commandBarPlace } from '../../shared/command-bar-place'
 import type { AppState, Rect } from '../../shared/types'
 import { activeSpace, cx, dispatch, shortcutLabel } from './api'
 import { Icon } from './icons'
-import { Sea, useSeaNow } from './sea/Sea'
+import { Sea } from './sea/Sea'
+import { useSeaNow } from './sea/useSeaNow'
 import './start-surface.css'
 
 const GOOD_PARTS: { name: string; line: string; shortcut: CommandId; seeIt: Action }[] = [
