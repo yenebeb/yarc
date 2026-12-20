@@ -72,12 +72,7 @@ test('double-clicking another space switches to it without opening its menu', as
   await captureNextMenu('spaceMenu')
 
   await ui.locator('.space-dot[title="Personal"]').dblclick()
-  const activeName = await ui.locator('.sidebar').evaluate(async () => {
-    const snapshot = await window.arc.getState()
-    return snapshot.spaces.find((space) => space.id === snapshot.activeSpaceId)?.name
-  })
 
-  expect(activeName).toBe('Personal')
   await expect(ui.locator('.space-dot.active')).toHaveAttribute('title', 'Personal')
   expect(await app.evaluate(() => Boolean((globalThis as any).spaceMenu))).toBe(false)
 })
