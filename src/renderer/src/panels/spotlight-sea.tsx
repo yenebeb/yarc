@@ -1,6 +1,7 @@
 import { arc } from '../api'
 import { Icon, type IconName } from '../icons'
-import { stillSea } from '../../../shared/sea'
+import { seaAt, stillSea } from '../../../shared/sea'
+import { clockText, FIXED_DAY } from '../../../shared/sun'
 import { Sea } from '../sea/Sea'
 
 const GOOD_PARTS = ['Your data, your terms', 'Split view', 'Canvases']
@@ -49,6 +50,23 @@ export function SeaPicture() {
         <li>A start page waits there</li>
         <li>Edit Space: Background, Sea</li>
       </ol>
+    </div>
+  )
+}
+
+const HOURS_OF_THE_DAY = [13, 18.75, 23.5]
+
+export function SeaClockPicture() {
+  return (
+    <div className="sea-clock-scene">
+      {HOURS_OF_THE_DAY.map((hour) => (
+        <figure key={hour}>
+          <span className="sea-clock-sea">
+            <Sea view={seaAt(hour, FIXED_DAY)} moving />
+          </span>
+          <figcaption>{clockText(hour)}</figcaption>
+        </figure>
+      ))}
     </div>
   )
 }
