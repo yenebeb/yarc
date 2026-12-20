@@ -1,16 +1,28 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { coAuthorLogins, isOutsidePerson } from '../../scripts/thanks.mjs'
+import { coAuthorLogins, isOutsidePerson, oncePerAccount } from '../../scripts/thanks.mjs'
 
 const thanked = (...coAuthors: string[]) => coAuthorLogins(coAuthors).filter((login) => isOutsidePerson(login, 'yenebeb'))
 
 describe('A release thanks the people outside the project who wrote some of it', () => {
   test("a co-author of a merge commit is thanked by the account in GitHub's noreply address", () => {
-    assert.deepEqual(thanked('Ken Kuang <6948184+sykuang@users.noreply.github.com>', 'Old Address <someone@users.noreply.github.com>'), ['sykuang', 'someone'])
+    assert.deepEqual(thanked('Ken Kuang <6948184+sykuang@users.noreply.github.com>'), ['sykuang'])
+  })
+
+  test('a person whose name resembles a tool is still thanked', () => {
+    assert.deepEqual(thanked('Jules Martin <12+jules-smith@users.noreply.github.com>', 'Devin Gemini <34+cursor-fan@users.noreply.github.com>'), ['jules-smith', 'cursor-fan'])
+    assert.equal(isOutsidePerson('jules-smith', 'yenebeb'), true)
+  })
+
+  test('an account named twice is thanked once, in the spelling seen first', () => {
+    assert.deepEqual(oncePerAccount(['sykuang', 'other', 'SyKuang']), ['sykuang', 'other'])
   })
 
   test('a co-author with any other address names no account, so is not thanked', () => {
-    assert.deepEqual(thanked('Ken Kuang <ken@example.com>', 'not an address at all', ''), [])
+    assert.deepEqual(
+      thanked('Ken Kuang <ken@example.com>', 'No Number <someone@users.noreply.github.com>', 'Not A Login <1+some_one*@users.noreply.github.com>', 'not an address at all', ''),
+      []
+    )
   })
 
   test('the repo owner is not thanked, whatever the letter case', () => {

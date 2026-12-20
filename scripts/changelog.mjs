@@ -17,7 +17,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { coAuthorLogins, isOutsidePerson } from './thanks.mjs'
+import { coAuthorLogins, isOutsidePerson, oncePerAccount } from './thanks.mjs'
 import { whatsNewLines } from './whats-new.mjs'
 
 const out = process.argv[2] ?? 'build/changelog.json'
@@ -47,7 +47,7 @@ for (const tag of tags) {
   const released = commits.map(([sha]) => prByCommit.get(sha))
   const coAuthors = coAuthorLogins(commits.flatMap(([, named = '']) => named.split('\x1e'))).filter((login) => isOutsidePerson(login, owner))
   changelog[version] = released.filter(inWhatsNew).flatMap((pr) => whatsNewLines(pr.body) ?? [pr.title.trim()])
-  const contributors = [...new Set([...released.filter((pr) => isContributor(pr.author)).map((pr) => pr.author.login), ...coAuthors])]
+  const contributors = oncePerAccount([...released.filter((pr) => isContributor(pr.author)).map((pr) => pr.author.login), ...coAuthors])
   if (contributors.length) thanks[version] = contributors
   previous = tag
 }
