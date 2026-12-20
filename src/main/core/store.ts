@@ -47,7 +47,8 @@ export const DEFAULT_SETTINGS: Settings = {
   syncReminderHidden: false,
   agentControl: false,
   agentPort: AGENT_DEFAULT_PORT,
-  startSurfaceHidden: false
+  startSurfaceHidden: false,
+  seaFollowsSun: false
 }
 
 export function defaultState(): PersistedState {

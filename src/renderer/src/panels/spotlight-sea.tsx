@@ -1,5 +1,6 @@
 import { arc } from '../api'
 import { Icon, type IconName } from '../icons'
+import { stillSea } from '../../../shared/sea'
 import { Sea } from '../sea/Sea'
 
 const GOOD_PARTS = ['Your data, your terms', 'Split view', 'Canvases']
@@ -26,7 +27,7 @@ export function SeaPicture() {
     <div className="sea-pic-scene">
       <div className="sea-pic-window">
         <span className="sea-pic-sea">
-          <Sea time="sunrise" moving />
+          <Sea view={stillSea('sunrise')} moving />
         </span>
         <nav className="sea-pic-sidebar">
           <b>🌱 Personal</b>

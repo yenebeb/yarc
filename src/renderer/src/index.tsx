@@ -11,7 +11,7 @@ import type { AppState, Rect, SidePanelLayout } from '../../shared/types'
 import { activeSpace, arc, cx, dispatch, displayHost, isMac, showsToolbar, useAppState, useSpaceTheme } from './api'
 import { partitionOf } from './ExtensionBar'
 import { Icon } from './icons'
-import { Sea } from './sea/Sea'
+import { Sea, useSeaNow } from './sea/Sea'
 import { Sidebar } from './Sidebar'
 import { TitleBar } from './title-bar'
 import { PageProblems } from './PageProblems'
@@ -40,7 +40,8 @@ function App() {
   const state = useAppState()
   useUndoKey()
   const space = state ? activeSpace(state) : undefined
-  useSpaceTheme(space, space && appearanceOf(space))
+  const sea = useSeaNow(state?.settings.seaFollowsSun ?? false, state?.seaHour)
+  useSpaceTheme(space, space && appearanceOf(space, sea.dark))
   if (!state || !space) return null
   const s = state.settings
   const hidden = !s.sidebarVisible
@@ -49,7 +50,7 @@ function App() {
 
   return (
     <div className={cx(isMac ? 'mac' : 'win', toolbar && 'with-toolbar', hidden && 'sidebar-hidden', s.sidebarRight && 'sidebar-right', state.fullscreen && 'fullscreen')} style={{ height: '100%' }}>
-      {space.background === 'sea' ? <Sea time="sunrise" moving={state.seaMoving} water={space.color} sky={space.color2} /> : null}
+      {space.background === 'sea' ? <Sea view={sea.view} moving={state.seaMoving} water={space.color} sky={space.color2} /> : null}
       {!hidden && !fullscreenPage ? <Sidebar state={state} /> : null}
       {toolbar && !fullscreenPage ? <Toolbar state={state} /> : null}
       {hidden ? (
