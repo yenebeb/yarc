@@ -36,9 +36,11 @@
 }
 
 .sea-star {
+  --star-size: 2px;
+
   position: absolute;
-  width: 2px;
-  height: 2px;
+  width: var(--star-size);
+  height: var(--star-size);
   border-radius: var(--radius-pill);
   background: var(--sea-star);
   opacity: var(--star-opacity);
@@ -46,19 +48,19 @@
 }
 
 .sea-star.big-dipper {
-  width: 4px;
-  height: 4px;
+  --star-size: 4px;
 }
 
 .sea-star.little-dipper {
-  width: 3px;
-  height: 3px;
+  --star-size: 3px;
 }
 
 .sea-north-star {
+  --star-size: 24px;
+
   position: absolute;
-  width: 24px;
-  height: 24px;
+  width: var(--star-size);
+  height: var(--star-size);
   display: grid;
   translate: -50% -50%;
   fill: var(--sea-star);
@@ -89,11 +91,6 @@
   animation: sea-drift linear infinite;
   will-change: transform;
 }
-
-.sea-wave:nth-of-type(1) { fill: var(--sea-wave-1); }
-.sea-wave:nth-of-type(2) { fill: var(--sea-wave-2); }
-.sea-wave:nth-of-type(3) { fill: var(--sea-wave-3); }
-.sea-wave:nth-of-type(4) { fill: var(--sea-wave-4); }
 
 .sea:not([data-moving]) :is(.sea-wave, .sea-star) {
   animation-play-state: paused;

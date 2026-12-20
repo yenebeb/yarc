@@ -35,7 +35,7 @@ export function Sea({ view, moving, water, sky }: { view: SeaView; moving: boole
         <svg
           key={index}
           className="sea-wave"
-          style={{ top: percent(wave.top), height: percent((wave.depth / SEA_DRAWN_HEIGHT) * 100), animationDuration: `${wave.periodSeconds}s`, animationDelay: phases[index] }}
+          style={{ fill: `var(--sea-wave-${index + 1})`, top: percent(wave.top), height: percent((wave.depth / SEA_DRAWN_HEIGHT) * 100), animationDuration: `${wave.periodSeconds}s`, animationDelay: phases[index] }}
           viewBox={`0 0 2560 ${wave.depth}`}
           preserveAspectRatio="none"
         >
@@ -57,7 +57,6 @@ const fromNorthStar = ([x, y]: [number, number]) => ({ left: `calc(${NORTH_STAR[
 function Constellations() {
   return (
     <>
-      {/* In a span: the waves are told apart as the sea's first to fourth svg. */}
       <span className="sea-north-star" style={{ left: percent(NORTH_STAR[0]), top: percent(NORTH_STAR[1]) }}>
         <svg viewBox="0 0 24 24">
           <path d={FOUR_POINTS} />

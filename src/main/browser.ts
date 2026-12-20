@@ -149,6 +149,7 @@ export class Browser implements TabHost {
   private reportedLost: WindowSession | undefined
   readonly live = new Map<ID, LiveTab>()
   private readonly sleeping = new Map<ID, SleepingSnapshot>()
+  readonly seaHour = process.env.YARC_TEST ? Number(process.env.YARC_SEA_HOUR ?? STILL_HOUR) : undefined
   readonly canvases = new Canvases(this)
   readonly devtools = new DockedDevtools(
     (tab) => this.inWin(this.winOf(tab), () => this.relayout()),
@@ -694,8 +695,6 @@ export class Browser implements TabHost {
     if (mode.kind === 'onboarding') return 'waiting'
     return Date.now() < this.sidebarArrivesUntil ? 'arriving' : undefined
   }
-
-  readonly seaHour = process.env.YARC_TEST ? Number(process.env.YARC_SEA_HOUR ?? STILL_HOUR) : undefined
 
   private seaIsDark(): boolean {
     return seaNow(this.state.settings.seaFollowsSun, this.seaHour).dark
