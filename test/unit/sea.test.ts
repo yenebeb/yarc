@@ -16,9 +16,14 @@ test("Amsterdam's sun rises late and sets early in December, and the other way r
   near(summer.sunset, '22:00')
 })
 
+test('Tonga, a day ahead of the islands beside it, gets its own sunrise and sunset', () => {
+  const summer = sunDay(new Date(2026, 11, 20), placeOfZone('Pacific/Tongatapu')!, 13 * 60)
+  near(summer.sunrise, '05:57')
+  near(summer.sunset, '19:16')
+})
+
 test('where the sun stays away or stays up, the day still has a dawn, a day and a dusk', () => {
-  const tromso = placeOfZone('Europe/Oslo')!
-  const farNorth: [number, number] = [78.2, tromso[1]]
+  const farNorth: [number, number] = [78.2, placeOfZone('Europe/Oslo')![1]]
   assert.deepEqual(sunDay(new Date(2026, 11, 20), farNorth, 60), { sunrise: 9.5, sunset: 14.5 })
   assert.deepEqual(sunDay(new Date(2026, 5, 21), farNorth, 120), { sunrise: 2, sunset: 22 })
 })
