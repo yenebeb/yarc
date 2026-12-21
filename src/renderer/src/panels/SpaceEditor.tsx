@@ -47,7 +47,8 @@ export function SpaceEditor({ state, close, spaceId }: { state: AppState; close:
   const [color2, setColor2] = useState(space?.color2 ?? '')
   const [appearance, setAppearance] = useState<Appearance>(space?.appearance ?? '')
   const [background, setBackground] = useState<Background>(space?.background ?? '')
-  const [followsSun, setFollowsSun] = useState(state.settings.seaFollowsSun)
+  const [followedSunAtOpen] = useState(state.settings.seaFollowsSun)
+  const [followsSun, setFollowsSun] = useState(followedSunAtOpen)
   const [profileId, setProfileId] = useState<string>(space?.profileId ?? 'new')
   const [profileName, setProfileName] = useState('')
   const [agentAccess, setAgentAccess] = useState<AgentAccess | '' | undefined>()
@@ -73,7 +74,7 @@ export function SpaceEditor({ state, close, spaceId }: { state: AppState; close:
     const n = name.trim() || space?.name || fallbackName
     const c = HEX.test(color) ? color : (space?.color ?? SPACE_COLORS[0])
     const c2 = HEX.test(color2) ? color2 : ''
-    if (followsSun !== state.settings.seaFollowsSun) dispatch({ type: 'settings', patch: { seaFollowsSun: followsSun } })
+    if (followsSun !== followedSunAtOpen) dispatch({ type: 'settings', patch: { seaFollowsSun: followsSun } })
     if (space) {
       dispatch({ type: 'updateSpace', id: space.id, name: n, emoji, color: c, color2: c2, appearance, background, profileId: profileChanged ? profileId : undefined, agentAccess })
     } else {
@@ -298,7 +299,10 @@ function sunLine(followsSun: boolean): string {
   if (!placeOfZone(zone)) return `YARC doesn't know where the time zone ${zone} is, so ${fixed}.`
   if (!followsSun) return `Off: ${fixed}. Turn on to use the real times for your time zone, ${zone}.`
   const today = dayOf(new Date(), true, zone)
-  return `Today the sun rises at ${clockText(today.sunrise)} and sets at ${clockText(today.sunset)}. Worked out on this computer from its time zone, ${zone}. Nothing is sent anywhere.`
+  const times = today.held
+    ? `The day where you are is very long or very short now, so the sea keeps a sunrise at ${clockText(today.sunrise)} and a sunset at ${clockText(today.sunset)}`
+    : `Today the sun rises at ${clockText(today.sunrise)} and sets at ${clockText(today.sunset)}`
+  return `${times}. Worked out on this computer from its time zone, ${zone}. Nothing is sent anywhere.`
 }
 
 function ColorRow({ label, value, onChange }: { label: string; value: string; onChange: (hex: string) => void }) {

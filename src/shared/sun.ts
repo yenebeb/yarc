@@ -4,6 +4,8 @@ import { placeOfZone, type Place } from './zone-places.ts'
 export interface SunDay {
   sunrise: number
   sunset: number
+  /** The real times fell outside the hours the sea keeps, as where the sun stays up or away. */
+  held?: boolean
 }
 
 export const FIXED_DAY: SunDay = { sunrise: 7, sunset: 19 }
@@ -25,7 +27,10 @@ export function sunDay(date: Date, [latitude, longitude]: Place, minutesAheadOfU
   const cosineOfHalfDay = (Math.sin(SUN_EDGE_DEGREES * RADIANS) - Math.sin(latitude * RADIANS) * Math.sin(declination)) / (Math.cos(latitude * RADIANS) * Math.cos(declination))
   const halfDayHours = Math.acos(clamp(cosineOfHalfDay, -1, 1)) / RADIANS / 15
   const noon = inDay(12 - longitude / 15 - sunAheadOfClockMinutes / 60 + minutesAheadOfUtc / 60)
-  return { sunrise: clamp(noon - halfDayHours, 2, 9.5), sunset: clamp(noon + halfDayHours, 14.5, 22) }
+  const sunrise = clamp(noon - halfDayHours, 2, 9.5)
+  const sunset = clamp(noon + halfDayHours, 14.5, 22)
+  const held = sunrise !== noon - halfDayHours || sunset !== noon + halfDayHours
+  return held ? { sunrise, sunset, held } : { sunrise, sunset }
 }
 
 export const zoneOfThisComputer = () => Intl.DateTimeFormat().resolvedOptions().timeZone

@@ -704,13 +704,13 @@ export class Browser implements TabHost {
     return appearanceOf(this.space, this.seaIsDark())
   }
 
-  /** The window's own buttons are drawn for an appearance, so each is laid out again when the sea turns. */
+  /** The window's own buttons are drawn for an appearance. */
   private followTheSea(): void {
     let wasDark = this.seaIsDark()
     setInterval(() => {
       if (this.seaIsDark() === wasDark) return
       wasDark = !wasDark
-      for (const window of this.wins) this.inWin(window, () => this.layout())
+      for (const window of this.wins) this.inWin(window, () => window.main.setAppearance(this.appearance()))
     }, SEA_CHECK_EVERY).unref()
   }
 
