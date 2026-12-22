@@ -1,0 +1,64 @@
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One idea per discussion, and search first: if it's already here, upvote it and add your case in a comment. Votes decide what gets built next.
+
+        Something broken? That's a [bug report](https://github.com/yenebeb/yarc/issues/new?template=bug.yml), not an idea.
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like YARC to do?
+      description: Describe it as you'd use it. A sketch or screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why?
+      description: What are you trying to get done? How do you work around it today?
+    validations:
+      required: true
+  - type: textarea
+    id: arc
+    attributes:
+      label: How did Arc do it?
+      description: If Arc had this, describe how it worked (shortcuts, where it lived in the UI). Skip if it's new.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Sidebar, tabs and folders
+        - Spaces and profiles
+        - Command bar and shortcuts
+        - Split view, Little Window and Peek
+        - Bends
+        - Extensions
+        - Ad blocking and privacy
+        - Import and sync
+        - Downloads, history and archive
+        - Look and design
+        - Speed and memory
+        - Website compatibility
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Every platform
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Building it
+      options:
+        - label: I'd like to build this myself
