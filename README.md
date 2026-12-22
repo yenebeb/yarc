@@ -229,11 +229,18 @@ Contributing with an AI assistant is welcome on the same terms. You answer for w
 
 ## Contributing
 
-YARC is one person's spare-time project, so help counts. Ways to help, smallest first:
+YARC is one person's spare-time project, so every hand on deck counts. Pick where to come aboard:
 
-- **Report a bug:** [open a bug report](https://github.com/yenebeb/yarc/issues/new?template=bug.yml).
-- **Ask for something:** missing a thing from Arc, or have an idea? [Post it in Ideas](https://github.com/yenebeb/yarc/discussions/new?category=ideas), or upvote it if it's already there: votes decide what gets built next. An idea that's going to be built becomes an issue.
-- **Ask a question, or show what you made:** [Q&A](https://github.com/yenebeb/yarc/discussions/categories/q-a) for how to do something, [Show and tell](https://github.com/yenebeb/yarc/discussions/categories/show-and-tell) for your Bends and setups.
+| | You want to… | Go to |
+|:-:|---|---|
+| 🛟 | **Report a leak:** something is broken | [Bug report](https://github.com/yenebeb/yarc/issues/new?template=bug.yml) |
+| 🧭 | **Chart a course:** a feature you miss from Arc, or a new idea | [Ideas](https://github.com/yenebeb/yarc/discussions/categories/ideas) |
+| ⚓ | **Ask in the harbour:** how do I…? | [Q&A](https://github.com/yenebeb/yarc/discussions/categories/q-a) |
+| 💎 | **Show your treasure:** Bends, setups, tools you made | [Show and tell](https://github.com/yenebeb/yarc/discussions/categories/show-and-tell) |
+| 🌊 | **Talk on deck:** anything else | [General](https://github.com/yenebeb/yarc/discussions/categories/general) |
+
+Upvotes in Ideas are the stars YARC steers by: the ideas with the most are built first, and one that's going to be built becomes an issue.
+
 - **Correct the notes:** [docs/arc-reference.md](docs/arc-reference.md) collects what we know about how Arc behaves. If it's wrong, say so.
 - **Send a pull request.** For anything bigger than a fix, post it in [Ideas](https://github.com/yenebeb/yarc/discussions/categories/ideas) first so the work isn't wasted.
 
