@@ -13,6 +13,22 @@ const SWIPE_MIN_HORIZONTAL_RATIO = 1.5
 const SWIPE_GESTURE_GAP_MS = 400
 const SWIPE_DISTANCE = 120
 const SWIPE_COOLDOWN_MS = 500
+const SIDEBAR_DRAG_TYPE = 'application/x-arc-item'
+
+function isSidebarDrag(event: DragEvent): boolean {
+  return Array.from(event.dataTransfer.types).includes(SIDEBAR_DRAG_TYPE)
+}
+
+function acceptMoveDrag(event: DragEvent): void {
+  event.preventDefault()
+  event.dataTransfer.dropEffect = 'move'
+}
+
+function leftUpperDrop(event: DragEvent): boolean {
+  const next = event.relatedTarget
+  const element = next instanceof Element ? next : next instanceof Node ? next.parentElement : null
+  return !element?.closest('[data-upper-drop]')
+}
 
 export const Sidebar = memo(function Sidebar({ state, floating }: { state: AppState; floating?: boolean }) {
   const space = activeSpace(state)
@@ -21,6 +37,7 @@ export const Sidebar = memo(function Sidebar({ state, floating }: { state: AppSt
   const [hint, setHint] = useState<DropHint>()
   const [dragging, setDragging] = useState(false)
   const [dragId, setDragId] = useState<ID>()
+  const [favRevealed, setFavRevealed] = useState(false)
   const swipe = useRef({ distance: 0, at: 0 })
   const newTabRow = useRef<HTMLDivElement>(null)
 
@@ -33,6 +50,13 @@ export const Sidebar = memo(function Sidebar({ state, floating }: { state: AppSt
   const ctx: Ctx = { state, space, edit, setEdit, hint, setHint, dragging, dragTab }
   const favorites = profile?.favorites ?? []
   const right = state.settings.sidebarRight && !floating
+  const canDropFavorite = favorites.length === 0 && (!dragId || !!dragTab)
+  const canDropEmptyPin = space.pinned.length === 0
+  const favDropActive = Boolean(canDropFavorite && hint && 'section' in hint && hint.section === 'favorites')
+  const pinDropActive = Boolean(canDropEmptyPin && hint && 'section' in hint && hint.section === 'pinned')
+  const upperActive = favDropActive || pinDropActive
+  const favSlotOpen = canDropFavorite && upperActive && (favDropActive || favRevealed)
+  const pinSlotOpen = canDropEmptyPin && upperActive
 
   const switchSpaceOnSwipe = (event: React.WheelEvent) => {
     if (Math.abs(event.deltaX) < Math.abs(event.deltaY) * SWIPE_MIN_HORIZONTAL_RATIO) return
@@ -47,14 +71,106 @@ export const Sidebar = memo(function Sidebar({ state, floating }: { state: AppSt
     }
   }
 
+  const setSectionHint = useCallback((section: 'favorites' | 'pinned') => {
+    setHint((current) => (current && 'section' in current && current.section === section ? current : { section }))
+  }, [])
+
+  const clearUpperDrop = useCallback(() => {
+    setFavRevealed(false)
+    setHint((current) => (current && 'section' in current && (current.section === 'favorites' || current.section === 'pinned') ? undefined : current))
+  }, [])
+
   const onDrop = useCallback((event: DragEvent, to: DropTarget) => {
     event.preventDefault()
     event.stopPropagation()
     const id = readDrag(event)
     setHint(undefined)
     setDragging(false)
+    setDragId(undefined)
+    setFavRevealed(false)
     if (id) dispatch({ type: 'move', id, to })
   }, [])
+
+  const favoritesDropHandlers = (enabled: boolean) => ({
+    onDragEnter: (event: DragEvent) => {
+      if (!enabled || !isSidebarDrag(event)) return
+      acceptMoveDrag(event)
+      event.stopPropagation()
+      setFavRevealed(true)
+      setSectionHint('favorites')
+    },
+    onDragOver: (event: DragEvent) => {
+      if (!enabled || !isSidebarDrag(event)) return
+      acceptMoveDrag(event)
+      event.stopPropagation()
+      setFavRevealed(true)
+      setSectionHint('favorites')
+    },
+    onDragLeave: (event: DragEvent) => {
+      if (enabled && leftUpperDrop(event)) clearUpperDrop()
+    },
+    onDrop: (event: DragEvent) => {
+      if (enabled && isSidebarDrag(event)) onDrop(event, { section: 'favorites', index: 0 })
+    }
+  })
+
+  const pinDropHandlers = (enabled: boolean) => ({
+    onDragEnter: (event: DragEvent) => {
+      if (!enabled || !isSidebarDrag(event)) return
+      acceptMoveDrag(event)
+      event.stopPropagation()
+      if (!upperActive) setFavRevealed(false)
+      setSectionHint('pinned')
+    },
+    onDragOver: (event: DragEvent) => {
+      if (!enabled || !isSidebarDrag(event)) return
+      acceptMoveDrag(event)
+      event.stopPropagation()
+      setSectionHint('pinned')
+    },
+    onDragLeave: (event: DragEvent) => {
+      if (enabled && leftUpperDrop(event)) clearUpperDrop()
+    },
+    onDrop: (event: DragEvent) => {
+      if (enabled && isSidebarDrag(event)) onDrop(event, { section: 'pinned', index: 0 })
+    }
+  })
+
+  const clearButton =
+    space.today.length > 0 ? (
+      <button
+        className={cx(state.clearTodayArmed && 'armed')}
+        onKeyDown={(event) => {
+          if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
+        }}
+        onClick={(event) => {
+          if (event.detail > 1) return
+          dispatch({ type: 'clearToday' })
+        }}
+        title={withShortcut(state.clearTodayArmed ? 'Clear remaining unpinned tabs' : 'Clear unpinned tabs not in use', 'clearToday')}
+      >
+        {state.clearTodayArmed ? '↓ Clear all' : '↓ Clear'}
+      </button>
+    ) : null
+
+  const spaceNameRow = (
+    <div
+      className="space-name"
+      data-upper-drop={canDropFavorite ? '' : undefined}
+      onContextMenu={openMenu({ type: 'spaceMenu', id: space.id })}
+      {...favoritesDropHandlers(canDropFavorite)}
+    >
+      {space.emoji ? <span>{space.emoji}</span> : null}
+      {space.name}
+    </div>
+  )
+
+  const dividerRow = (
+    <div className="divider">
+      <hr />
+      {clearButton}
+    </div>
+  )
 
   return (
     <div
@@ -75,6 +191,7 @@ export const Sidebar = memo(function Sidebar({ state, floating }: { state: AppSt
         // Fires however the drag ends, even with Escape or outside the window.
         setDragging(false)
         setDragId(undefined)
+        setFavRevealed(false)
         setHint(undefined)
         dispatch({ type: 'tabDrag' })
       }}
@@ -86,6 +203,16 @@ export const Sidebar = memo(function Sidebar({ state, floating }: { state: AppSt
           <AddressField state={state} />
         </>
       )}
+
+      {canDropFavorite ? (
+        <div className="favorites-drop-zone" data-upper-drop="" {...favoritesDropHandlers(true)}>
+          <div className={cx('drop-slot favorites-drop-slot', favSlotOpen && 'open', favDropActive && 'active')} aria-hidden={!favSlotOpen}>
+            <div className="drop-slot-inner">
+              <div className="drop-slot-box">Drop to add to Favorites</div>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {favorites.length > 0 ? (
         <div className="favorites" onDragOver={(event) => event.preventDefault()} onDrop={(event) => onDrop(event, { section: 'favorites', index: favorites.length })}>
@@ -102,58 +229,31 @@ export const Sidebar = memo(function Sidebar({ state, floating }: { state: AppSt
             />
           ))}
         </div>
-      ) : dragging ? (
-        <div
-          className={cx('favorites-drop', hint && 'section' in hint && hint.section === 'favorites' && 'drop-into')}
-          onDragOver={(event) => {
-            event.preventDefault()
-            setHint({ section: 'favorites' })
-          }}
-          onDrop={(event) => onDrop(event, { section: 'favorites', index: 0 })}
-        >
-          Drop to add to Favorites
-        </div>
       ) : null}
 
       <div className="scroll">
-        <div className="space-name" onContextMenu={openMenu({ type: 'spaceMenu', id: space.id })}>
-          {space.emoji ? <span>{space.emoji}</span> : null}
-          {space.name}
-        </div>
-
-        <div
-          onDragOver={(event) => {
-            if (space.pinned.length === 0) {
-              event.preventDefault()
-              setHint({ section: 'pinned' })
-            }
-          }}
-          onDrop={(event) => onDrop(event, { section: 'pinned', index: space.pinned.length })}
-        >
-          {space.pinned.length === 0 && dragging ? (
-            <div className={cx('row empty-hint', hint && 'section' in hint && hint.section === 'pinned' && 'drop-into')}>Drop here to pin</div>
-          ) : null}
-          <PinnedList nodes={space.pinned} ctx={ctx} onDrop={onDrop} />
-        </div>
-
-        <div className="divider">
-          <hr />
-          {space.today.length > 0 ? (
-            <button
-              className={cx(state.clearTodayArmed && 'armed')}
-              onKeyDown={(event) => {
-                if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
-              }}
-              onClick={(event) => {
-                if (event.detail > 1) return
-                dispatch({ type: 'clearToday' })
-              }}
-              title={withShortcut(state.clearTodayArmed ? 'Clear remaining unpinned tabs' : 'Clear unpinned tabs not in use', 'clearToday')}
-            >
-              {state.clearTodayArmed ? '↓ Clear all' : '↓ Clear'}
-            </button>
-          ) : null}
-        </div>
+        {canDropEmptyPin ? (
+          <div className="pin-band empty-pin">
+            {canDropFavorite ? spaceNameRow : null}
+            <div className="pin-drop-zone" data-upper-drop="" {...pinDropHandlers(true)}>
+              {canDropFavorite ? null : spaceNameRow}
+              <div className={cx('drop-slot pin-drop-slot', pinSlotOpen && 'open', pinDropActive && 'active')} aria-hidden={!pinSlotOpen}>
+                <div className="drop-slot-inner">
+                  <div className="drop-slot-box">Drop to pin</div>
+                </div>
+              </div>
+              {dividerRow}
+            </div>
+          </div>
+        ) : (
+          <div className="pin-band">
+            {spaceNameRow}
+            <div>
+              <PinnedList nodes={space.pinned} ctx={ctx} onDrop={onDrop} />
+            </div>
+            {dividerRow}
+          </div>
+        )}
 
         <div ref={newTabRow} className={cx('row newtab', state.newTabOpen && 'active')} onClick={() => dispatch({ type: 'overlay', mode: { kind: 'command', target: 'tab' } })}>
           <Icon name="plus" size={15} />
