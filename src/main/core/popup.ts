@@ -3,6 +3,7 @@ import { commandForInput, type Shortcuts } from '../../shared/keymap'
 import { hostOf, originOf } from '../../shared/url'
 import { isMainFrameExternalNav, openExternalLink, trackExternalGestures } from './external-links'
 import type { SiteDecisions } from './site-permissions'
+import { reloadRedirectsAcrossIdentity } from './useragent'
 
 export const WEB_SCHEMES = /^(https?|file|about|data|blob|chrome-extension|view-source|devtools|chrome):/i
 /** Sites mark drag regions for their own desktop apps (Linear covers its whole page); Electron would apply them to our window, swallowing clicks. */
@@ -22,6 +23,7 @@ export function isActivationInput(input: Pick<Input, 'type'>): boolean {
 }
 
 export interface PopupWiringOptions {
+  rendererOpened?: boolean
   allowUrl?: (url: string) => boolean
   allowChildPopup?: (url: string, context: { userActivated: boolean; fromUrl: string }) => boolean
   onCandidateUrl?: (url: string, isMainFrame: boolean) => boolean
@@ -177,6 +179,9 @@ export function wirePopup(win: BrowserWindow, session: Session, options?: PopupW
     })
   }
 
+  // Wired after allowUrl/onCandidateUrl guards so blocked redirects stay prevented.
+  reloadRedirectsAcrossIdentity(wc, Boolean(options?.rendererOpened))
+
   wc.setWindowOpenHandler(({ url }) => {
     if (options?.onCandidateUrl?.(url, true)) return { action: 'deny' }
     if (!urlAllowed(url)) {
@@ -190,7 +195,7 @@ export function wirePopup(win: BrowserWindow, session: Session, options?: PopupW
   })
   wc.on('did-create-window', (child) => {
     options?.onChildCreated?.(child)
-    if (!child.isDestroyed()) wirePopup(child, session, options)
+    if (!child.isDestroyed()) wirePopup(child, session, { ...options, rendererOpened: true })
   })
   show()
 }

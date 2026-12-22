@@ -1,33 +1,99 @@
-/** Keep Electron by default. Google can reject a bare Chrome UA without Chrome's client hints. */
+import type { WebContents } from 'electron'
+
+/** Reduced Chrome UA: sites and bot checks reject "Electron/", and AI Studio rejects unrecognized tokens like "YARC" too. */
 export function browserUserAgent(fallback: string): string {
-  return fallback.replace(/\(KHTML, like Gecko\) .*?Chrome\//, '(KHTML, like Gecko) Chrome/')
+  return fallback
+    .replace(/\(KHTML, like Gecko\) .*?Chrome\/(\d+)\.\S+/, '(KHTML, like Gecko) Chrome/$1.0.0.0')
+    .replace(/ Electron\/\S+/, '')
 }
 
-export const yarcAgent = (ua: string) => ua.replace(/ Electron\/\S+/, ' YARC')
+export const yarcAgent = (ua: string) => (ua.includes(' YARC ') ? ua : ua.replace(/(Chrome\/\S+)/, '$1 YARC'))
 
-/** Google serves its embedded sign-in page to Electron. A new tab can name the browser and keep Chromium's version. */
+/** Google's sign-in rejects a bare Chrome UA without Chrome's platform layer, and accepts an extra product token. */
+const GOOGLE_SIGNIN_ORIGINS = new Set(['https://accounts.google.com', 'https://accounts.youtube.com'])
+
 export function googleSignInAgent(url: string, ua: string): string | undefined {
   const target = URL.parse(url)
-  return target?.protocol === 'https:' && target.origin === 'https://accounts.google.com' ? yarcAgent(ua) : undefined
+  return target?.protocol === 'https:' && GOOGLE_SIGNIN_ORIGINS.has(target.origin) ? yarcAgent(ua) : undefined
 }
 
-/** Teams reads "Electron/" as its own desktop app: meeting links redirect to a path only the app serves. */
-const TEAMS_HOSTS = ['teams.microsoft.com', 'teams.live.com', 'teams.cloud.microsoft']
-/** eBay's bot check refuses search to a browser whose UA says Electron or that sends no client hints. */
+/** eBay's bot check refuses search when Electron omits Chrome's client hints on main-frame navigations. */
 const EBAY_DOMAINS = ['ebay.com', 'ebay.ca', 'ebay.co.uk', 'ebay.com.au', 'ebay.de', 'ebay.fr', 'ebay.it', 'ebay.es', 'ebay.nl', 'ebay.be', 'ebay.at', 'ebay.ch', 'ebay.ie', 'ebay.pl']
 
-export const CHROME_IDENTITY_URLS = [...TEAMS_HOSTS.map((host) => `*://${host}/*`), ...EBAY_DOMAINS.flatMap((domain) => [`*://${domain}/*`, `*://*.${domain}/*`])]
+const GOOGLE_SIGNIN_URLS = [...GOOGLE_SIGNIN_ORIGINS].map((origin) => `${origin}/*`)
+const CLIENT_HINT_URLS = EBAY_DOMAINS.flatMap((domain) => [`*://${domain}/*`, `*://*.${domain}/*`])
+export const IDENTITY_URLS = [...GOOGLE_SIGNIN_URLS, ...CLIENT_HINT_URLS]
 
-function wantsChromeIdentity(url: string): boolean {
+function wantsClientHints(url: string): boolean {
   const host = URL.parse(url)?.hostname
   if (!host) return false
-  return TEAMS_HOSTS.includes(host) || EBAY_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`))
+  return EBAY_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`))
 }
 
-export function userAgentFor(url: string, ua: string, requestAgent?: string): string {
-  if (wantsChromeIdentity(url)) return ua.replace(/ Electron\/\S+/, '')
-  // A header extension must leave the sign-in page's identity intact on redirects and cross-origin resources.
-  return requestAgent && requestAgent === yarcAgent(ua) ? requestAgent : ua
+export function userAgentFor(url: string, ua: string): string {
+  return googleSignInAgent(url, ua) ?? ua
+}
+
+/** A page's own requests (API calls, reCAPTCHA, embedded sign-in fetches) keep the page's UA; only a page load follows its URL. */
+export function requestAgentFor(url: string, ua: string, requestAgent: string | undefined, mainFrame: boolean): string {
+  if (mainFrame || !requestAgent) return userAgentFor(url, ua)
+  return requestAgent
+}
+
+const rendererOpenedWindows = new WeakSet<WebContents>()
+const pendingInitialLoads = new WeakMap<WebContents, NodeJS.Immediate>()
+const postRedirects = new WeakMap<WebContents, string>()
+
+function loadWithIdentity(wc: WebContents, url: string, ua: string): void {
+  markIdentityOverridden(wc)
+  void wc.loadURL(url, { userAgent: ua }).catch(() => {})
+}
+
+/** Once loadURL has run on a webContents, Chromium honours setUserAgent on later navigations without a reload. */
+export function markIdentityOverridden(wc: WebContents): void {
+  const pending = pendingInitialLoads.get(wc)
+  if (pending) {
+    clearImmediate(pending)
+    pendingInitialLoads.delete(wc)
+  }
+  rendererOpenedWindows.delete(wc)
+}
+
+/** Remember a 307/308 non-GET redirect so will-redirect leaves its POST body intact instead of reloading as GET. */
+export function preservePostRedirect(wc: WebContents, url: string): void {
+  postRedirects.set(wc, url)
+}
+
+/** Chromium ignores setUserAgent on renderer-opened windows until loadURL marks them; reload only GET navigations so form POSTs keep their body. */
+export function overrideRendererOpenedGet(wc: WebContents, url: string, fallback: string, method: string): void {
+  if (method !== 'GET' || !rendererOpenedWindows.has(wc) || pendingInitialLoads.has(wc)) return
+  const ua = userAgentFor(url, fallback)
+  if (ua === fallback) return
+  pendingInitialLoads.set(
+    wc,
+    setImmediate(() => {
+      pendingInitialLoads.delete(wc)
+      if (rendererOpenedWindows.has(wc) && !wc.isDestroyed()) loadWithIdentity(wc, url, ua)
+    })
+  )
+}
+
+/** Chromium crashes if the UA changes during a redirect, and ignores setUserAgent on renderer-opened windows until loadURL marks them. */
+export function reloadRedirectsAcrossIdentity(wc: WebContents, forceInitialOverride = false): void {
+  if (forceInitialOverride) rendererOpenedWindows.add(wc)
+  wc.on('will-redirect', (redirect) => {
+    if (!redirect.isMainFrame || redirect.defaultPrevented) return
+    if (postRedirects.get(wc) === redirect.url) {
+      postRedirects.delete(wc)
+      return
+    }
+    const fallback = wc.session.getUserAgent()
+    const ua = userAgentFor(redirect.url, fallback)
+    const needsInitial = rendererOpenedWindows.has(wc) && ua !== fallback
+    if (wc.getUserAgent() === ua && !needsInitial) return
+    redirect.preventDefault()
+    loadWithIdentity(wc, redirect.url, ua)
+  })
 }
 
 const GREASE_CHARACTERS = [' ', '(', ':', '-', '.', '/', ')', ';', '=', '?', '_']
@@ -41,8 +107,8 @@ export function chromeBrands(major: number): string {
   return major % 2 === 0 ? `${grease}, ${chromium}` : `${chromium}, ${grease}`
 }
 
-/** Supply Chrome's client hints only on sites that require its identity. */
+/** Supply Chromium's client hints only on sites that require them on main-frame navigations. */
 export function clientHintsFor(url: string, chromeVersion: string, platform: string): Record<string, string> {
-  if (!wantsChromeIdentity(url)) return {}
+  if (!wantsClientHints(url)) return {}
   return { 'sec-ch-ua': chromeBrands(Number.parseInt(chromeVersion, 10)), 'sec-ch-ua-mobile': '?0', 'sec-ch-ua-platform': `"${PLATFORM_NAMES[platform] ?? platform}"` }
 }
