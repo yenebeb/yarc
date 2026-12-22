@@ -1,10 +1,10 @@
-// Draws the picture a link to YARC shows when shared (1280x640), with Electron's own Chromium:
+// Draws the picture a link to the repository shows when shared (1280x640), with Electron's own Chromium:
 //
 //   pnpm exec electron scripts/social-preview.mjs
 //
-// Writes docs/site/social-preview.png: the website's og:image, and the file to upload by hand under
-// GitHub's Settings > General > Social preview (GitHub has no API for it). Run it after the icon or
-// docs/screenshots/split-view.png changes, and commit the result.
+// Writes docs/screenshots/social-preview.png, the file to upload by hand under GitHub's
+// Settings > General > Social preview (GitHub has no API for it). The website shares yarc.app's own
+// picture. Run it after the icon or docs/screenshots/split-view.png changes, and commit the result.
 import { app, BrowserWindow } from 'electron'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -13,7 +13,7 @@ import { pathToFileURL } from 'node:url'
 
 const root = join(import.meta.dirname, '..')
 const size = { width: 1280, height: 640 }
-const icon = readFileSync(join(root, 'build/icon.svg'), 'utf8').replace(/<!--[\s\S]*?-->/g, '')
+const icon = readFileSync(join(root, 'build/icon.svg'), 'utf8')
 const screenshot = pathToFileURL(join(root, 'docs/screenshots/split-view.png')).href
 const stars = [[610, 44, 1.6], [560, 250, 1.2], [470, 70, 1.3], [330, 40, 1.2], [1180, 30, 1.5], [900, 26, 1.2], [760, 40, 1.4], [596, 380, 1.2]]
 
@@ -57,7 +57,7 @@ app.whenReady().then(async () => {
   await new Promise((resolve) => setTimeout(resolve, 200)) // let the frame paint
   let image = await win.webContents.capturePage({ x: 0, y: 0, ...size })
   if (image.getSize().width !== size.width) image = image.resize({ ...size, quality: 'best' })
-  const out = join(root, 'docs/site/social-preview.png')
+  const out = join(root, 'docs/screenshots/social-preview.png')
   writeFileSync(out, image.toPNG())
   console.log(out)
 }).then(() => app.quit()).catch((error) => {
