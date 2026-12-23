@@ -6,6 +6,7 @@ import { externalSchemeAllowed } from './external-link-info'
 import { History } from './history'
 import { bendPages } from './page-bends'
 import { PermissionQueue, type MediaType } from './permission-queue'
+import { runEvery } from './run-every'
 import { SessionCookies, type Cipher } from './session-cookies'
 import { SiteDecisions } from './site-permissions'
 import { swipeToNavigate } from './swipe-nav'
@@ -237,7 +238,7 @@ export class Profiles {
   }
 
   closeAll(): void {
-    for (const history of this.histories.values()) history.close()
+    runEvery([...this.histories.values()].map((history) => () => history.close()))
     for (const kept of this.sessionCookies.values()) kept.save()
   }
 
