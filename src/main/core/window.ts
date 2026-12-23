@@ -171,7 +171,12 @@ export class MainWindow {
   show(slots: ViewSlot[]): void {
     const next = slots.map((s) => s.view)
     const changed = next.length !== this.shown.length || next.some((view, index) => view !== this.shown[index])
-    for (const v of this.shown) if (!next.includes(v)) this.win.contentView.removeChildView(v)
+    for (const v of this.shown) {
+      if (!next.includes(v)) {
+        this.stopPointerIn(v)
+        this.win.contentView.removeChildView(v)
+      }
+    }
     for (const s of slots) {
       const added = !this.shown.includes(s.view)
       if (added) this.win.contentView.addChildView(s.view)
@@ -238,10 +243,22 @@ export class MainWindow {
     walk(this.win.contentView.children, () => ({ x: 0, y: 0 }))
   }
 
+  private stopPointerIn(view: View): void {
+    if (view instanceof WebContentsView) {
+      const stop = this.pointerStops.get(view.webContents)
+      if (stop) {
+        stop()
+        this.pointerStops.delete(view.webContents)
+      }
+    }
+    for (const child of view.children) this.stopPointerIn(child)
+  }
+
   detach(view: View): void {
+    this.stopPointerIn(view)
     if (this.shown.includes(view)) {
       this.win.contentView.removeChildView(view)
-      this.shown = this.shown.filter((v) => v !== view)
+      this.shown = this.shown.filter((child) => child !== view)
     }
   }
 

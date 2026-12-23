@@ -7,7 +7,8 @@ import {
   type ContextMenuParams,
   type Event,
   type Input,
-  type Rectangle
+  type Rectangle,
+  type WebContents
 } from 'electron'
 import { IPC, type LittleAnchor, type LittleOp, type LittleState } from '../../shared/ipc'
 import { matches } from '../../shared/keymap'
@@ -119,6 +120,10 @@ export class LittleWindow implements TabHost {
     return this.liveTab?.wc.id
   }
 
+  get activeWebContents(): WebContents | undefined {
+    return this.tab && !this.tab.destroyed && !this.released ? this.tab.wc : undefined
+  }
+
   get targetSpace(): Space {
     const { store } = this.browser
     if (store.activeSpace.profileId === this.profile.id) return store.activeSpace
@@ -228,6 +233,7 @@ export class LittleWindow implements TabHost {
 
   onTabChanged = () => this.push()
   storeFavicon = (dataUrl: string) => this.browser.storeFavicon(dataUrl)
+  canAdoptOpenedPage = (opener: LiveTab) => this.browser.canAdoptOpenedPage(opener)
   adoptOpenedPage = (opener: LiveTab, options: BrowserWindowConstructorOptions | undefined, disposition: OpenDisposition, url: string) =>
     this.browser.adoptOpenedPage(opener, options, disposition, url)
   shortcuts = () => this.browser.shortcuts()
