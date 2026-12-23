@@ -25,6 +25,12 @@ async function saveSpaceEditor(editor: Page): Promise<void> {
   await expect(editor.locator('.space-editor')).toBeHidden()
 }
 
+/** A page keeps the day it loaded on until its next minute, so the sidebar and the panels both start again at `time`. */
+async function loadUiAt(time: Date): Promise<void> {
+  await app.context().clock.setFixedTime(time)
+  await Promise.all([await sidebar(), await overlay()].map((page) => page.reload()))
+}
+
 async function openSpaceEditor(): Promise<Page> {
   await dispatch({ type: 'overlay', mode: { kind: 'space-editor', spaceId: (await space()).id } })
   const editor = await overlay()
@@ -453,9 +459,7 @@ test('Gallery previews a coast, discards it on Cancel and remembers a fixed coas
 test('a new Gallery space keeps the same daily picture through tab and space changes', async () => {
   await dispatch({ type: 'updateSpace', id: (await space()).id, background: 'sea' })
   const original = (await space()).id
-  const noon = new Date(2026, 5, 4, 12)
-  await app.context().clock.setFixedTime(noon)
-  await (await sidebar()).reload()
+  await loadUiAt(new Date(2026, 5, 4, 12))
   await dispatch({ type: 'overlay', mode: { kind: 'space-editor' } })
   const editor = await overlay()
   await editor.getByRole('radio', { name: 'Gallery' }).click()
