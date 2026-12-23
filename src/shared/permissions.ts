@@ -1,10 +1,20 @@
 export type PromptIcon = 'bell' | 'camera' | 'mic' | 'location' | 'clipboard' | 'screen' | 'device' | 'download'
 
+/** An extension that asks for more than it was installed with. */
+export interface AskingExtension {
+  name: string
+  /** A data: URL. */
+  icon?: string
+  /** What it would be allowed to do, each as it reads after "This extension wants to:". */
+  wants: string[]
+}
+
 export interface PermissionPrompt {
   id: string
   origin: string
   permission: string
   mediaTypes?: ('video' | 'audio')[]
+  extension?: AskingExtension
   /** Where the arrow points, in px from the view's left edge; absent = a free-floating prompt without one. */
   arrowX?: number
 }
