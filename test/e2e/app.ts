@@ -36,6 +36,7 @@ interface DownloadInHalves {
 }
 const downloadsInHalves = new Map<string, DownloadInHalves>()
 let newestAddress = 0
+let restOfNextPdf: Promise<void> | undefined
 const launchedApps: ElectronApplication[] = []
 const profileFolders: string[] = []
 
@@ -70,6 +71,22 @@ function sendFirstHalf(download: DownloadInHalves, req: IncomingMessage, res: Se
 function finishDownload({ body, rest }: DownloadInHalves, res: ServerResponse): void {
   if (rest === 'sent') res.end(body.slice(body.length / 2))
   else res.destroy()
+}
+
+/** The next PDF shown comes in only halfway, until the test sends the rest. */
+export function nextPdfStopsHalfway(): () => void {
+  let sendTheRest = () => {}
+  restOfNextPdf = new Promise((resolve) => (sendTheRest = resolve))
+  return sendTheRest
+}
+
+function sendPdf(pdf: Buffer, res: ServerResponse): void {
+  const rest = restOfNextPdf
+  restOfNextPdf = undefined
+  res.writeHead(200, { 'content-type': 'application/pdf', 'cache-control': 'no-store' })
+  if (!rest) return void res.end(pdf)
+  res.write(pdf.subarray(0, pdf.length / 2))
+  void rest.then(() => res.end(pdf.subarray(pdf.length / 2)))
 }
 
 /** The posts /feed.xml lists from now on. */
@@ -235,10 +252,8 @@ function answer(req: IncomingMessage, res: ServerResponse): unknown {
       res.setHeader('content-type', 'image/png')
       return res.end(TINY_PNG)
     }
-    if (req.url === '/form.pdf' || req.url === '/large-form.pdf' || (req.url === '/made-for-you' && req.method === 'POST')) {
-      res.writeHead(200, { 'content-type': 'application/pdf', 'cache-control': 'no-store' })
-      return res.end(req.url === '/large-form.pdf' ? largeFormPdf() : FORM_PDF)
-    }
+    if (req.url === '/form.pdf' || (req.url === '/made-for-you' && req.method === 'POST')) return sendPdf(Buffer.from(FORM_PDF), res)
+    if (req.url === '/large-form.pdf') return sendPdf(largeFormPdf(), res)
     if (req.url === '/clip.webm') {
       // Chromium only lets a video jump to another moment when the server sends parts of the file.
       const from = Number(/bytes=(\d+)/.exec(req.headers.range ?? '')?.[1] ?? 0)
@@ -281,6 +296,7 @@ function answer(req: IncomingMessage, res: ServerResponse): unknown {
     if (article) return res.end(ARTICLES[article])
     if (req.url === '/comments-of-another-site') return res.end(`<!doctype html><title>Comments</title><iframe src="${otherSite()}/writing" width="600" height="300"></iframe>`)
     if (req.url === '/with-frames') return res.end(`<!doctype html><title>Frames</title><h1>frames</h1><iframe id="other-site" src="${otherSite()}/framed"></iframe><iframe id="own-site" src="/framed"></iframe>`)
+    if (req.url === '/page-with-a-pdf') return res.end('<!doctype html><title>Your order</title><iframe src="/form.pdf" width="600" height="400"></iframe>')
     if (req.url === '/agent-new-tab')
       return res.end(
         `<!doctype html><title>New tab</title><a href="${otherSite()}/agent-new-tab-landed" target="_blank">elsewhere</a><form method="post" action="${otherSite()}/agent-new-tab-posted" target="_blank"><input name="q" aria-label="Query"></form>`
@@ -423,6 +439,7 @@ export function useApp(env: Record<string, string> = {}): void {
     feedPosts = []
     downloads.clear()
     downloadsInHalves.clear()
+    restOfNextPdf = undefined
     appOutput = []
     userData = newUserData()
     app = await launch(env)

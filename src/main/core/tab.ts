@@ -129,6 +129,8 @@ export class LiveTab {
   hung = false
   playing = false
   mayHoldText = false
+  /** The address YARC itself sent a form to: Chromium doesn't keep what kind of form that was. */
+  sentFormTo?: string
   /** Set while nobody has looked at this tab's page yet: it makes no sound, and what starts to play waits. */
   private unseen?: { muted: boolean; heldMedia: boolean }
   openedBy?: WebContents

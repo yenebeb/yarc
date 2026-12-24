@@ -336,6 +336,7 @@ export class AgentTools {
       return
     }
     owner.approvals.inputSent(page)
+    if (postBody) this.browser.live.get(item.id)!.sentFormTo = url
     const contentType = postBody && `Content-Type: ${postBody.contentType}${postBody.boundary ? `; boundary=${postBody.boundary}` : ''}`
     await load(page, url, postBody && { postData: postBody.data, extraHeaders: contentType })
   }
