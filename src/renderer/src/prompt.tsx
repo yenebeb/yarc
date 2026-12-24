@@ -93,14 +93,14 @@ function App() {
 }
 
 function SiteQuestion({ prompt }: { prompt: PermissionPrompt }) {
-  const { icon, wants } = promptText(prompt.permission, prompt.mediaTypes)
+  const { icon, wants } = promptText(prompt.permission, prompt.mediaTypes, prompt.file)
   const site = siteName(prompt.origin)
   return (
     <>
       <span className="perm-icon">
         <Icon name={icon} size={19} stroke={1.8} />
       </span>
-      <p className="perm-text">{prompt.permission === SEVERAL_DOWNLOADS ? `${site} wants to ${wants}` : `Allow ${site} to ${wants}?`}</p>
+      <p className="perm-text">{prompt.permission === SEVERAL_DOWNLOADS ? `${site} wants to ${wants}` : `Allow ${site} to ${wants}?${prompt.pageMustTryAgain ? ' Then try again on the page.' : ''}`}</p>
     </>
   )
 }

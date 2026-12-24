@@ -11,6 +11,8 @@ export interface Question {
 
 export const CLEARING_THE_ARCHIVE: Question = { message: 'Clear the archive?', detail: 'Archived tabs from every space will be removed. This can’t be undone.', button: 'Clear' }
 
+export const PROTECTED_FOLDER: Question = { message: 'Websites can’t use this folder', detail: 'It holds files that belong to your computer. Choose another one.', button: 'Choose Another', harmless: true }
+
 export const SAVING_WITHOUT_EDITS: Question = { message: 'Save the PDF without what you filled in?', detail: 'YARC couldn’t copy your changes. They are still in the tab.', button: 'Save Without Changes', harmless: true }
 
 export const openingManyPages = (count: number): Question => ({ message: `Open ${count} pages?`, detail: 'Each gets a tab of its own.', button: `Open ${count} Pages`, harmless: true })

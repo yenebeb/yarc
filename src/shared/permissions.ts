@@ -1,4 +1,10 @@
-export type PromptIcon = 'bell' | 'camera' | 'mic' | 'location' | 'clipboard' | 'screen' | 'device' | 'download'
+export type PromptIcon = 'bell' | 'camera' | 'mic' | 'location' | 'clipboard' | 'screen' | 'device' | 'download' | 'folder'
+
+export interface FileQuestion {
+  name: string
+  isDirectory: boolean
+  fileAccessType: 'readable' | 'writable'
+}
 
 /** An extension that asks for more than it was installed with. */
 export interface AskingExtension {
@@ -15,6 +21,8 @@ export interface PermissionPrompt {
   permission: string
   mediaTypes?: ('video' | 'audio')[]
   extension?: AskingExtension
+  file?: FileQuestion
+  pageMustTryAgain?: boolean
   /** Where the arrow points, in px from the view's left edge; absent = a free-floating prompt without one. */
   arrowX?: number
 }
@@ -105,8 +113,11 @@ export function permissionOrigin(url: string): string {
   return ''
 }
 
+export const PAGES_FROM_DISK = 'file://'
+
 /** The site as people know it: "meet.google.com", "localhost:8765"; other origins as they are. */
 export function siteName(origin: string): string {
+  if (origin === PAGES_FROM_DISK) return 'this page'
   const u = URL.parse(origin)
   return u && /^https?:$/.test(u.protocol) && u.host ? u.host : origin
 }
@@ -117,7 +128,13 @@ export function permissionLabel(key: string): string {
   return Object.hasOwn(PERMISSIONS, key) ? PERMISSIONS[key].label : key
 }
 
-export function promptText(permission: string, mediaTypes?: ('video' | 'audio')[]): PromptText {
+function wantsWithFile({ name, isDirectory, fileAccessType }: FileQuestion): string {
+  if (fileAccessType === 'readable') return `see the files in “${name}”`
+  return `save changes ${isDirectory ? 'in' : 'to'} “${name}”`
+}
+
+export function promptText(permission: string, mediaTypes?: ('video' | 'audio')[], file?: FileQuestion): PromptText {
+  if (file) return { icon: 'folder', wants: wantsWithFile(file) }
   if (permission === 'media') {
     const camera = !mediaTypes?.length || mediaTypes.includes('video')
     const mic = !mediaTypes?.length || mediaTypes.includes('audio')

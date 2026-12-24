@@ -17,14 +17,15 @@ export function remove(path: string): void {
   }
 }
 
+export const macQuarantine = (): string => `0081;${Math.floor(Date.now() / 1000).toString(16)};YARC;`
+
 /** So Gatekeeper, SmartScreen and Office's Protected View apply. */
 export function markFromInternet(path: string, url: string): void {
   if (!existsSync(path)) return
   if (process.platform === 'darwin') {
     execFile('xattr', ['-p', 'com.apple.quarantine', path], (missing) => {
       if (!missing) return
-      const value = `0081;${Math.floor(Date.now() / 1000).toString(16)};YARC;`
-      execFile('xattr', ['-w', 'com.apple.quarantine', value, path], (err) => err && console.warn('[downloads] quarantine failed', err.message))
+      execFile('xattr', ['-w', 'com.apple.quarantine', macQuarantine(), path], (err) => err && console.warn('[downloads] quarantine failed', err.message))
     })
   } else if (process.platform === 'win32') {
     const stream = `${path}:Zone.Identifier`
