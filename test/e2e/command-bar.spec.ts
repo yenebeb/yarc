@@ -336,8 +336,8 @@ test('Explore YARC leaves search usable in the smallest window', async () => {
 test('the start page’s search field stays at 35% of the window’s height when the window shrinks just as the sidebar opens', async () => {
   const start = await sidebar()
   await dispatch({ type: 'toggleSidebar' })
-  await resizeWindow(1000, 700)
-  await expect.poll(() => start.evaluate(() => innerHeight)).toBe(700)
+  await resizeWindow(1000, 600)
+  await expect.poll(() => start.evaluate(() => innerHeight)).toBe(600)
 
   await dispatch({ type: 'toggleSidebar' })
   await resizeWindow(900, 500)

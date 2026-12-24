@@ -37,6 +37,8 @@ const historyHere = () => app.evaluate(() => (globalThis as any).arcBrowser.prof
 const downloaded = async (name: string) => expect((await toasts()).getByRole('button', { name: `Downloaded ${name}` })).toBeVisible()
 
 test('the address keeps the part that says whose site it is in sight, in a wide window, a narrow one and the sidebar', async () => {
+  // On macOS the address is always in the sidebar, which at its first width has no room for every port number.
+  if (process.platform === 'darwin') await dispatch({ type: 'settings', patch: { sidebarWidth: 300 } })
   const lookalike = publicSite('www.paypal.com.secure-account-verification.customer-support.help-centre.shop.test')
   await openTab(`${lookalike}/sign-in`)
   const field = await addressField()

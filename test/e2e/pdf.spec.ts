@@ -19,7 +19,13 @@ const runInPdfViewer = <T>(code: string): Promise<T> =>
   )
 const TOOLBAR = `document.querySelector('pdf-viewer')?.shadowRoot?.querySelector('viewer-toolbar')?.shadowRoot`
 const percentInToolbar = () => runInPdfViewer<string>(`${TOOLBAR}.querySelector('#zoom-controls input').value`)
-const partOfTheWidth = () => runInPdfViewer<number>(`{ const { viewport } = document.querySelector('pdf-viewer'); viewport.getPageScreenRect(0).width / viewport.size.width }`)
+/** Of what a scroll bar leaves free: a Mac without a trackpad always shows one. */
+const partOfTheWidth = () =>
+  runInPdfViewer<number>(`{
+    const { viewport } = document.querySelector('pdf-viewer')
+    const scrollBar = viewport.documentHasScrollbars().vertical ? viewport.scrollbarWidth : 0;
+    viewport.getPageScreenRect(0).width / (viewport.size.width - scrollBar)
+  }`)
 
 async function pdfIsShown(): Promise<void> {
   await expect.poll(() => runInPdfViewer(`${TOOLBAR}?.querySelector('viewer-page-selector')?.shadowRoot?.querySelector('#pagelength')?.textContent`), { message: 'the viewer has the PDF’s one page' }).toBe('1')
