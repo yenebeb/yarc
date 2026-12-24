@@ -170,6 +170,9 @@ export type Action =
   | { type: 'removeExtension'; profileId: ID; id: string; ask?: boolean }
   | { type: 'extensionOptions'; profileId: ID; id: string }
   | { type: 'adblockToggleSite'; id?: ID }
+  /** Without an anchor it opens at the top of the page. */
+  | { type: 'sitePanel'; anchor?: Rect }
+  | { type: 'forgetSite'; profileId: ID; origin: string }
   /** `anchor`: the shield, in the coordinates of the view that sent it. */
   | { type: 'adblockPopover'; anchor: Rect }
   | { type: 'adblockOff' }

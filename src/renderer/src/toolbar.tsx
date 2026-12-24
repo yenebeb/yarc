@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from 'react'
 import type { AppState, LiveInfo, Rect } from '../../shared/types'
-import { activeSpace, arc, cx, dispatch, displayHost, isMac, withShortcut } from './api'
+import { activeSpace, cx, dispatch, displayHost, isMac, withAnchor, withShortcut } from './api'
 import { ExtensionBar } from './ExtensionBar'
 import { escapeToPage } from './focus-areas'
 import { HostName, NotSecure } from './HostName'
@@ -76,10 +76,7 @@ export function MenuButton() {
     <button
       className="icon-btn"
       title="Menu"
-      onClick={(event) => {
-        const rect = event.currentTarget.getBoundingClientRect()
-        dispatch({ type: 'appMenu', x: rect.left, y: rect.bottom + 4 })
-      }}
+      onClick={withAnchor(({ x, y, height }) => ({ type: 'appMenu', x, y: y + height + 4 }))}
     >
       <Icon name="menu" />
     </button>
@@ -155,8 +152,14 @@ export function AddressField({ state, style }: { state: AppState; style?: React.
   const url = live?.address ?? activeItem?.url ?? ''
   const host = live?.site ? live.site.before + live.site.owner : displayHost(url)
   return (
-    <div className="urlbar" style={style} onClick={() => void arc.dispatch(state.peek ? { type: 'overlay', mode: { kind: 'command', target: 'tab', initial: url, editCurrent: true } } : { type: 'command', id: 'editUrl' })} title={live?.notSecure ? `Not secure: ${url}` : url}>
-      {live?.notSecure ? <NotSecure /> : <Icon name={!url ? 'search' : live?.url.startsWith('https:') && !live.problem ? 'lock' : 'globe'} size={13} />}
+    <div className="urlbar" style={style} onClick={() => dispatch(state.peek ? { type: 'overlay', mode: { kind: 'command', target: 'tab', initial: url, editCurrent: true } } : { type: 'command', id: 'editUrl' })} title={live?.notSecure ? `Not secure: ${url}` : url}>
+      {live?.site ? (
+        <button className="icon-btn about-site" title={withShortcut('About This Site', 'sitePanel')} onClick={withAnchor((anchor) => ({ type: 'sitePanel', anchor }))}>
+          {live.notSecure ? <NotSecure /> : <Icon name={live.url.startsWith('https:') && !live.problem ? 'lock' : 'globe'} size={13} />}
+        </button>
+      ) : (
+        <Icon name={url ? 'globe' : 'search'} size={13} />
+      )}
       <button className="host" aria-label={url ? `Address: ${host}${live?.notSecure ? ', not secure' : ''}` : undefined}>
         {url ? <HostName url={url} site={live?.site} /> : 'Search or Enter URL…'}
       </button>
@@ -164,10 +167,7 @@ export function AddressField({ state, style }: { state: AppState; style?: React.
         <button
           className={cx('icon-btn shield', !live.shielded && 'off')}
           title={live.shielded ? `${live.blocked} ads & trackers blocked` : 'Ads allowed on this site'}
-          onClick={(event) => {
-            event.stopPropagation()
-            dispatch({ type: 'adblockPopover', anchor: event.currentTarget.getBoundingClientRect().toJSON() })
-          }}
+          onClick={withAnchor((anchor) => ({ type: 'adblockPopover', anchor }))}
         >
           <Icon name="shield" size={14} />
           {live.shielded && live.blocked > 0 ? <span className="count">{live.blocked > 99 ? '99+' : live.blocked}</span> : null}
@@ -177,10 +177,7 @@ export function AddressField({ state, style }: { state: AppState; style?: React.
         <button
           className={cx('icon-btn bend-button', live.bends > 0 && 'on')}
           title={live.bends ? `Bends on this site: ${live.bends} on${live.bendsAttention ? ', and one needs a look' : ''}` : 'Bend this site'}
-          onClick={(event) => {
-            event.stopPropagation()
-            dispatch({ type: 'bend', op: 'popover', anchor: event.currentTarget.getBoundingClientRect().toJSON() })
-          }}
+          onClick={withAnchor((anchor) => ({ type: 'bend', op: 'popover', anchor }))}
         >
           <Icon name="bend" size={14} />
           {live.bendsAttention ? <span className="bend-dot" /> : null}

@@ -88,7 +88,8 @@ const COMMAND_WORDS: Record<string, Words> = {
   'Bend This Site': { names: 'bend, boost, boost site, new boost, new bend, create boost', onlyFinds: 'customize' },
   'Zap Something': { names: 'zap element, hide element', onlyFinds: 'boost' },
   'All Bends': { names: 'boosts, bends, all boosts, view boosts' },
-  'Reload Without Bends': { names: 'reload without boosts', onlyFinds: 'boost' }
+  'Reload Without Bends': { names: 'reload without boosts', onlyFinds: 'boost' },
+  'About This Site': { names: 'site info, site information, page info, forget site', onlyFinds: 'permissions cookies' }
 }
 
 const SETTING_WORDS: Partial<Record<SettingId | SettingsSection, Words>> = {

@@ -9,6 +9,7 @@ import { bendPages } from './page-bends'
 import { PermissionQueue, type MediaType } from './permission-queue'
 import { runEvery } from './run-every'
 import { SessionCookies, type Cipher } from './session-cookies'
+import { registeredName } from './shown-site'
 import { SiteDecisions } from './site-permissions'
 import { spellingLanguages } from './spelling-languages'
 import { swipeToNavigate } from './swipe-nav'
@@ -208,6 +209,21 @@ export class Profiles {
     const dataTypes = [...(chosen.cookies ? SITE_DATA : []), ...(chosen.cache ? (['cache'] as const) : [])]
     // Not clearStorageData: that wipes what extensions keep too. No types at all would mean every type.
     if (dataTypes.length) await this.sessionOf(id).clearData({ dataTypes })
+  }
+
+  /** Those `forgetSite` takes away. */
+  async countCookies(id: ID, origin: string): Promise<number> {
+    const site = `.${registeredName(new URL(origin).hostname)}`
+    // Electron's own `domain` filter leaves out the cookies of a name under the site.
+    const cookies = await this.sessionOf(id).cookies.get({})
+    return cookies.filter(({ domain }) => `.${domain}`.endsWith(site)).length
+  }
+
+  /** Chromium takes the cookies of the whole site (example.com and every name under it), and the rest of this name alone, with or without www. and https. */
+  async forgetSite(id: ID, origin: string): Promise<void> {
+    const name = new URL(origin).host.replace(/^www\./, '')
+    const origins = [`https://${name}`, `https://www.${name}`, `http://${name}`, `http://www.${name}`].filter((one) => URL.canParse(one))
+    await this.sessionOf(id).clearData({ dataTypes: [...SITE_DATA, 'cache'], origins, originMatchingMode: 'third-parties-included' })
   }
 
   private forgetSessionCookies(id: ID): void {

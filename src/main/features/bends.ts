@@ -20,7 +20,7 @@ const REMEMBERED_HOSTS = 2000
 const CONSOLE_LINES = 50
 const READS: readonly BendOp['op'][] = ['popover', 'original', 'reloadWithout']
 const INCOGNITO_IS_DARK = true
-export const BEND_SCREENS: OverlayMode['kind'][] = ['library', 'bends', 'bend-editor', 'bend-import', 'bend-review']
+export const BEND_SCREENS: OverlayMode['kind'][] = ['library', 'bends', 'site', 'bend-editor', 'bend-import', 'bend-review']
 
 interface PageContext {
   spaceId?: string

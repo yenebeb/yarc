@@ -129,7 +129,7 @@ export class LiveTab {
   hung = false
   playing = false
   mayHoldText = false
-  /** Set while nobody has looked at this tab yet: its page makes no sound, and what starts to play waits. */
+  /** Set while nobody has looked at this tab's page yet: it makes no sound, and what starts to play waits. */
   private unseen?: { muted: boolean; heldMedia: boolean }
   openedBy?: WebContents
   /** The click is also for the first file this tab saves. */
@@ -179,7 +179,7 @@ export class LiveTab {
   }
 
   stayQuietUntilSeen(): void {
-    this.unseen = { muted: false, heldMedia: false }
+    this.unseen = { muted: this.muted, heldMedia: false }
     this.wc.setAudioMuted(true)
   }
 
@@ -259,7 +259,7 @@ export class LiveTab {
     this.restoring = false
     if (targetUrl !== this.restoredUrl) this.restoredUrl = undefined
     this.wantedUrl = targetUrl
-    if (this.hung) await this.endHungPage()
+    if (this.hung) await this.endProcess()
     try {
       const ua = this.session.getUserAgent()
       const signInAgent = googleSignInAgent(targetUrl, ua)
@@ -359,7 +359,7 @@ export class LiveTab {
   }
 
   /** A page that doesn't respond holds up every navigation, so its process ends before one. */
-  async endHungPage(): Promise<void> {
+  async endProcess(): Promise<void> {
     this.hung = false
     const processId = this.wc.getOSProcessId()
     if (!processId) return
@@ -367,6 +367,17 @@ export class LiveTab {
     // forcefullyCrashRenderer() leaves some pages running on Linux.
     process.kill(processId, 'SIGKILL')
     await ended
+  }
+
+  /** Nothing in the page runs any more, not even what it does on leaving. */
+  async endPage(): Promise<void> {
+    await this.endProcess()
+    this.setProblem(undefined)
+  }
+
+  /** Chromium leaves a frame grey when its process ends, until the page around it loads again. */
+  get hasEndedFrame(): boolean {
+    return this.wc.mainFrame.framesInSubtree.some((frame) => frame.isDestroyed())
   }
 
   /** Until Chromium says again that the page doesn't respond. */
@@ -438,10 +449,11 @@ export class LiveTab {
   reload(ignoreCache = false): void {
     // Chromium has nothing to reload while no page has come.
     if (this.neverLoaded) return void this.load(this.askedUrl)
+    const isGone = this.problem ? !this.problem.connectionLostAt : !this.wc.getOSProcessId()
     if (ignoreCache) this.wc.reloadIgnoringCache()
     else this.wc.reload()
     // Electron doesn't reload a page that came from a form. One that is gone loads again without the form.
-    if (this.problem && !this.problem.connectionLostAt && !this.wc.isLoading()) void this.load(this.address)
+    if (isGone && !this.wc.isLoading()) void this.load(this.address)
   }
 
   private get notSecure(): boolean {

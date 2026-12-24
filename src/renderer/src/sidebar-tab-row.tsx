@@ -3,7 +3,7 @@ import type { DropTarget } from '../../shared/actions'
 import type { EditRequest } from '../../shared/ipc'
 import { isAwayFromSaved, tabTitle } from '../../shared/tree'
 import type { ID, LiveInfo, PinnedNode, TabItem } from '../../shared/types'
-import { arc, cx, dispatch, displayHost, openMenu } from './api'
+import { arc, cx, dispatch, displayHost, openMenu, withAnchor } from './api'
 import { Favicon, Icon } from './icons'
 
 const DRAG_TYPE = 'application/x-arc-item'
@@ -247,10 +247,7 @@ export const TabRow = memo(function TabRow({
             className="ai-badge"
             tabIndex={-1}
             title="Listed as written by AI"
-            onClick={(event) => {
-              event.stopPropagation()
-              dispatch({ type: 'aiHintsPopover', id: item.id, anchor: event.currentTarget.getBoundingClientRect().toJSON() })
-            }}
+            onClick={withAnchor((anchor) => ({ type: 'aiHintsPopover', id: item.id, anchor }))}
           >
             AI
           </button>

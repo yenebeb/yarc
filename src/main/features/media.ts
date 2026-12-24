@@ -74,6 +74,14 @@ export class Media implements FloatingHost {
     this.change(mediaState.closed(this.state, id))
   }
 
+  reloadQuietlyIfOutOfSight(tab: LiveTab): void {
+    if (this.outOfSight(tab.itemId, tab)) {
+      this.gone(tab.itemId)
+      tab.stayQuietUntilSeen()
+    }
+    tab.reload()
+  }
+
   backToTab(id: ID): void {
     if (!findItem(this.browser.state, id)) return
     this.browser.focusWindow()

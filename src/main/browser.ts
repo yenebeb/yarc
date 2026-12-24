@@ -737,9 +737,11 @@ export class Browser implements TabHost {
     if (bends) snap = { ...snap, bends }
     if (mode.kind === 'library') return { ...snap, archive: this.state.archive, downloads: this.downloads.all() }
     if (mode.kind === 'settings') return { ...snap, agentConnect: this.agent?.connect(), sitePermissions: Object.fromEntries(this.state.profiles.map((profile) => [profile.id, this.profiles.decisions(profile.id).list()])) }
-    if (mode.kind === 'adblock') {
+    if (mode.kind === 'adblock' || mode.kind === 'site') {
       const tab = this.live.get(mode.itemId)
-      return { ...snap, blockedHosts: tab && !tab.destroyed ? this.adblock.blockedHosts(tab.wc) : [] }
+      const blockedHosts = tab && !tab.destroyed ? this.adblock.blockedHosts(tab.wc) : []
+      if (mode.kind === 'adblock') return { ...snap, blockedHosts }
+      return { ...snap, blockedHosts, sitePermissions: { [mode.profileId]: this.profiles.decisions(mode.profileId).list().filter((row) => row.origin === mode.origin) } }
     }
     if (mode.kind === 'onboarding') {
       if (mode.screen !== 'hello') this.defaultBrowser ??= defaultBrowserState()

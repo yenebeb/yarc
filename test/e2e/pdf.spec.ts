@@ -18,6 +18,7 @@ const partOfTheWidth = () => runInPdfViewer<number>(`{ const { viewport } = docu
 
 async function pdfIsShown(): Promise<void> {
   await expect.poll(() => runInPdfViewer(`${TOOLBAR}?.querySelector('viewer-page-selector')?.shadowRoot?.querySelector('#pagelength')?.textContent`), { message: 'the viewer has the PDF’s one page' }).toBe('1')
+  await expect.poll(() => runInPdfViewer(`document.querySelector('pdf-viewer').loadState_`), { message: 'all of the PDF is here' }).toBe('success')
 }
 
 const pointOnThePdf = (partAcross: number, partDown: number) =>

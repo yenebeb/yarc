@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type CDPSession, type Page } from '@playwright/test'
-import { activeTabId, answerSaveDialogWith, app, base, bringToFront, capturedMenuLabels, captureNextMenu, chooseFromCapturedMenu, dispatch, inActiveTab, openCommandBar, openTab, pageWithUrl, pressInActiveTab, restart, scratchFolder, sidebar, state, toasts, useApp } from './app'
+import { activeTabId, answerSaveDialogWith, app, base, bringToFront, capturedMenuLabels, captureNextMenu, chooseFromCapturedMenu, dispatch, inActiveTab, moveAddressTo, openCommandBar, openTab, pageWithUrl, pressInActiveTab, restart, scratchFolder, sidebar, state, toasts, useApp } from './app'
 import { ARTICLES } from './articles'
 
 useApp()
@@ -85,7 +85,7 @@ test('an article opens without the rest of its page, from the address field and 
 })
 
 test('the book in a narrow address field leaves the site’s name as much room as on any other page', async () => {
-  await dispatch({ type: 'settings', patch: { addressInSidebar: true } })
+  await moveAddressTo('sidebar')
   const roomForTheName = async () => Math.round((await (await sidebar()).getByRole('button', { name: /^Address: / }).boundingBox())!.width)
   await openTab('/no-article')
   const without = await roomForTheName()
