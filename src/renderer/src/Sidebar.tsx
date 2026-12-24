@@ -30,6 +30,9 @@ export const Sidebar = memo(function Sidebar({ state, floating }: { state: AppSt
   const listedSpace = useRef<ID>(undefined)
 
   useEffect(() => arc.onEdit(setEdit), [])
+  useLayoutEffect(() => {
+    if (state.pagesMoving && !floating) requestAnimationFrame(() => dispatch({ type: 'sidebarDrawn' }))
+  }, [state.pagesMoving, state.settings.sidebarVisible])
   useEffect(() => {
     if (state.newTabOpen) newTabRow.current?.scrollIntoView({ block: 'nearest', behavior: motionReduced() ? 'instant' : 'smooth' })
   }, [state.newTabOpen])

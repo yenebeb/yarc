@@ -19,7 +19,11 @@ body.sea-space .sidebar {
 }
 
 .toolbar {
-  background: linear-gradient(to right, var(--tint) var(--sidebar-column-start, 0), var(--tint-2) var(--sidebar-column-start, 0) var(--sidebar-column-end, 0), var(--tint) var(--sidebar-column-end, 0));
+  background: linear-gradient(to var(--page-side, right), var(--tint-2) var(--sidebar-column), var(--tint) 0);
+}
+
+.sidebar-right .toolbar {
+  --page-side: left;
 }
 
 body.sea-space .toolbar {
@@ -57,11 +61,15 @@ body.sea-space .toolbar {
 
 .page-frost {
   position: absolute;
-  inset: 0;
+  inset: 0 0 0 var(--sidebar-column);
   background: var(--tint);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--duration-space) var(--ease);
+}
+
+.sidebar-right .page-frost {
+  inset: 0 var(--sidebar-column) 0 0;
 }
 
 .page-frost.on {
@@ -70,6 +78,18 @@ body.sea-space .toolbar {
 
 body.sea-space .page-frost {
   --tint: var(--sea-frost);
+}
+
+/* They go along with the pages (src/main/core/page-slide.ts). */
+.sliding > [style*='left: '],
+.sliding > .toolbar > * {
+  transition: left var(--duration-slide) var(--ease), width var(--duration-slide) var(--ease);
+}
+
+/* Main moves the page a frame earlier or later: one would show as a white strip over the sidebar, the other beside its page. */
+:is(.sliding, .jumping) > :is(.page-blank, .pane-card),
+.sliding > .agent-edge {
+  display: none;
 }
 
 /* White like the tab view's own background (src/main/core/tab.ts), which it doesn't draw before the first paint. */

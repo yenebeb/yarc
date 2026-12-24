@@ -348,6 +348,11 @@ async function launch(env: Record<string, string> = {}, profileFolder = userData
   await expect.poll(() => launched.evaluate(() => !!(globalThis as { arcBrowser?: unknown }).arcBrowser), { timeout: startWithin ?? 10_000 }).toBe(true)
   // The window shows on ready-to-show, and Chromium then sends a mouse move at the real cursor, which can end a test's drag or hover.
   await expect.poll(() => launched.evaluate(() => (globalThis as any).arcBrowser.window.win.isVisible()), { message: 'the window has shown', timeout: startWithin ?? 10_000 }).toBe(true)
+  // Windows Server, where CI runs, has animations switched off.
+  await launched.evaluate(({ systemPreferences }) => {
+    const settings = systemPreferences.getAnimationSettings()
+    systemPreferences.getAnimationSettings = () => ({ ...settings, prefersReducedMotion: false })
+  })
   return launched
 }
 

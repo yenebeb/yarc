@@ -223,12 +223,8 @@
   align-items: center;
   gap: var(--spacing-3xs);
   box-sizing: border-box;
-  padding-left: var(--spacing-md);
+  padding: 0 var(--spacing-sm) 0 var(--spacing-md);
   flex: none;
-}
-
-.toolbar-lead .nav-buttons {
-  margin-left: var(--spacing-sm);
 }
 
 .nav-buttons {
