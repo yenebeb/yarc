@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type CDPSession, type Page } from '@playwright/test'
-import { answerSaveDialogWith, app, base, bringToFront, capturedMenuLabels, captureNextMenu, dispatch, inActiveTab, openCommandBar, openTab, pageWithUrl, pressInActiveTab, restart, scratchFolder, sidebar, state, toasts, useApp } from './app'
+import { activeTabId, answerSaveDialogWith, app, base, bringToFront, capturedMenuLabels, captureNextMenu, chooseFromCapturedMenu, dispatch, inActiveTab, openCommandBar, openTab, pageWithUrl, pressInActiveTab, restart, scratchFolder, sidebar, state, toasts, useApp } from './app'
 import { ARTICLES } from './articles'
 
 useApp()
@@ -52,7 +52,7 @@ async function filmInReader(page: Page): Promise<AskFilm> {
   const { object } = await askDevTools(page, 'DOM.resolveNode', await inReader(page, 'Video'))
   return async (question) => (await askDevTools(page, 'Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: `function () { return (${question})(this) }`, awaitPromise: true, returnByValue: true, userGesture: true })).result.value
 }
-const howItPlays = ({ paused, muted, volume }: HTMLMediaElement) => ({ paused, muted, volume })
+const howItPlays = ({ paused, muted, volume, loop, controls, currentTime }: HTMLMediaElement) => ({ paused, muted, volume, loop, controls, currentTime })
 
 async function openInReader(kind: string): Promise<Page> {
   await openTab(`/article/${kind}`)
@@ -131,7 +131,7 @@ test('a blog, documentation, a letter without headings, pictures and a page from
   expect(blog).not.toContain('Posts of 2025')
 
   const documentation = await openInReader('documentation')
-  const code = (await readerHtml(documentation)).match(/<pre[^]*<\/pre>/)![0].replace(/<[^>]+>/g, '')
+  const code = (await readerHtml(documentation)).match(/<pre[^]*<\/pre>/)![0].split(/<[^>]+>/).join('')
   expect(code.trimEnd(), 'each line of code on a line of its own').toBe('moor(ship)\n  .at(quay)')
   const reference = await readerText(documentation)
   for (const shown of ['mooring', 'Ties a ship', 'Usage', 'How many ropes', 'Paragraph 5.']) expect(reference).toContain(shown)
@@ -385,29 +385,62 @@ test('a film nobody started keeps its picture on the page', async () => {
 
 const floating = async () => (await state()).media.floating
 
-test('a film in the article goes on in the reader, and on the page again afterwards, while other sound just goes on', async () => {
+test('a film in the article goes on in the reader from the same moment, and on the page again afterwards, while other sound just goes on', async () => {
   const id = await openTab('/article/film')
   const page = await pageWithUrl('/article/film')
   const [filmOnPage, radio] = [page.locator('article video'), page.locator('aside audio')]
   await radio.evaluate((sound: HTMLAudioElement) => sound.play())
   await filmOnPage.evaluate((film: HTMLVideoElement) => {
-    film.volume = 0.25
+    Object.assign(film, { currentTime: 20, volume: 0.25 })
     return film.play()
   })
 
   await askForReader()
   await expect.poll(reader).toBe('open')
-  expect(await filmOnPage.evaluate(howItPlays)).toMatchObject({ paused: true })
+  const stopped = await filmOnPage.evaluate(howItPlays)
+  expect(stopped).toMatchObject({ paused: true })
   const film = await filmInReader(page)
-  expect(await film(howItPlays)).toMatchObject({ paused: false, muted: false, volume: 0.25 })
+  const goesOn = await film(howItPlays)
+  expect(goesOn).toMatchObject({ paused: false, muted: false, volume: 0.25 })
+  expect(goesOn.currentTime).toBeGreaterThanOrEqual(stopped.currentTime)
 
-  await film((copy) => void (copy.muted = true))
+  await film((copy) => void Object.assign(copy, { currentTime: 40, muted: true }))
   await askForReader()
   await expect.poll(reader).toBe('offered')
-  expect(await filmOnPage.evaluate(howItPlays)).toMatchObject({ paused: false, muted: true, volume: 0.25 })
+  const back = await filmOnPage.evaluate(howItPlays)
+  expect(back).toMatchObject({ paused: false, muted: true, volume: 0.25 })
+  expect(back.currentTime).toBeGreaterThanOrEqual(40)
   expect(await radio.evaluate(howItPlays)).toMatchObject({ paused: false, muted: false })
   await openTab('/one')
   await expect.poll(floating).toBe(id)
+})
+
+test('a film that is paused on the page waits at the same moment in the reader', async () => {
+  await openTab('/article/film')
+  const page = await pageWithUrl('/article/film')
+  await page.locator('article video').evaluate((film: HTMLVideoElement) => void (film.currentTime = 20))
+  await askForReader()
+  await expect.poll(reader).toBe('open')
+  expect(await (await filmInReader(page))(howItPlays)).toMatchObject({ paused: true, currentTime: 20 })
+})
+
+test('a film whose server only sends it whole keeps its place on the page', async () => {
+  await openTab('/article/film')
+  const page = await pageWithUrl('/article/film')
+  const filmOnPage = page.locator('article video')
+  await filmOnPage.evaluate((film: HTMLVideoElement) => {
+    Object.assign(film, { src: '/clip-sent-whole.webm', playbackRate: 16 })
+    return film.play()
+  })
+  await expect.poll(async () => (await filmOnPage.evaluate(howItPlays)).currentTime).toBeGreaterThan(5)
+  await filmOnPage.evaluate((film: HTMLVideoElement) => film.pause())
+  const { currentTime } = await filmOnPage.evaluate(howItPlays)
+  await askForReader()
+  await expect.poll(reader).toBe('open')
+  await (await filmInReader(page))((film) => film.play())
+  await askForReader()
+  await expect.poll(reader).toBe('offered')
+  expect(await filmOnPage.evaluate(howItPlays)).toMatchObject({ paused: true, currentTime })
 })
 
 test('a film from the reader that has a window of its own is out of it once the reader closes', async () => {
@@ -418,6 +451,66 @@ test('a film from the reader that has a window of its own is out of it once the 
   await askForReader()
   await expect.poll(reader).toBe('offered')
   await expect.poll(isInWindow).toBe(false)
+})
+
+async function startFilmInReader(): Promise<{ id: string; page: Page; film: AskFilm }> {
+  const page = await openInReader('film')
+  const film = await filmInReader(page)
+  await film((copy) => copy.play())
+  return { id: await activeTabId(), page, film }
+}
+
+test('a film started in the reader floats when you leave its tab, gets a card that pauses and closes it, and is back in its place when you return', async () => {
+  const { id, page, film } = await startFilmInReader()
+  const placeInArticle = await boxInReader(page, 'Video')
+  await openTab('/one')
+  await expect.poll(floating).toBe(id)
+  const { x, y, width, height } = await boxInReader(page, 'Video')
+  expect([x, y, width, height], 'it fills the player').toEqual(await page.evaluate(() => [0, 0, innerWidth, innerHeight]))
+  expect(await film((copy) => getComputedStyle(copy).borderRadius)).toBe('0px')
+
+  await (await pageWithUrl('float.html')).getByRole('button', { name: 'Keep Playing in the Sidebar' }).click()
+  const card = (await sidebar()).locator('.media-card')
+  await card.getByRole('button', { name: 'Pause', exact: true }).click()
+  await expect.poll(() => film(howItPlays)).toMatchObject({ paused: true })
+  await card.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect.poll(() => film(howItPlays)).toMatchObject({ paused: false })
+  await card.getByRole('button', { name: 'Close (pauses it)' }).click()
+  await expect(card).toHaveCount(0)
+  await expect.poll(() => film(howItPlays)).toMatchObject({ paused: true })
+
+  await dispatch({ type: 'activate', id })
+  await expect.poll(() => boxInReader(page, 'Video')).toEqual(placeInArticle)
+})
+
+test('a film started in the reader is the one that floats, also when a wider one plays silently on the page behind it', async () => {
+  const { id, page, film } = await startFilmInReader()
+  await page.evaluate(() => {
+    const behind = Object.assign(document.createElement('video'), { src: '/clip.webm', muted: true, loop: true, width: 1200 })
+    document.body.prepend(behind)
+    return behind.play()
+  })
+
+  await openTab('/one')
+
+  await expect.poll(floating).toBe(id)
+  await expect.poll(() => film((copy) => copy.matches(':popover-open'))).toBe(true)
+})
+
+test('a right click on a film in the reader pauses it, mutes it, loops it, hides its controls and floats it', async () => {
+  const before = await openTab('/one')
+  const { id, page, film } = await startFilmInReader()
+  await captureNextMenu('film')
+  await clickInReader(page, 'Video', undefined, { button: 'right' })
+  expect((await capturedMenuLabels('film')).slice(0, 4)).toEqual(['Pause', 'Mute', 'Loop', 'Show Controls'])
+  for (const item of ['Pause', 'Mute', 'Loop', 'Show Controls']) await chooseFromCapturedMenu('film', item)
+  await expect.poll(() => film(howItPlays)).toMatchObject({ paused: true, muted: true, loop: true, controls: false })
+  expect(await page.locator('article video').evaluate(howItPlays), 'the page’s own is left alone').toMatchObject({ paused: true, muted: false, loop: false })
+
+  await chooseFromCapturedMenu('film', 'Picture in Picture')
+  await expect.poll(floating).toBe(id)
+  expect(await activeTabId()).toBe(before)
+  expect(await film((copy) => copy.matches(':popover-open'))).toBe(true)
 })
 
 test('an article in Peek or in a Little Window is read there, and Escape first closes the reader', async () => {

@@ -10,6 +10,7 @@ import { chromeInstalled } from '../core/chrome'
 import { findPdfViewer } from '../core/page-scripts'
 import type { LiveTab } from '../core/tab'
 import type { PinnedFolder, Settings } from '../../shared/types'
+import { mediaMenuItems } from './media-menu'
 import { canRun, needsPage } from './can-run'
 import { savePage } from './page-actions'
 
@@ -64,6 +65,17 @@ export function buildContextMenu(browser: Browser, tab: LiveTab, p: ContextMenuP
     )
     sep()
   }
+  const historyAndReload: MenuItemConstructorOptions[] = [
+    { label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() },
+    { label: 'Forward', enabled: wc.navigationHistory.canGoForward(), click: () => wc.navigationHistory.goForward() },
+    { label: 'Reload', click: () => tab.reload() }
+  ]
+  if (p.mediaType === 'video' || p.mediaType === 'audio') {
+    items.push(...mediaMenuItems(browser, tab, p))
+    sep()
+    if (!p.linkURL) items.push(...historyAndReload)
+    sep()
+  }
   if (p.isEditable) {
     for (const suggestion of p.dictionarySuggestions.slice(0, 5)) {
       items.push({ label: suggestion, click: () => wc.replaceMisspelling(suggestion) })
@@ -97,9 +109,7 @@ export function buildContextMenu(browser: Browser, tab: LiveTab, p: ContextMenuP
   const pdfViewer = findPdfViewer(wc, p.frame)
   if (!p.linkURL && !p.isEditable && !p.selectionText.trim() && (pdfViewer || p.mediaType === 'none')) {
     items.push(
-      { label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() },
-      { label: 'Forward', enabled: wc.navigationHistory.canGoForward(), click: () => wc.navigationHistory.goForward() },
-      { label: 'Reload', click: () => tab.reload() },
+      ...historyAndReload,
       { type: 'separator' },
       ...(pdfViewer
         ? [{ label: 'Save PDF As…', click: () => void savePage(browser, tab, 'shownPdf', undefined, p.frame) }]
