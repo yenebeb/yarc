@@ -224,6 +224,9 @@ export function findPdfViewer(wc: WebContents, clickedFrame?: WebFrameMain | nul
   return [...wc.mainFrame.frames, clickedFrame, clickedFrame?.parent].find((candidate) => candidate && !candidate.isDestroyed() && candidate.origin === PDF_VIEWER) ?? undefined
 }
 
+/** Also before its viewer is there. Asked of the frame: Electron has a page wait until it has loaded. */
+export const isPdf = async (wc: WebContents): Promise<boolean> => (await wc.mainFrame.executeJavaScript('document.contentType')) === 'application/pdf'
+
 // Not isolated: the viewer's objects are Chromium's own, and once an Electron update changes them this rejects.
 const runInPdfViewer = async (viewer: WebFrameMain, code: string) =>
   viewer.executeJavaScript(`(async () => { const viewer = document.querySelector('pdf-viewer'); ${code} })()`)
@@ -241,7 +244,8 @@ export const pdfMayHaveEdits = (viewer: WebFrameMain) =>
 export const copyPdfWithEdits = (viewer: WebFrameMain) =>
   runInPdfViewer(
     viewer,
-    `if (viewer.loadState_ !== 'success') throw new Error('Not all of the PDF is here yet')
+    `if (viewer?.loadState_ === 'failed') throw new Error('The PDF didn’t open')
+    if (viewer?.loadState_ !== 'success') return 'still opening'
     const copy = async (kind) => {
       const parts = []
       for (let copied = 0, total = 0; !parts.length || copied < total; ) {
@@ -266,7 +270,7 @@ export const copyPdfWithEdits = (viewer: WebFrameMain) =>
     } finally {
       viewer.yarcIsCopying = false
     }`
-  ) as Promise<{ name: string; url: string } | 'copying already'>
+  ) as Promise<{ name: string; url: string } | 'copying already' | 'still opening'>
 
 /** The practice page has no preload: this is the only thing YARC says to it, and only while it is the practice page. */
 export function tellPracticePage(wc: WebContents, view: PracticeView): void {

@@ -112,7 +112,7 @@ export function buildContextMenu(browser: Browser, tab: LiveTab, p: ContextMenuP
       ...historyAndReload,
       { type: 'separator' },
       ...(pdfViewer
-        ? [{ label: 'Save PDF As…', click: () => void savePage(browser, tab, 'shownPdf', undefined, p.frame) }]
+        ? [{ label: 'Save PDF As…', click: () => void savePage(browser, tab, 'shownPdf', p.frame) }]
         : [
             { label: 'Save Page As…', click: () => void savePage(browser, tab, 'html') },
             { label: 'Save as PDF…', click: () => void savePage(browser, tab, 'pdf') }
