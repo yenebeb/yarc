@@ -169,7 +169,7 @@ overrides:
 
 patchedDependencies:
   electron-chrome-extensions: b99f5a92822216894d332def05c6ece06c0d37f1facac7b314b7024666f71946
-  electron-chrome-web-store: 0f1cf0c16f310243c73838da3ad69dafa35ef5c26eb6310a999929893416befc
+  electron-chrome-web-store: bc18b11b59b43ad29fd95e7eb39b15433bce0b36897864234d345f434b0df263
 
 importers:
 
@@ -183,7 +183,7 @@ importers:
         version: 4.10.0(patch_hash=b99f5a92822216894d332def05c6ece06c0d37f1facac7b314b7024666f71946)(supports-color@7.2.0)
       electron-chrome-web-store:
         specifier: 0.13.0
-        version: 0.13.0(patch_hash=0f1cf0c16f310243c73838da3ad69dafa35ef5c26eb6310a999929893416befc)(supports-color@7.2.0)
+        version: 0.13.0(patch_hash=bc18b11b59b43ad29fd95e7eb39b15433bce0b36897864234d345f434b0df263)(supports-color@7.2.0)
       electron-updater:
         specifier: 6.8.11
         version: 6.8.11(supports-color@7.2.0)
@@ -3166,7 +3166,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  electron-chrome-web-store@0.13.0(patch_hash=0f1cf0c16f310243c73838da3ad69dafa35ef5c26eb6310a999929893416befc)(supports-color@7.2.0):
+  electron-chrome-web-store@0.13.0(patch_hash=bc18b11b59b43ad29fd95e7eb39b15433bce0b36897864234d345f434b0df263)(supports-color@7.2.0):
     dependencies:
       '@types/chrome': 0.0.287
       adm-zip: 0.6.1

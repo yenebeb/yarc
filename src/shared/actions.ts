@@ -174,6 +174,8 @@ export type Action =
   | { type: 'reloadExtension'; profileId: ID; id: string }
   | { type: 'removeExtension'; profileId: ID; id: string; ask?: boolean }
   | { type: 'extensionOptions'; profileId: ID; id: string }
+  /** `wants`: what the user was shown the new version wants. */
+  | { type: 'answerExtensionUpdate'; profileId: ID; id: string; wants: string[]; allowed: boolean }
   | { type: 'adblockToggleSite'; id?: ID }
   /** Without an anchor it opens at the top of the page. */
   | { type: 'sitePanel'; anchor?: Rect }

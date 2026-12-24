@@ -43,12 +43,25 @@ export function patternMatches(pattern: string, address: URL): boolean {
   return wanted.port === '*' || wanted.port === (address.port || DEFAULT_PORTS[scheme])
 }
 
+function covers(outer: HostPattern, inner: HostPattern): boolean {
+  if (!inner.schemes.every((scheme) => outer.schemes.includes(scheme))) return false
+  if (outer.port !== '*' && outer.port !== inner.port) return false
+  return !outer.host || (!!inner.host && hostMatches(outer, inner.host) && (outer.subdomains || !inner.subdomains))
+}
+
 export function patternCovers(wide: string, narrow: string): boolean {
   const outer = readPattern(wide)
   const inner = readPattern(narrow)
-  if (!outer || !inner || !inner.schemes.every((scheme) => outer.schemes.includes(scheme))) return false
-  if (outer.port !== '*' && outer.port !== inner.port) return false
-  return !outer.host || (!!inner.host && hostMatches(outer, inner.host) && (outer.subdomains || !inner.subdomains))
+  return !!outer && !!inner && covers(outer, inner)
+}
+
+/** Websockets aren't pages: http and https together are all sites. A pattern that can't be read wants every page, as patternInWords says. */
+export function patternsCoverPages(patterns: string[], wanted: string): boolean {
+  if (patterns.includes(wanted)) return true
+  const inner = readPattern(wanted) ?? EVERY_SITE
+  const outers = patterns.flatMap((pattern) => readPattern(pattern) ?? [])
+  const pages = inner.schemes.filter((scheme) => !scheme.startsWith('ws'))
+  return (pages.length ? pages : inner.schemes).every((scheme) => outers.some((outer) => covers(outer, { ...inner, schemes: [scheme] })))
 }
 
 export function patternInWords(pattern: string): string {

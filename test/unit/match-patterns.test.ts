@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { patternCovers, patternInWords, patternMatches } from '../../src/main/net/match-patterns.ts'
+import { patternCovers, patternInWords, patternMatches, patternsCoverPages } from '../../src/main/net/match-patterns.ts'
 
 const matches = (pattern: string, address: string): boolean => patternMatches(pattern, new URL(address))
 
@@ -54,6 +54,21 @@ test('one pattern covers another only when it matches everything the other does'
   assert.ok(!patternCovers('https://bank.test/*', 'https://*.bank.test/*'))
   assert.ok(!patternCovers('*://*.bank.test/*', '*://*/*'))
   assert.ok(!patternCovers('https://bank.test:8443/*', 'https://bank.test/*'))
+})
+
+test('several patterns cover every page of one together, websockets aside', () => {
+  assert.ok(patternsCoverPages(['http://*/*', 'https://*/*'], '<all_urls>'))
+  assert.ok(patternsCoverPages(['http://bank.test/*', 'https://*.bank.test/*'], '*://bank.test/*'))
+  assert.ok(!patternsCoverPages(['https://*/*'], '<all_urls>'))
+  assert.ok(!patternsCoverPages(['https://*/*'], 'wss://bank.test/*'))
+  assert.ok(!patternsCoverPages([], 'https://bank.test/*'))
+})
+
+test('a pattern that can’t be read is covered by all sites or by itself, and covers nothing else', () => {
+  assert.ok(patternsCoverPages(['<all_urls>'], 'file:///*'))
+  assert.ok(patternsCoverPages(['file:///*'], 'file:///*'))
+  assert.ok(!patternsCoverPages(['https://bank.test/*'], 'file:///*'))
+  assert.ok(!patternsCoverPages(['file:///*'], 'https://bank.test/*'))
 })
 
 test('a pattern reads as the site it stands for', () => {

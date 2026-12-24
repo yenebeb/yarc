@@ -802,6 +802,13 @@ async function perform(browser: Browser, action: Action): Promise<void> {
       browser.tabs.newTab(optionsUrl)
       return
     }
+    case 'answerExtensionUpdate': {
+      const window = browser.cur
+      return browser.extensions.answerUpdate(action.profileId, action.id, action.wants, action.allowed).catch((err: unknown) => {
+        console.warn('[extensions] update failed', err)
+        browser.resumeIn(window, () => browser.toast('Couldn’t update the extension. The version you have keeps working.'))
+      })
+    }
     case 'removeExtension':
       return afterYes(browser, action.ask ? removingExtension(browser, action.profileId, action.id) : undefined, () => browser.extensions.remove(action.profileId, action.id))
     case 'bend':

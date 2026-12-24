@@ -150,6 +150,11 @@ export class PromptView {
     }
   }
 
+  /** What extensions ask that is in front of the user, in any window. */
+  static extensionQuestions(): PermissionRequest[] {
+    return [...views.values()].flatMap(({ current }) => (current?.extension ? [current] : []))
+  }
+
   private static ipcReady = false
 
   private static registerIpc(): void {

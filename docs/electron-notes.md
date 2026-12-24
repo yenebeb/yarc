@@ -95,7 +95,7 @@ For `chrome.tabs.onUpdated` of custom props, emit `'tab-updated'` on the tab's `
 import { app, session, BaseWindow, WebContentsView, Session } from 'electron'
 import path from 'node:path'
 import { ElectronChromeExtensions } from 'electron-chrome-extensions'
-import { installChromeWebStore, updateExtensions } from 'electron-chrome-web-store'
+import { installChromeWebStore } from 'electron-chrome-web-store'
 
 export interface Profile { id: string; ses: Session; ext: ElectronChromeExtensions }
 const profiles = new Map<string, Profile>()
@@ -260,7 +260,8 @@ Other exports: `installExtension(id, { session, extensionsPath, loadExtensionOpt
 
 - **Storage layout.** Extensions are stored at `<extensionsPath>/<extensionId>/<version>_0/`. Updates
   write next to the old version, then delete the old directory. The updater derives the root from
-  `path.join(ext.path, '..', '..')`. **Always pass a per-profile `extensionsPath`.** Otherwise every
+  `path.join(ext.path, '..', '..')`. YARC downloads a new version to a folder of its own first
+  (`net/extension-updates.ts`). **Always pass a per-profile `extensionsPath`.** Otherwise every
   profile loads every profile's extensions.
 - **Loading previously installed extensions.** `installChromeWebStore` does this when
   `loadExtensions` is left at `true`. It skips IDs already loaded, keeps the newest version, and
@@ -275,8 +276,8 @@ Other exports: `installExtension(id, { session, extensionsPath, loadExtensionOpt
   `installChromeWebStore({ autoUpdate: true })` also adds its own `app.on('browser-window-focus' |
   'did-become-active')` listener and a 5 h `setInterval`. The result is that only the first profile
   to fire gets updated. It also skips checks while the system has been idle for an hour or more.
-  **Recommendation:** `autoUpdate: false`, plus your own scheduler that runs
-  `for (const p of profiles) await updateExtensions(p.ses)` at startup and every ~5 h. Updates use
+  **Recommendation:** `autoUpdate: false`, plus your own scheduler for every profile, a minute after
+  it starts and every 5 h (`net/extension-updates.ts`). Updates use
   only `https://clients2.google.com/service/update2/crx` and require `manifest.key` and
   `update_url`.
 - **Web store page UA & banner.** The store's preload overrides `navigator.userAgent` on
@@ -1245,7 +1246,7 @@ comes without a webContents.
 | Topic | Choice |
 |---|---|
 | Extensions lib | `electron-chrome-extensions@^4.10.0` (MIT, **no `license` option**), one instance per profile session, `addTab(view.webContents, baseWindow)` |
-| Web store | `electron-chrome-web-store@0.13.0`, **per-profile `extensionsPath`**, `autoUpdate: false` + own `updateExtensions(ses)` loop |
+| Web store | `electron-chrome-web-store@0.13.0`, **per-profile `extensionsPath`**, `autoUpdate: false` + own check (`net/extension-updates.ts`) |
 | Extension APIs | Use `ses.extensions.*`, because `ses.loadExtension` is deprecated in 45 |
 | Ad blocking | Electron 45's DNR ignores static rulesets; YARC's own DNR makes uBO Lite block (section 11), next to the built-in Ghostery blocker |
 | UA | Keep Electron by default. Fresh Google Accounts tabs identify YARC. See section 3 for site-specific behavior. |

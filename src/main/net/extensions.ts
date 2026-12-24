@@ -1,7 +1,6 @@
 import { BrowserWindow, MenuItem, nativeImage, session, type BaseWindow, type ContextMenuParams, type Extension, type Menu, type Point, type Rectangle, type Session, type View, type WebContents } from 'electron'
 import { ElectronChromeExtensions } from 'electron-chrome-extensions'
-import { installChromeWebStore, uninstallExtension, updateExtensions } from 'electron-chrome-web-store'
-import { readdirSync } from 'node:fs'
+import { installChromeWebStore } from 'electron-chrome-web-store'
 import { join } from 'node:path'
 import type { ID } from '../../shared/types'
 import type { Browser } from '../browser'
@@ -16,20 +15,22 @@ import { ExtensionGrants, readGrants } from './extension-grants'
 import { ExtensionGuard } from './extension-guard'
 import { ExtensionPermissions, onlyUnasked } from './extension-permissions'
 import { ExtensionSidePanels, type ExtensionSidePanelHost, type VisibleSidePanel } from './extension-side-panel'
-import { isInside, UnpackedFolders, unpackedProblem } from './unpacked-extensions'
+import type { ExtensionUpdates } from './extension-updates'
+import { foldersIn, isInside, UnpackedFolders, unpackedProblem } from './unpacked-extensions'
 import { logInfo } from '../core/log'
 import { perf } from '../core/perf'
 import { listenBeforeSendHeaders, type ProfileRuntime } from '../core/profiles'
+import { PromptView } from '../core/prompt-view'
 import type { LiveTab } from '../core/tab'
 import { fromUi, uiOrigin } from '../core/ui-origin'
 
-const UPDATE_EVERY = 5 * 3600_000
 const BACKGROUNDS_SETTLED_AFTER = 10_000
+const LONGEST_NAME_IN_STORE = 75
 
 /** The library's tabs, and its way to send an extension an event, which it doesn't export. */
 type LibraryInternals = { ctx: { router: { sendEvent(extensionId: string, name: string, ...args: unknown[]): void }; store: { getTabById(tabId: number): WebContents | undefined } } }
 /** The library's PopupView, which it doesn't export. */
-type Popup = { extensionId: string; parent?: BaseWindow; on(event: 'will-move', listener: (position: Point) => void): void; setAside(): void; bringBack(): void; destroy(): void }
+type Popup = { extensionId: string; parent?: BaseWindow; on(event: 'will-move' | 'moved', listener: (position: Point) => void): void; setAside(): void; bringBack(): void; destroy(): void }
 type ActionMenu = { menu: Menu; extensionId: string; anchorRect: Rectangle; sender?: WebContents }
 type ActionClick = { extensionId: string; tab: WebContents; sender?: WebContents; handle: () => void }
 type MenuItemClick = { extensionId: string; tab: WebContents }
@@ -45,6 +46,7 @@ interface ProfileExtensions {
   apis: ExtensionApis
   debuggers: ExtensionDebuggers
   unpacked: UnpackedFolders
+  updates: Promise<ExtensionUpdates>
 }
 
 export class Extensions {
@@ -65,7 +67,7 @@ export class Extensions {
     const profile = b.store.profile(rt.id)
     // A profile from before pins starts with every extension it has pinned: decided before any loads, so one loaded or a pin changed meanwhile isn't overwritten.
     if (profile && !profile.pinnedExtensions) {
-      profile.pinnedExtensions = installedIds(folder)
+      profile.pinnedExtensions = foldersIn(folder)
       b.store.save()
     }
     // An older format: only what needs no question is taken over.
@@ -93,8 +95,11 @@ export class Extensions {
     let lastPopup: Popup | undefined
     const permissions = new ExtensionPermissions(access, {
       spendGesture: (extensionId) => gestures.spendOnQuestion(extensionId),
-      ask: (extension, wants) => this.askUser(rt.id, extension, wants, lastPopup?.extensionId === extension.id ? lastPopup : undefined),
-      changed: (extensionId, event, change) => internals().router.sendEvent(extensionId, event, change)
+      ask: (extension, wants) => this.askUser(rt.id, extension, wants, lastPopup),
+      changed: (extensionId, event, change) => {
+        internals().router.sendEvent(extensionId, event, change)
+        refresh()
+      }
     })
     // Before the library's preload, which freezes `chrome`.
     const dnrPreload = join(__dirname, '../preload/extension-dnr.js')
@@ -127,7 +132,11 @@ export class Extensions {
       removeWindow: (win) => {
         if (!win.isDestroyed() && !b.isMainWindow(win)) win.close()
       },
-      guard: new ExtensionGuard(access, permissions, { fromUi, tabAddress: (tabId) => internals().store.getTabById(tabId)?.getURL() })
+      guard: new ExtensionGuard(access, permissions, {
+        fromUi,
+        tabAddress: (tabId) => internals().store.getTabById(tabId)?.getURL(),
+        questionIsOpen: () => PromptView.extensionQuestions().length > 0
+      })
     })
     ext.on('browser-action-clicked', ({ extensionId, tab, sender, handle }: ActionClick) => {
       if (!sender || sender.isDestroyed() || !sender.getURL().startsWith(`${uiOrigin()}/`)) return
@@ -144,8 +153,14 @@ export class Extensions {
     })
     ext.on('browser-action-popup-created', (popup: Popup) => {
       lastPopup = popup
-      // A window of its own, it would cover the question.
-      this.dropQuestion(rt.id, `chrome-extension://${popup.extensionId}/`)
+      const extensionUrl = `chrome-extension://${popup.extensionId}/`
+      // A window of its own, it would cover a question.
+      this.dropQuestion(rt.id, extensionUrl)
+      for (const question of PromptView.extensionQuestions()) b.profiles.permissionQueue.answer(question.id, 'dismiss')
+      // The library shows it only once its page has loaded: by then another extension's question can be on screen.
+      popup.on('moved', () => {
+        if (PromptView.extensionQuestions().some(({ origin }) => origin !== extensionUrl)) popup.destroy()
+      })
       const origin = popup.parent && b.sidebarOrigin(popup.parent)
       // The library places the popup from the anchor plus the window's origin; the position it emits is the one it then applies.
       if (origin) popup.on('will-move', (position: Point) => Object.assign(position, { x: position.x + origin.x, y: position.y + origin.y }))
@@ -158,7 +173,9 @@ export class Extensions {
       const origin = b.sidebarOrigin(clickedWindow.win) ?? { x: 0, y: 0 }
       menu.popup({ window: clickedWindow.win, x: Math.floor(anchorRect.x + origin.x), y: Math.floor(anchorRect.y + anchorRect.height + origin.y) })
     })
-    this.byProfile.set(rt.id, { library: ext, session: rt.session, folder, grants, access, rules, sidePanels, apis, debuggers, unpacked })
+    let updates: ExtensionUpdates | undefined
+    const updatesReady = import('./extension-updates').then(({ ExtensionUpdates }) => (updates = new ExtensionUpdates(rt.session, folder, join(b.profiles.dir(rt.id), 'Extension Updates'), access, () => refresh())))
+    this.byProfile.set(rt.id, { library: ext, session: rt.session, folder, grants, access, rules, sidePanels, apis, debuggers, unpacked, updates: updatesReady })
     // After the library's preload (registered above), so `chrome` already has its APIs to copy.
     const filePath = join(__dirname, '../preload/extension-browser.js')
     rt.session.registerPreloadScript({ id: 'yarc-browser-namespace', type: 'frame', filePath })
@@ -168,7 +185,13 @@ export class Extensions {
       b.extensionList[rt.id] = rt.session.extensions
         .getAllExtensions()
         .filter((extension) => extension.id !== unloadedId)
-        .map((extension) => ({ id: extension.id, name: extension.name, optionsUrl: optionsUrl(extension), unpacked: unpacked.has(extension.path) || undefined }))
+        .map((extension) => ({
+          id: extension.id,
+          name: truncateExtensionName(extension.name, LONGEST_NAME_IN_STORE),
+          optionsUrl: optionsUrl(extension),
+          unpacked: unpacked.has(extension.path) || undefined,
+          update: updates?.waitingFor(extension.id)
+        }))
       b.emitSoon()
     }
     rt.session.extensions.on('extension-loaded', (_event, loaded) => {
@@ -184,7 +207,7 @@ export class Extensions {
       captureTab.forgetExtension(unloaded.id)
       gestures.forget(unloaded.id)
       access.reset(unloaded.id)
-      refresh(unloaded.id)
+      refresh(updates?.replacing === unloaded.id ? undefined : unloaded.id)
     })
     try {
       await installChromeWebStore({
@@ -194,15 +217,14 @@ export class Extensions {
         // The library's own updater only tracks one session; we update each profile ourselves.
         autoUpdate: false
       })
+      await (await updatesReady).loadVersionBeforeRefused()
     } catch (err) {
       console.error('[extensions] web store setup failed', err)
     }
     await this.loadSavedUnpacked(rt.session, unpacked)
+    ;(await updatesReady).keepChecking()
     refresh()
     if (perf) setTimeout(() => void this.reportBackgrounds(rt.session), BACKGROUNDS_SETTLED_AFTER)
-    const update = () => updateExtensions(rt.session).catch((err: unknown) => console.warn('[extensions] update failed', err))
-    setTimeout(update, 60_000)
-    setInterval(update, UPDATE_EVERY)
   }
 
   /** The web store library asks for each background the moment it loaded the extension, before Chromium has registered it, and logs "Failed to start worker" for every one. Asked once things settled, the answer is real. Only while measuring (YARC_PERF): the log would name the extensions. */
@@ -265,7 +287,7 @@ export class Extensions {
     if (loadedFrom && profile.unpacked.has(loadedFrom)) {
       profile.unpacked.forget(loadedFrom)
       profile.session.extensions.removeExtension(extensionId)
-    } else await uninstallExtension(extensionId, { session: profile.session, extensionsPath: profile.folder })
+    } else await (await profile.updates).uninstall(extensionId)
     this.browser.setExtensionPin(profileId, extensionId, false)
     profile.sidePanels.removeExtension(extensionId)
     profile.apis.forgetExtension(extensionId)
@@ -274,6 +296,12 @@ export class Extensions {
     profile.access.reset(extensionId)
     await profile.rules.forget(extensionId)
     await profile.session.clearStorageData({ origin: `chrome-extension://${extensionId}` })
+  }
+
+  async answerUpdate(profileId: ID, extensionId: string, wants: string[], allowed: boolean): Promise<void> {
+    const updates = await this.byProfile.get(profileId)?.updates
+    if (allowed) await updates?.install(extensionId, wants)
+    else updates?.decline(extensionId, wants)
   }
 
   /** The library makes a tab it adds the active one when its own active tab is gone; YARC selects tabs itself (`activate`). */
@@ -432,7 +460,8 @@ export class Extensions {
     if (!page || profiles.permissionQueue.askedByExtension(profileId, extension.url)?.wcId === page.id) return false
     this.dropQuestion(profileId, extension.url)
     profiles.cancelRequestsOnLeave(page)
-    popup?.setAside()
+    if (popup?.extensionId === extension.id) popup.setAside()
+    else popup?.destroy()
     const asking = { name: truncateExtensionName(extension.name), icon: iconAsDataUrl(extension), wants }
     const { allowed, byUser } = await new Promise<{ allowed: boolean; byUser: boolean }>((answered) =>
       profiles.permissionQueue.request({ profileId, wcId: page.id, origin: extension.url, permission: 'extension', extension: asking }, (allowed, byUser) => answered({ allowed, byUser }))
@@ -493,15 +522,4 @@ function iconAsDataUrl({ path, manifest }: Extension): string | undefined {
   const [largest] = Object.entries<string>(manifest.icons ?? {}).sort(([size], [otherSize]) => Number(otherSize) - Number(size))
   const icon = largest && nativeImage.createFromPath(join(path, largest[1]))
   return icon && !icon.isEmpty() ? icon.resize({ height: 40, quality: 'best' }).toDataURL() : undefined
-}
-
-/** The ids in a profile's Extensions folder (`<id>/<version>/`), read without loading any. */
-function installedIds(folder: string): string[] {
-  try {
-    return readdirSync(folder, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-  } catch {
-    return []
-  }
 }
