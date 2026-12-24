@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   answerQuestion,
@@ -53,11 +53,12 @@ async function quitWith(button: string): Promise<void> {
   await closed
 }
 
-const savedDownloads = () => {
+const savedLists = () => {
   const profiles = join(userData, 'Profiles')
-  if (!existsSync(profiles)) return ''
-  return readdirSync(profiles).map((id) => join(profiles, id, 'downloads.json')).filter((file) => existsSync(file)).map((file) => readFileSync(file, 'utf8')).join()
+  if (!existsSync(profiles)) return []
+  return readdirSync(profiles).map((id) => join(profiles, id, 'downloads.json')).filter((file) => existsSync(file))
 }
+const savedDownloads = () => savedLists().map((file) => readFileSync(file, 'utf8')).join()
 
 test('a download can be paused and goes on where it was, and the file is whole', async () => {
   const folder = await downloadsGoToNewFolder()
@@ -129,6 +130,16 @@ test('quitting while a file downloads asks first: Cancel keeps it coming, Quit A
   const failed = (await overlay()).locator('.lib-row', { hasText: 'film.bin' })
   await expect(failed).toContainText('Failed · YARC was closed')
   await expect(failed.getByRole('button', { name: 'Try Again' })).toBeVisible()
+})
+
+test('YARC also quits when the list of downloads can’t be saved, as on a full disk', async () => {
+  await downloadsGoToNewFolder()
+  serveDownloadInHalves('film.bin', TWO_MEGABYTES)
+  await halfDownloaded('film.bin')
+  await expect.poll(savedDownloads).toContain('film.bin')
+  for (const list of savedLists()) mkdirSync(`${list}.tmp`)
+
+  await quitWith('Quit Anyway')
 })
 
 test('a file that comes in when YARC quits goes on from there at the next start, and is whole', async () => {

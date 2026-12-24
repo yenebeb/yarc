@@ -7,6 +7,7 @@ import { withoutSignIn } from '../../shared/url.ts'
 import { pruneAbandonedTemps, readSavedFile, writeFileAtomic, writeFileAtomicAsync } from './atomic-file.ts'
 import type { Download, DownloadHost, DownloadList, Half } from './download-list'
 import { NOT_WHOLE, remove } from './downloads.ts'
+import { runEvery } from './run-every.ts'
 
 const MOST_SAVED = 200
 /** Of the four threads Node has for files, so a folder on a drive that doesn't answer holds up nothing else. */
@@ -113,7 +114,7 @@ export class SavedDownloads {
 
   saveNow(): void {
     for (const { profileId } of this.list.items) this.changedProfiles.add(profileId)
-    for (const [file, text] of this.filesToSave()) writeFileAtomic(file, text)
+    runEvery(this.filesToSave().map(([file, text]) => () => writeFileAtomic(file, text)))
   }
 
   private saveLater(): void {
