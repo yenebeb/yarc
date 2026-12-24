@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { HORIZON } from '../../src/shared/sea'
-import { answerQuestion, answerSaveDialogWith, app, base, captureNextMenu, capturedMenuLabels, dispatch, openTab, overlay, pageWithUrl, question, restart, scratchFolder, sidebar, space, state, toasts, useApp } from './app'
+import { answerQuestion, answerSaveDialogWith, app, base, captureNextMenu, capturedMenuLabels, dispatch, moveAddressTo, openTab, overlay, pageWithUrl, question, restart, scratchFolder, sidebar, space, state, toasts, useApp } from './app'
 
 useApp()
 
@@ -155,6 +155,25 @@ test("another space's tabs come in from the side it is on while the window's col
   await expect.poll(() => cssVariable(ui, '--space')).toBe('#c2410c')
   expect(await leftOf(list)).toBe(listInPlace)
   expect(await windowColor(ui)).toBe(personalColor)
+})
+
+test("a space's tabs and its colors are there at the same moment, so a slow computer never draws one without the other", async () => {
+  // With the toolbar, which measures itself, React often catches up before the window is drawn.
+  await moveAddressTo('sidebar')
+  const ui = await sidebar()
+  await ui.evaluate(() => {
+    const lookWithTheTabs = new Promise((tabsCame) => {
+      new MutationObserver(() => {
+        const { style, dataset } = document.documentElement
+        if (document.querySelector('.space-name')?.textContent === 'Mexico') tabsCame([style.getPropertyValue('--space'), dataset.appearance, dataset.scene])
+      }).observe(document.body, { childList: true, characterData: true, subtree: true })
+    })
+    Object.assign(globalThis, { lookWithTheTabs: () => lookWithTheTabs })
+  })
+
+  await dispatch({ type: 'createSpace', name: 'Mexico', color: '#1d4ed8', background: 'gallery', gallery: 'luz' })
+
+  expect(await ui.evaluate(() => (globalThis as any).lookWithTheTabs())).toEqual(['#1d4ed8', 'dark', 'luz'])
 })
 
 test('two fingers on the sidebar pull its tabs along: a short swipe lets them back, and a long one goes one space, however hard it was', async () => {
@@ -601,11 +620,14 @@ test('going from the harbour at night to a light space, the frame around the pag
   await dispatch({ type: 'createSpace', name: 'Work', color: '#fde68a', appearance: 'light' })
   const work = (await space()).id
   await openTab('/day')
+  const ui = await sidebar()
+  const landscape = ui.locator('.scene', { has: ui.locator('.harbour') })
+  await expect(landscape).toHaveCount(0)
   await dispatch({ type: 'switchSpace', id: harbour })
+  await expect(landscape).toHaveCSS('opacity', '1')
   const brightest = async () => Math.max(...(await colorsUnderThePage()).flat())
   await expect.poll(brightest).toBeLessThan(60)
   const [night] = await colorsUnderThePage()
-  const ui = await sidebar()
   await holdMotion(ui)
 
   await dispatch({ type: 'switchSpace', id: work })
