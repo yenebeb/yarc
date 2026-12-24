@@ -14,6 +14,7 @@ export type DropTarget =
 export type Action =
   | { type: 'activate'; id: ID }
   | { type: 'close'; id: ID }
+  | { type: 'openPages'; addresses: string[] }
   | { type: 'open'; url: string; where?: 'tab' | 'current' | 'split' | 'background' | 'little'; splitAt?: SplitAt; addedHttps?: boolean }
   | { type: 'reopenClosed' }
   /** Shows YARC's own log file in the file manager: it stays on this computer, and this is how to look at it. */

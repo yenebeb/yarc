@@ -11,11 +11,11 @@ import {
   dispatch,
   inActiveTab,
   mod,
+  moveAddressTo,
   openCommandBar,
   openTab,
   overlay,
   overlayKind,
-  pageHasClosed,
   pressInActiveTab,
   restart,
   sidebar,
@@ -45,17 +45,6 @@ async function moveWindowOffThePointer(): Promise<void> {
     return windowHeight
   })
   await expect.poll(async () => (await state()).layout.content.height, { message: 'the window has moved' }).toBeLessThan(height)
-}
-
-const onlyNewWindowLeft = async () =>
-  (await state()).windows.length === 1 && (await app.evaluate(() => (globalThis as any).arcBrowser.wins.length)) === 1 && app.windows().filter((page) => page.url().includes('index.html')).length === 1
-
-async function moveAddressTo(place: 'sidebar' | 'toolbar'): Promise<void> {
-  const previous = [await sidebar(), await overlay()]
-  await dispatch({ type: 'settings', patch: { addressInSidebar: place === 'sidebar' } })
-  // After Electron replaces the window, the only sidebar Playwright lists can still be the old one.
-  for (const page of previous) await pageHasClosed(page)
-  await expect.poll(onlyNewWindowLeft, 'the window was opened again in its place, not beside it').toBe(true)
 }
 
 async function revealHiddenSidebar(): Promise<void> {

@@ -152,6 +152,13 @@ function letSwitcherSeeRelease(browser: Browser): void {
   })
 }
 
+const RUN_ONCE_WHILE_HELD = new Set<CommandId>(['clearToday', 'fullScreen', 'newTab', 'editUrl'])
+
+function opensTheBarShown(cmd: string, mode: OverlayMode): boolean {
+  if (mode.kind !== 'command') return false
+  return cmd === 'editUrl' ? !!mode.editCurrent : cmd === 'newTab' && !mode.editCurrent && mode.target !== 'split'
+}
+
 export function handleInput(browser: Browser, event: Event, input: Input): void {
   const switcher = browser.window.overlayMode
   if (switcher.kind === 'switcher' && input.type === 'keyUp' && (input.key === 'Control' || input.key === 'Meta')) {
@@ -169,7 +176,8 @@ export function handleInput(browser: Browser, event: Event, input: Input): void 
   const panelsOwnSearch = isFindCommand(cmd) && panelCoversPage(browser)
   if (panelsOwnSearch) return
   event.preventDefault()
-  if (input.isAutoRepeat && (cmd === 'clearToday' || cmd === 'fullScreen')) return
+  if (input.isAutoRepeat && RUN_ONCE_WHILE_HELD.has(cmd as CommandId)) return
+  if (opensTheBarShown(cmd, browser.window.overlayMode)) return browser.setOverlay({ kind: 'none' })
   runCommand(browser, cmd)
 }
 
@@ -185,7 +193,7 @@ export function handleDevtoolsInput(browser: Browser, event: Event, input: Input
 export function runCommand(browser: Browser, cmd: CommandId | string): void {
   if (cmd === 'closeTab' && browser.panelInFront() && !LEFT_OPEN_BY_CLOSE_TAB.has(browser.window.overlayMode.kind)) return dismissPanel(browser)
   if (CHANGES_THE_TAB_SHOWN.test(cmd) && panelCoversPage(browser)) return
-  if (markGetStartedUsed(browser.state, cmd)) browser.changed()
+  if (canRun(browser, cmd as CommandId) && markGetStartedUsed(browser.state, cmd)) browser.changed()
   const tab = browser.activeTab()
   const canvasId = tab ? undefined : browser.space.activeItemId
   if (canvasId && isFindCommand(cmd) && findCanvas(browser.state, canvasId)) return browser.canvases.find(canvasId, CANVAS_FIND_OPS[cmd])
@@ -370,6 +378,8 @@ async function perform(browser: Browser, action: Action): Promise<void> {
       if (action.where === 'split' && browser.splits.sayIfFull(action.splitAt?.target)) return
       browser.setOverlay({ kind: 'none' }, false)
       return browser.tabs.open(action.url, action.where, { splitAt: action.splitAt, addedHttps: action.addedHttps })
+    case 'openPages':
+      return void browser.tabs.openPages(action.addresses)
     case 'reopenClosed':
       return browser.tabs.reopenClosed()
     case 'showLog':
@@ -744,7 +754,7 @@ async function perform(browser: Browser, action: Action): Promise<void> {
       return (await import('./search')).removeSuggestion(history, action.typed, action.row)
     }
     case 'hideGetStarted':
-      browser.state.getStartedUsed = [...GET_STARTED]
+      GET_STARTED.forEach((id) => markGetStartedUsed(browser.state, id))
       return browser.changed()
     case 'openBoard':
       return browser.whatsNew.openBoard(String(action.spotlight))

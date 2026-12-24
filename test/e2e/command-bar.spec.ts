@@ -1,8 +1,8 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  activeTabId, app, base, closeOverlay, compose, dispatch, finishComposing, mod, openCommandBar, openTab, overlay, overlayKind, pageWithUrl, pressInActiveTab, pressInFocusedView, restart, scratchFolder, sidebar, space, state, useApp
+  activeTabId, app, base, closeOverlay, compose, dispatch, finishComposing, mod, openCommandBar, openTab, overlay, overlayKind, pageWithUrl, paste, pressInActiveTab, pressInFocusedView, restart, scratchFolder, searchEnginesSuggest, sidebar, space, state, suggestionsAskedFrom, useApp
 } from './app'
 
 useApp()
@@ -502,13 +502,6 @@ const visitPages = (titles: Record<string, string>, times = 1) =>
     const browser = (globalThis as any).arcBrowser
     for (const [url, title] of Object.entries(titles)) for (let visit = 0; visit < times; visit++) browser.profiles.get(browser.space.profileId).history.visit(url, title)
   }, [titles, times] as const)
-/** What a real paste does to the field, without touching the machine's clipboard. */
-const paste = (field: Locator, text: string, { thenEnterAtOnce = false } = {}) =>
-  field.evaluate((input, { text, thenEnterAtOnce }) => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text)
-    input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: text }))
-    if (thenEnterAtOnce) input.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
-  }, { text, thenEnterAtOnce })
 const visitedAddresses = () =>
   app.evaluate(() => {
     const browser = (globalThis as any).arcBrowser
@@ -750,17 +743,6 @@ test('typing the address of the page in front offers to open it again, because s
 
   await expect(bar.locator('.result', { hasText: 'Switch to Tab' })).toHaveCount(0)
 })
-
-/** Every search engine suggests `suggestion` from now on. */
-const searchEnginesSuggest = (suggestion: string) =>
-  app.evaluate(({ session }, suggestion) => {
-    const asked: string[] = ((globalThis as any).suggestionsAskedFrom = [])
-    session.defaultSession.protocol.handle('https', (request) => {
-      asked.push(request.url)
-      return Response.json(['', [suggestion]])
-    })
-  }, suggestion)
-const suggestionsAskedFrom = (): Promise<string[]> => app.evaluate(() => (globalThis as any).suggestionsAskedFrom)
 
 test('with Kagi as the search engine, what you type goes to Kagi for suggestions and to nobody else', async () => {
   await searchEnginesSuggest('zebra crossing')
