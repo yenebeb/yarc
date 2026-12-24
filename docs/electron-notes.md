@@ -1174,6 +1174,26 @@ its history. `reload()` does nothing on a page that came from a form, so it neve
 
 ---
 
+## 15. Who clicked, and who saves a file **[tested 2026-12-24, Windows 11, Electron 45.8.2]**
+
+`loadURL()` gives the page that is still there a click nobody made, so that it may
+ask to stay. For five seconds, or until the next page arrives, `item.hasUserGesture()` is true for what
+that page and frames of its own origin save. `reload()`, going back and frames of other origins don't get
+one. The file can also come in another tab: the page can send its address to a tab it opened, or to the one that
+opened it. So `savesWhileLeft` in `src/main/core/tab.ts` is asked of every tab, and leaves that click out until
+there is a real one. `input-event` alone can't tell: Electron sends the tab none for a click in a frame of another
+site.
+
+`item.getInitiatorOrigin()` is the frame's origin, also for `blob:` and `data:` files and in a blank frame
+(the page's). It is `null` for a sandboxed frame, a `data:` frame and a page whose own policy sandboxes
+it, and empty for an address YARC loaded. An empty tab and an error page have the origin `null` too. Any frame can
+send itself to a `data:` address, and a sandboxed one to a `blob:null/` address, so neither may be taken for the
+page around it. `webContents.downloadURL()` gives the page's origin, not the
+empty string the documentation promises. When the page is gone before the site answers, `will-download`
+comes without a webContents.
+
+---
+
 ## Summary of choices
 
 | Topic | Choice |

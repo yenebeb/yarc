@@ -92,7 +92,10 @@ export class Spaces {
     const used = new Set(state.spaces.map((space) => space.profileId))
     const deleted = deletedProfileKeys(map)
     const gone = state.profiles.filter((profile) => !used.has(profile.id) && deleted.has(profile.syncKey!))
-    for (const profile of gone) void browser.profiles.remove(profile.id)
+    for (const profile of gone) {
+      browser.downloads.leaveProfile(profile.id)
+      void browser.profiles.remove(profile.id)
+    }
     state.profiles = state.profiles.filter((profile) => !gone.includes(profile))
     const itemsNow = this.itemIds()
     // A page keeps its profile's session: one whose space moved to another profile reopens there.
@@ -144,6 +147,7 @@ export class Spaces {
     if (!this.browser.state.spaces.some((other) => other.profileId === space.profileId)) {
       const profile = this.browser.store.profile(space.profileId)
       for (const favorite of profile?.favorites ?? []) this.browser.dropLive(favorite.id)
+      this.browser.downloads.leaveProfile(space.profileId)
       this.browser.state.profiles = this.browser.state.profiles.filter((other) => other.id !== space.profileId)
       this.browser.closedPages?.endAll()
       void this.browser.profiles.remove(space.profileId)

@@ -51,12 +51,13 @@ async function saveWebPage(page: PageToSave): Promise<string | undefined> {
 
 async function savePageAsPdf(page: PageToSave): Promise<string | undefined> {
   const address = page.wc.getURL()
+  const { session } = page.wc
   // Made at once: the page may go on or close while the dialog is open.
   const making = pageAsPdf(page.wc).catch(() => undefined)
   const file = await chooseFile(page, 'PDF', 'pdf')
   if (!file) return
   const pdf = await making
-  const problem = pdf ? await page.downloads.keep(file, address, pdf) : 'the page can’t be printed'
+  const problem = pdf ? await page.downloads.keep(file, address, session, pdf) : 'the page can’t be printed'
   return problem && `${COULD_NOT_SAVE_PDF}: ${problem}`
 }
 

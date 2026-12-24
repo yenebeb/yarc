@@ -3,6 +3,7 @@ import {
   WebContentsView,
   type BrowserWindowConstructorOptions,
   type ContextMenuParams,
+  type DownloadItem,
   type Event,
   type Input,
   type NavigationEntry,
@@ -128,6 +129,8 @@ export class LiveTab {
   openedBy?: WebContents
   /** The click is also for the first file this tab saves. */
   openedByClick = false
+  /** Electron gives a page a click when YARC loads another address over it, so that the page may ask to stay. */
+  hasClickNobodyMade = false
   private lastClick = 0
   private lastActivation = 0
   private lastUnrequestedPopup = 0
@@ -141,6 +144,14 @@ export class LiveTab {
 
   get userActivated(): boolean {
     return Date.now() - this.lastActivation < USER_ACTIVATION_MS
+  }
+
+  /** With the click nobody made, which isn't for a frame of another site. The file can come in another tab: one this page opened, or that opened it. */
+  savesWhileLeft(file: DownloadItem): boolean {
+    if (this.destroyed || this.problem || !this.hasClickNobodyMade) return false
+    const page = this.wc.mainFrame
+    // Chromium gives an empty tab the origin of any sandboxed frame, 'null'.
+    return !page.isDestroyed() && !!page.url && page.origin === file.getInitiatorOrigin()
   }
 
   constructor(
@@ -249,6 +260,7 @@ export class LiveTab {
       const signInAgent = googleSignInAgent(targetUrl, ua)
       // loadURL's userAgent changes the old page even if it vetoes the navigation. On exit change only the request.
       const leaving = !signInAgent && this.wc.getUserAgent() === yarcAgent(ua)
+      this.hasClickNobodyMade = true
       await this.wc.loadURL(targetUrl, {
         userAgent: this.neverLoaded ? signInAgent : undefined,
         extraHeaders: leaving ? `User-Agent: ${userAgentFor(targetUrl, ua)}` : undefined
@@ -543,6 +555,7 @@ export class LiveTab {
       this.signInWhileLoading = undefined
       this.addedHttps = undefined
       this.goingTo = undefined
+      this.hasClickNobodyMade = false
       this.hung = false
       this.mayHoldText = false
       this.latestFaviconRequest++
@@ -627,7 +640,9 @@ export class LiveTab {
       if (consumeExternalDebuggerInputEvent(wc, input)) return
       externalGestures.record(input)
       if (input.type === 'mouseUp') this.lastClick = Date.now()
-      if (isActivationInput(input)) this.lastActivation = Date.now()
+      if (!isActivationInput(input)) return
+      this.lastActivation = Date.now()
+      this.hasClickNobodyMade = false
     })
     const openExternal = (targetUrl: string, fromOwnMainFrame: boolean) => {
       void openExternalLink(wc, targetUrl, {
