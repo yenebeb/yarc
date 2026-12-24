@@ -19,29 +19,38 @@ const IN_WORDS = new Map([
   ['clipboardWrite', 'change what you copy'],
   ['contentSettings', 'change what sites are allowed to do'],
   ['cookies', 'see and change cookies on the sites it can use'],
+  ['debugger', 'inspect and control the pages you open'],
+  ['declarativeNetRequest', 'block parts of the pages you open'],
   ['declarativeNetRequestFeedback', 'see what pages load'],
   ['desktopCapture', 'see your screen'],
   ['downloads', 'manage your downloads'],
+  ['downloads.open', 'open files you downloaded'],
   ['favicon', 'see the icons of sites you visit'],
+  ['geolocation', 'see your location'],
   ['history', 'see and change your history'],
+  ['identity.email', 'see your email address'],
   ['management', 'manage your extensions'],
   ['nativeMessaging', 'talk to other apps on this computer'],
   ['notifications', 'send you notifications'],
   ['pageCapture', 'save the pages you open'],
   ['privacy', 'change your privacy settings'],
+  ['proxy', 'choose how you connect to the internet'],
   ['readingList', 'see and change your reading list'],
   ['sessions', 'see the tabs you closed'],
+  ['system.storage', 'see and eject your drives'],
   ['tabCapture', 'see and hear your tabs'],
   ['tabGroups', 'see and change your tab groups'],
   ['tabs', 'see your open tabs'],
   ['topSites', 'see the sites you visit most'],
+  ['ttsEngine', 'see the text that is read aloud'],
+  ['userScripts', 'run scripts you add to it'],
   ['webNavigation', 'see the pages you open']
 ])
 
 /** Chrome gives these without a question: alone they reach nothing of the user's. */
 const UNASKED = new Set([
-  'activeTab', 'alarms', 'background', 'contextMenus', 'declarativeNetRequestWithHostAccess', 'fontSettings', 'gcm', 'identity', 'idle', 'offscreen', 'power',
-  'scripting', 'search', 'sidePanel', 'storage', 'system.cpu', 'system.display', 'system.memory', 'unlimitedStorage', 'webRequest', 'webRequestBlocking'
+  'activeTab', 'alarms', 'background', 'contextMenus', 'declarativeContent', 'declarativeNetRequestWithHostAccess', 'downloads.shelf', 'downloads.ui', 'fontSettings', 'gcm', 'identity', 'idle', 'offscreen', 'power',
+  'scripting', 'search', 'sidePanel', 'storage', 'system.cpu', 'system.display', 'system.memory', 'tts', 'unlimitedStorage', 'webRequest', 'webRequestAuthProvider', 'webRequestBlocking'
 ])
 
 /** What of these grants needs no question. */
@@ -58,7 +67,8 @@ function sitesInWords(origins: string[]): string {
 
 export function wantsInWords({ permissions, origins }: Grant): string[] {
   const onSites = origins.length ? [`read and change what you see on ${sitesInWords(origins)}`] : []
-  return [...onSites, ...permissions.flatMap((permission) => IN_WORDS.get(permission) ?? [])]
+  const unknown = permissions.every(isKnown) ? [] : ['use a permission YARC doesn’t know']
+  return [...onSites, ...permissions.flatMap((permission) => IN_WORDS.get(permission) ?? []), ...unknown]
 }
 
 /** chrome.permissions: an extension gets more than its manifest requires only after the user allows it. */

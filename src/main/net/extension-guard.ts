@@ -28,6 +28,8 @@ type IpcEvent = PageEvent | IpcMainServiceWorkerEvent | IpcMainServiceWorkerInvo
 export interface ExtensionGuardHost {
   fromUi(event: PageEvent): boolean
   tabAddress(tabId: number): string | undefined
+  /** Whether the user sees a question about what an extension may do. */
+  questionIsOpen(): boolean
 }
 
 interface TabDetails {
@@ -74,6 +76,7 @@ export class ExtensionGuard {
     if (permission && !this.access.has(extension.id, permission)) throw new Refused(`The extension needs the "${permission}" permission.`)
     if (api.startsWith('cookies.')) this.checkCookieAddress(extension.id, api, args[0])
     if (OPENS_PAGES.has(api)) this.checkOpenedAddresses(extension, args)
+    if (api === 'browserAction.openPopup' && this.host.questionIsOpen()) throw new Refused("A popup can't open while the user is asked a question.")
     if (api === 'tabs.insertCSS') this.checkChangedPage(extension.id, args[0])
     const answer = await run()
     if (api === 'cookies.getAll') return (answer as Cookie[]).filter((cookie) => this.access.reaches(extension.id, cookieAddress(cookie)))

@@ -2,7 +2,7 @@ import type { WebContents } from 'electron'
 import { EXTENSION_STORES } from '../../shared/url.ts'
 import { ActiveTabGrants } from './extension-capture-policy.ts'
 import type { ExtensionGrants, Grant } from './extension-grants.ts'
-import { patternCovers, patternMatches } from './match-patterns.ts'
+import { patternCovers, patternMatches, patternsCoverPages } from './match-patterns.ts'
 
 /** Chrome ignores these in optional_permissions. */
 const NEVER_OPTIONAL = new Set(['debugger', 'declarativeNetRequest', 'devtools', 'experimental', 'geolocation', 'mdns', 'proxy', 'tts', 'ttsEngine', 'wallpaper'])
@@ -10,6 +10,8 @@ const NEVER_OPTIONAL = new Set(['debugger', 'declarativeNetRequest', 'devtools',
 interface Declared {
   required: Grant
   optional: Grant
+  /** The pages Chromium runs its scripts on, whatever origins it has: all of them for a page in the developer tools. */
+  scripted: string[]
 }
 
 export type Manifest = Record<string, unknown>
@@ -19,6 +21,11 @@ export function distinctStrings(list: unknown): string[] {
 }
 
 const isPattern = (entry: string): boolean => entry === '<all_urls>' || entry.includes('://')
+
+function scriptedPages({ content_scripts: scripts, devtools_page: devtoolsPage }: Manifest): string[] {
+  const pages = Array.isArray(scripts) ? scripts.flatMap((script: { matches?: unknown } | null) => distinctStrings(script?.matches)) : []
+  return devtoolsPage ? ['<all_urls>', ...pages] : pages
+}
 
 function readDeclared(manifest: Manifest): Declared {
   const required = distinctStrings(manifest.permissions)
@@ -32,7 +39,8 @@ function readDeclared(manifest: Manifest): Declared {
     optional: {
       permissions: optional.filter((entry) => !isPattern(entry) && !NEVER_OPTIONAL.has(entry)),
       origins: hostsAreSeparate ? distinctStrings(manifest.optional_host_permissions) : optional.filter(isPattern)
-    }
+    },
+    scripted: scriptedPages(manifest)
   }
 }
 
@@ -108,6 +116,17 @@ export class ExtensionAccess {
     return {
       permissions: wanted.permissions.filter((permission) => !permissions.includes(permission)),
       origins: wanted.origins.filter((origin) => !isCovered(origin, origins))
+    }
+  }
+
+  /** What a new version's manifest requires that the extension doesn't have now. */
+  missingFor(extensionId: string, manifest: Manifest): Grant {
+    const { permissions, origins } = this.held(extensionId)
+    const { required, scripted } = readDeclared(manifest)
+    const scriptedNow = [...origins, ...this.declaredBy(extensionId).scripted]
+    return {
+      permissions: required.permissions.filter((permission) => !permissions.includes(permission)),
+      origins: [...required.origins.filter((origin) => !patternsCoverPages(origins, origin)), ...scripted.filter((origin) => !patternsCoverPages(scriptedNow, origin))]
     }
   }
 

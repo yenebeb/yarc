@@ -340,6 +340,8 @@ export interface ExtensionInfo {
   name: string
   optionsUrl?: string
   unpacked?: boolean
+  /** A new version waits, because it wants more than the extension may do. `undecided`: the user hasn't said Not Now to all of it. */
+  update?: { wants: string[]; undecided: boolean }
 }
 
 export interface SidePanelLayout {

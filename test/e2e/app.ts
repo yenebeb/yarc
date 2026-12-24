@@ -24,10 +24,10 @@ export const hits: string[] = []
 let server: Server
 let secureServer: Server
 let feedPosts: string[] = []
-const downloads = new Map<string, string>()
+const downloads = new Map<string, string | Buffer>()
 interface DownloadInHalves {
   name: string
-  body: string
+  body: string | Buffer
   /** The ETag of a site that can go on from any byte. */
   version?: string
   resumedFrom: number[]
@@ -41,10 +41,10 @@ const launchedApps: ElectronApplication[] = []
 const profileFolders: string[] = []
 
 /** Saved under the last part of `path`. */
-export const serveDownload = (path: string, body: string) => downloads.set(`/${path}`, body)
+export const serveDownload = (path: string, body: string | Buffer) => downloads.set(`/${path}`, body)
 
 /** A download whose second half waits until the test sends it, or cuts every connection that asks for it. With a `version` the site can go on with the file, and then sends all that is missing. `/latest/<name>` sends on to an address that is good until somebody asks for the next. */
-export function serveDownloadInHalves(name: string, body: string, version?: string): { sendTheRest: () => void; cutTheConnection: () => void; resumedFrom: number[] } {
+export function serveDownloadInHalves(name: string, body: string | Buffer, version?: string): { sendTheRest: () => void; cutTheConnection: () => void; resumedFrom: number[] } {
   const download: DownloadInHalves = { name, body, version, resumedFrom: [], waiting: [] }
   downloadsInHalves.set(`/${name}`, download)
   const finishAll = (rest: 'sent' | 'cut') => () => {

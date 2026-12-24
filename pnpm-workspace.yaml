@@ -28,4 +28,5 @@ patchedDependencies:
   electron-chrome-extensions: patches/electron-chrome-extensions.patch
   # Scope "Chrome" -> appName branding to the item's main action buttons so it never rewrites "Install Chrome" or unrelated spans.
   # Only the store's own origin gets its API. An extension removed on the store's page is removed as in Settings (uninstall).
+  # checkForUpdates and downloadExtensionFromURL are exported, for the new versions YARC keeps apart until they may load.
   electron-chrome-web-store: patches/electron-chrome-web-store.patch

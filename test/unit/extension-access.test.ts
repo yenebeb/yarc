@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, test } from 'node:test'
 import type { Extension, WebContents } from 'electron'
 import { ExtensionAccess, type Manifest } from '../../src/main/net/extension-access.ts'
-import { ExtensionGrants } from '../../src/main/net/extension-grants.ts'
+import { ExtensionGrants, type Grant } from '../../src/main/net/extension-grants.ts'
 import { ExtensionGuard } from '../../src/main/net/extension-guard.ts'
 import { ExtensionPermissions, onlyUnasked, wantsInWords } from '../../src/main/net/extension-permissions.ts'
 
@@ -17,7 +17,7 @@ const TAB = 7
 
 /** One extension with this manifest, and a user who answers its questions. */
 function install(manifest: Manifest, { answer = true, file = join(mkdtempSync(join(tmpdir(), 'yarc-grants-')), 'grants.json') } = {}) {
-  const user = { answer, clicked: false }
+  const user = { answer, clicked: false, isAsked: false }
   const asked: string[][] = []
   const told: string[] = []
   const access = new ExtensionAccess(new ExtensionGrants(file), (id) => (id === ID ? { manifest_version: 3, ...manifest } : undefined))
@@ -33,7 +33,7 @@ function install(manifest: Manifest, { answer = true, file = join(mkdtempSync(jo
     },
     changed: (_id, event) => void told.push(event)
   })
-  const guard = new ExtensionGuard(access, permissions, { fromUi: () => false, tabAddress: (tabId) => (tabId === TAB ? BANK : undefined) })
+  const guard = new ExtensionGuard(access, permissions, { fromUi: () => false, tabAddress: (tabId) => (tabId === TAB ? BANK : undefined), questionIsOpen: () => user.isAsked })
   const extension = { id: ID, name: 'Test', url: `chrome-extension://${ID}/` } as Extension
   const call = (api: string, details?: unknown, result?: unknown) => guard.call(extension, api, [details], () => result)
   return { access, guard, call, user, asked, told, file }
@@ -212,6 +212,13 @@ describe('the other APIs', () => {
   })
 })
 
+test('a popup opens by itself only while the user is asked nothing', async () => {
+  const { call, user } = install({})
+  assert.equal(await call('browserAction.openPopup', undefined, 'opened'), 'opened')
+  user.isAsked = true
+  await assert.rejects(call('browserAction.openPopup', undefined, 'opened'), /asked a question/)
+})
+
 describe('an extension that asks for more', () => {
   const optional: Manifest = { permissions: ['storage'], optional_permissions: ['tabs', 'cookies', 'alarms'], optional_host_permissions: ['*://*.bank.test/*'] }
   const wanted = { permissions: ['tabs'], origins: ['https://bank.test/*'] }
@@ -296,5 +303,63 @@ describe('an extension that asks for more', () => {
       'see your open tabs'
     ])
     assert.deepEqual(wantsInWords({ permissions: [], origins: ['https://a.test/*', '<all_urls>'] }), ['read and change what you see on all sites'])
+  })
+})
+
+describe('what a new version of an extension wants beyond what it may do now', () => {
+  const news = (before: Manifest, after: Manifest, allowed: Partial<Grant> = {}) => {
+    const { access } = install(before)
+    access.allow(ID, { permissions: [], origins: [], ...allowed })
+    return wantsInWords(access.missingFor(ID, { manifest_version: 3, ...after }))
+  }
+  const scriptsOn = (...matches: string[]) => ({ content_scripts: [{ matches, js: ['page.js'] }] })
+  const allSites = ['read and change what you see on all sites']
+  const onBank = ['read and change what you see on bank.test']
+
+  test('what it already requires, or what Chrome gives without a question, is nothing', () => {
+    assert.deepEqual(news({ permissions: ['tabs'], host_permissions: ['https://*/*'] }, { permissions: ['tabs', 'storage', 'declarativeContent'], host_permissions: ['https://bank.test/*'] }), [])
+  })
+
+  test('what you allowed when it was optional is nothing, and what you didn’t is something', () => {
+    const before = { optional_permissions: ['tabs', 'history'], optional_host_permissions: ['*://*/*'] }
+    const after = { permissions: ['tabs', 'history'], host_permissions: ['https://bank.test/*'] }
+    assert.deepEqual(news(before, after), [...onBank, 'see your open tabs', 'see and change your history'])
+    assert.deepEqual(news(before, after, { permissions: ['tabs'], origins: ['https://bank.test/*'] }), ['see and change your history'])
+  })
+
+  test('a permission the version you have gave up counts again', () => {
+    assert.deepEqual(news({ permissions: ['storage'] }, { permissions: ['storage', 'tabs'] }), ['see your open tabs'])
+  })
+
+  test('its sites are the same when they move to a manifest of version 3', () => {
+    const older = { manifest_version: 2, permissions: ['tabs', 'http://*/*', 'https://*/*'] }
+    assert.deepEqual(news(older, { permissions: ['tabs', 'scripting'], host_permissions: ['<all_urls>'] }), [])
+    assert.deepEqual(news({ manifest_version: 2, permissions: ['https://bank.test/*'] }, { host_permissions: ['https://*.bank.test/*'] }), ['read and change what you see on all bank.test sites'])
+  })
+
+  test('scripts on pages it had neither scripts nor permission for count as those sites', () => {
+    assert.deepEqual(news(scriptsOn('https://bank.test/*'), scriptsOn('https://bank.test/account/*')), [])
+    assert.deepEqual(news({ host_permissions: ['https://bank.test/*'] }, scriptsOn('https://bank.test/*')), [])
+    assert.deepEqual(news({}, scriptsOn('https://bank.test/*')), onBank)
+    assert.deepEqual(news(scriptsOn('https://bank.test/*'), scriptsOn('<all_urls>')), allSites)
+  })
+
+  test('permission for a site is more than scripts on it, and a page in the developer tools is all sites', () => {
+    assert.deepEqual(news(scriptsOn('https://bank.test/*'), { host_permissions: ['https://bank.test/*'] }), onBank)
+    assert.deepEqual(news({}, { devtools_page: 'devtools.html' }), allSites)
+    assert.deepEqual(news({ devtools_page: 'devtools.html' }, { devtools_page: 'devtools.html', ...scriptsOn('<all_urls>') }), [])
+  })
+
+  test('a site pattern YARC can’t read counts as all sites, once', () => {
+    const files = { host_permissions: ['file:///*'] }
+    assert.deepEqual(news({}, files), allSites)
+    assert.deepEqual(news(files, files), [])
+    assert.deepEqual(news({ host_permissions: ['<all_urls>'] }, files), [])
+    assert.deepEqual(news(files, { host_permissions: ['<all_urls>'] }), allSites)
+  })
+
+  test('a permission YARC has no words for is still named as something, without its own name', () => {
+    assert.deepEqual(news({ permissions: ['tabs'] }, { permissions: ['tabs', 'Press Update!', 'constructor'] }), ['use a permission YARC doesn’t know'])
+    assert.deepEqual(news({ permissions: ['somethingNew'] }, { permissions: ['somethingNew'] }), [])
   })
 })

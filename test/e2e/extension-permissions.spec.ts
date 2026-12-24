@@ -71,6 +71,14 @@ async function installWithPopup(wanted: { permissions: string[] }): Promise<stri
   return id
 }
 
+/** Under Playwright Electron never says how big a popup's page is, which the popup waits for before it shows itself. */
+const popupHasLoaded = () =>
+  app.evaluate(() => {
+    const browser = (globalThis as any).arcBrowser
+    const { popup } = browser.extensions.byProfile.get(browser.store.activeSpace.profileId).library.api.browserAction
+    popup.browserWindow?.webContents.emit('preferred-size-changed', {}, { width: 300, height: 400 })
+  })
+
 const popupOnScreen = () =>
   app.evaluate(() => {
     const browser = (globalThis as any).arcBrowser
@@ -85,14 +93,7 @@ async function openPopup(id: string): Promise<Page> {
   await expect.poll(() => !!opened(), { message: 'the popup opened' }).toBe(true)
   const page = opened()!
   await page.getByRole('button', { name: 'Ask' }).waitFor()
-  await app.evaluate(() => {
-    const browser = (globalThis as any).arcBrowser
-    const popup = browser.extensions.byProfile.get(browser.store.activeSpace.profileId).library.api.browserAction.popup
-    // Under Playwright Electron never says how big its page is, which it waits for before it shows itself.
-    popup.setSize({ width: 300, height: 400 })
-    popup.updatePosition()
-    popup.show()
-  })
+  await popupHasLoaded()
   return page
 }
 
@@ -337,6 +338,59 @@ test('opening an extension again instead of answering it takes its question away
   await popup.getByRole('button', { name: 'Ask' }).click()
   await press('Allow')
   await expect(popup).toHaveTitle('Allowed: true')
+})
+
+test('opening another extension instead of answering a question takes it away too', async () => {
+  const wanted = { permissions: ['tabs'] }
+  const asking = await openExtensionPage(await install({ optional_permissions: wanted.permissions }, { 'page.js': asksFor(wanted) }))
+  const other = await installWithPopup({ permissions: ['history'] })
+  await asking.getByRole('button', { name: 'Ask' }).click()
+  await expect(await prompt()).toBeVisible()
+
+  await openPopup(other)
+  await expect(await prompt()).toHaveCount(0)
+  await expect(asking).toHaveTitle('Allowed: false')
+  expect(await popupOnScreen()).toBe(true)
+})
+
+test('an extension can’t open its popup by itself over a question', async () => {
+  const other = await installWithPopup({ permissions: ['history'] })
+  const otherPage = await openExtensionPage(other)
+  await openTab('/bank')
+  const popup = await openPopup(await installWithPopup({ permissions: ['tabs'] }))
+  await popup.getByRole('button', { name: 'Ask' }).click()
+  await expect(await prompt()).toBeVisible()
+
+  expect(await failure(otherPage, 'action.openPopup', {})).toContain('while the user is asked a question')
+  await expect(await prompt()).toBeVisible()
+  await press('Allow')
+  await expect(popup).toHaveTitle('Allowed: true')
+  expect(await failure(otherPage, 'action.openPopup', {}), 'nothing is asked any more').toBe('no error')
+  await pageWithUrl(`${other}/popup.html`)
+})
+
+test('another extension’s popup that is still loading doesn’t come up over a question', async () => {
+  const wanted = { permissions: ['tabs'] }
+  const otherPage = await openExtensionPage(await installWithPopup({ permissions: ['history'] }))
+  const otherTab = await activeTabId()
+  const asking = await openExtensionPage(await install({ optional_permissions: wanted.permissions }, { 'page.js': asksFor(wanted) }))
+  const askingTab = await activeTabId()
+
+  expect(await failure(otherPage, 'action.openPopup', {})).toBe('no error')
+  await asking.getByRole('button', { name: 'Ask' }).click()
+  await expect(await prompt()).toBeVisible()
+  await popupHasLoaded()
+  expect(await popupOnScreen()).toBe(false)
+
+  await dispatch({ type: 'activate', id: otherTab })
+  await expect(await prompt()).toHaveCount(0)
+  expect(await failure(otherPage, 'action.openPopup', {})).toBe('no error')
+  await dispatch({ type: 'activate', id: askingTab })
+  await expect(await prompt()).toBeVisible()
+  await popupHasLoaded()
+  expect(await popupOnScreen(), 'nor when you come back to it').toBe(false)
+  await press('Allow')
+  await expect(asking).toHaveTitle('Allowed: true')
 })
 
 test('an extension can ask while the page in front could not be loaded', async () => {
