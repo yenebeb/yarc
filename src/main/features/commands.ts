@@ -10,7 +10,6 @@ import { commandForInput, pageComesFirst, type CommandId } from '../../shared/ke
 import { validSettingsPatch } from '../../shared/settings'
 import { resizeGroup, splitOf } from '../../shared/split'
 import { findCanvas, findFolder, findItem, spaceItems } from '../../shared/tree'
-import { showsPeekingSidebar } from '../../shared/sidebar-geometry'
 import type { ID, OverlayMode, PinnedFolder } from '../../shared/types'
 import { hostOf } from '../../shared/url'
 import type { Browser } from '../browser'
@@ -538,6 +537,10 @@ async function perform(browser: Browser, action: Action): Promise<void> {
     }
     case 'toggleSidebar':
       return toggleSidebar(browser)
+    case 'sidebarDrawn':
+      return browser.window.uncoverSidebar()
+    case 'peekingSidebarDrawn':
+      return browser.peekingSidebarDrawn()
     case 'sidebarReveal': {
       if (browser.state.settings.sidebarVisible || browser.cur.sidebarReveal === action.show || browser.panelInFront()) return
       browser.cur.sidebarReveal = action.show
@@ -862,9 +865,8 @@ function backToPeekingSidebar(browser: Browser): void {
 function toggleSidebar(browser: Browser): void {
   const settings = browser.state.settings
   settings.sidebarVisible = !settings.sidebarVisible
-  browser.cur.sidebarReveal = false
-  if (showsPeekingSidebar(browser.window.overlayMode)) browser.window.setOverlay({ kind: 'none' }, undefined)
-  browser.relayout()
+  browser.changed()
+  browser.slideWithSidebar()
   if (browser.tour && browser.window.overlayMode.kind === 'none') browser.setOverlay({ kind: 'tour' }, false)
   browser.tourEvent('toggleSidebar')
 }

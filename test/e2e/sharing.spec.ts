@@ -374,6 +374,7 @@ test('a page that two windows have open stays in the window that shows it when a
   const agenda = await openTab('/agenda')
   await openTab('/slides')
   const meeting = await openMeeting()
+  await dispatch({ type: 'splitWith', id: agenda })
   await selectInNewWindow(agenda)
   const inFirstWindow = () => app.evaluate((_electron, id) => {
     const { wins, live } = (globalThis as any).arcBrowser

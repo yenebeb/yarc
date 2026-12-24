@@ -394,7 +394,7 @@ export interface AppState extends PersistedState {
   /** The running YARC's version, for About; empty in a development build. */
   appVersion: string
   /** `elsewhere`: live in another window, shown here as a still. `bar`: a split pane's bar above the page. */
-  layout: { content: Rect; views: { id: ID; rect: Rect; bar?: Rect; elsewhere?: boolean }[]; splitId?: ID; devtools?: { id: ID; bar: Rect; rect: Rect }[]; sidePanel?: SidePanelLayout; debuggers?: DebuggerBarLayout[] }
+  layout: { windowWidth: number; content: Rect; views: { id: ID; rect: Rect; bar?: Rect; elsewhere?: boolean }[]; splitId?: ID; devtools?: { id: ID; bar: Rect; rect: Rect }[]; sidePanel?: SidePanelLayout; debuggers?: DebuggerBarLayout[] }
   update: UpdateStatus
   /** While changes wait that the user hasn't looked at: the sidebar's What's New pill. Nothing opens by itself. */
   whatsNew?: { boards: FeatureBoard[] }
@@ -410,6 +410,8 @@ export interface AppState extends PersistedState {
   defaultBrowser?: DefaultBrowserState
   /** `waiting`: hidden under the welcome. `arriving`: just after it, sliding in once. */
   sidebarEntrance?: 'waiting' | 'arriving'
+  /** The pages are on their way to cover or uncover the pinned sidebar. */
+  pagesMoving?: 'sliding' | 'jumping'
   /** While the practice tour runs. */
   tour?: TourProgress
   /** Tabs playing out of sight. `cards`: oldest first. `videos`: cards whose video can float again. `songs`: what their pages say they play. */

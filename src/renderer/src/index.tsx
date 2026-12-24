@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { hasLandscape, themeForSpace } from '../../shared/sea'
 import { createRoot } from 'react-dom/client'
 import { devtoolsHeightWithin, devtoolsWidthWithin } from '../../shared/devtools-layout'
@@ -62,7 +62,8 @@ function App() {
   useEffect(() => void (document.title = title), [title])
   if (!state || !space) return null
   const s = state.settings
-  const hidden = !s.sidebarVisible
+  const hidden = !s.sidebarVisible && !state.pagesMoving
+  const sidebarColumn = hidden ? 0 : s.sidebarWidth
   const fullscreenPage =
     state.layout.views.length === 1 &&
     state.layout.content.x === 0 &&
@@ -70,15 +71,15 @@ function App() {
   const toolbar = showsToolbar(state)
 
   return (
-    <div className={cx(isMac ? 'mac' : 'win', toolbar && 'with-toolbar', showsLockedTitleBar(state) && 'with-title-bar', hidden && 'sidebar-hidden', s.sidebarRight && 'sidebar-right', state.fullscreen && 'fullscreen')} style={{ height: '100%' }}>
+    <div className={cx(isMac ? 'mac' : 'win', toolbar && 'with-toolbar', showsLockedTitleBar(state) && 'with-title-bar', hidden && 'sidebar-hidden', state.pagesMoving, s.sidebarRight && 'sidebar-right', state.fullscreen && 'fullscreen')} style={{ height: '100%', '--sidebar-column': `${sidebarColumn}px` } as CSSProperties}>
       <SceneFade id={sceneId(space)} background={space.background}>
         {space.background === 'gallery' ? (
           <GalleryImage choice={space.gallery} day={sea.galleryDay} />
         ) : (
-          <SpaceLandscape space={space} sea={sea} moving={state.seaMoving} home={state.layout.views.length === 0 ? state.layout.content : undefined} sidebar={hidden ? 0 : s.sidebarWidth} />
+          <SpaceLandscape space={space} sea={sea} moving={state.seaMoving} home={state.layout.views.length === 0 ? state.layout.content : undefined} sidebar={sidebarColumn} />
         )}
       </SceneFade>
-      <div className={cx('page-frost', state.layout.views.length > 0 && 'on')} style={{ [s.sidebarRight ? 'right' : 'left']: hidden ? 0 : s.sidebarWidth }} />
+      <div className={cx('page-frost', state.layout.views.length > 0 && 'on')} />
       {!hidden && !fullscreenPage ? <Sidebar state={state} /> : null}
       {toolbar && !fullscreenPage ? <Toolbar state={state} /> : null}
       {hidden ? (

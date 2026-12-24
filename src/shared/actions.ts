@@ -88,6 +88,10 @@ export type Action =
   /** Starts with an `id`, ends without one. */
   | { type: 'tabDrag'; id?: ID }
   | { type: 'toggleSidebar' }
+  /** The UI has drawn what the pages are about to uncover. */
+  | { type: 'sidebarDrawn' }
+  /** The peeking sidebar has come in and stands still. */
+  | { type: 'peekingSidebarDrawn' }
   | { type: 'sidebarReveal'; show: boolean }
   /** F6 (1) or Shift+F6 (-1) past the last of the UI's own areas. */
   | { type: 'focusPastUi'; step: 1 | -1 }

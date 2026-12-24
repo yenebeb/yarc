@@ -331,7 +331,11 @@ function PeekingSidebar({ state, focus, opening, children, above }: { state: App
     if (focus) moveToArea(focus, true)
   }, [focus, opening])
   return (
-    <div className={cx(isMac ? 'mac' : 'win', state.fullscreen && 'fullscreen', state.settings.sidebarRight && 'sidebar-right')} style={{ height: '100%' }}>
+    <div
+      className={cx(isMac ? 'mac' : 'win', state.fullscreen && 'fullscreen', state.settings.sidebarRight && 'sidebar-right')}
+      style={{ height: '100%' }}
+      onAnimationEnd={({ animationName }) => animationName.startsWith('slide-in') && dispatch({ type: 'peekingSidebarDrawn' })}
+    >
       {children}
       <Sidebar state={state} floating />
       {above}

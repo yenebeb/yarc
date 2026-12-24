@@ -101,9 +101,10 @@ import { Tabs } from './features/tabs'
 import { WhatsNew } from './features/whats-new'
 import { Practice } from './features/practice'
 import { Updater } from './update/updater'
-import { MainWindow, PAD, type ViewSlot } from './core/window'
+import type { SlideOrder, ViewSlot } from './core/page-slide'
+import { MainWindow, PAD } from './core/window'
 import { setAppIcon } from './core/app-icon'
-import { setUiReduceMotion } from './core/ui-view'
+import { motionReduced, setUiReduceMotion } from './core/ui-view'
 import { StateTarget } from './features/state-sender'
 import { applyView, captureView, cascade, newView, selectedIn, spaceOf, splitsIn, stateForView, viewFromState } from './features/window-state'
 
@@ -130,7 +131,7 @@ class WindowSession {
   /** Closing because a window of the other kind took its place (`Browser.reopenWindows`). */
   replaced = false
   fullscreenTab: LiveTab | undefined
-  layout: AppState['layout'] = { content: { x: 0, y: 0, width: 0, height: 0 }, views: [] }
+  layout: AppState['layout'] = { windowWidth: 0, content: { x: 0, y: 0, width: 0, height: 0 }, views: [] }
   uiTarget = new StateTarget()
   overlayTarget = new StateTarget()
   readonly search: PageSearch
@@ -852,6 +853,7 @@ export class Browser implements TabHost {
       seaMoving: !this.state.settings.reduceMotion && !pauseHarbour && isInFront && this.seaShows(window, mode),
       seaHour: this.seaHour,
       sidebarEntrance: this.sidebarEntrance(window, mode),
+      pagesMoving: window.main.pagesMoving,
       tour: this.tour,
       peek: window.peek && !window.peek.tab.destroyed ? window.peek.tab.info() : undefined,
       layout: window.layout,
@@ -1080,6 +1082,24 @@ export class Browser implements TabHost {
     this.changed()
   }
 
+  /** The pages move with the sidebar instead of jumping. Not under a panel, nor as a peeked sidebar docks, nor with a bar beside them: the UI's process draws that, and never in the same frame as the page moves. */
+  slideWithSidebar(): void {
+    const window = this.cur
+    const { splitId, devtools, debuggers, sidePanel } = window.layout
+    const besideABar = !!(splitId || devtools?.length || debuggers?.length || sidePanel)
+    const jumps = window.main.overlayMode.kind !== 'none' || besideABar || motionReduced()
+    this.layout(false, {
+      distance: jumps ? 0 : this.state.settings.sidebarWidth - PAD,
+      ended: () =>
+        this.resumeIn(window, () => {
+          if (this.state.settings.sidebarVisible && showsPeekingSidebar(this.window.overlayMode)) this.setOverlay({ kind: 'none' }, false)
+          this.syncTrafficLights()
+          this.emitSoon()
+        })
+    })
+    this.emit()
+  }
+
   activeTab(): LiveTab | undefined {
     if (this.cur.peek && !this.cur.peek.tab.destroyed) return this.cur.peek.tab
     const id = this.space.activeItemId
@@ -1248,6 +1268,7 @@ export class Browser implements TabHost {
     this.layout()
     if (focus && this.pageInFront()) tab.wc.focus()
     this.changed()
+    this.emit()
   }
 
   focusWhatIsShown(): void {
@@ -1282,6 +1303,7 @@ export class Browser implements TabHost {
     this.layout()
     if (focus && this.pageInFront()) page.wc.focus()
     this.changed()
+    this.emit()
   }
 
   private get sidebarInSight(): boolean {
@@ -1289,7 +1311,14 @@ export class Browser implements TabHost {
   }
 
   private syncTrafficLights(): void {
-    this.window.setTrafficLights(this.sidebarInSight, trafficLightsAt(this.frame()))
+    const { pagesMoving, peekingSidebarDrawn } = this.window
+    const uncovered = this.state.settings.sidebarVisible && !pagesMoving
+    this.window.setTrafficLights(uncovered || peekingSidebarDrawn, trafficLightsAt(this.frame()))
+  }
+
+  peekingSidebarDrawn(): void {
+    this.window.peekingSidebarDrawn = showsPeekingSidebar(this.window.overlayMode)
+    this.syncTrafficLights()
   }
 
   private peekArea(): Rect {
@@ -1313,14 +1342,13 @@ export class Browser implements TabHost {
     }
   }
 
-  layout(keepElsewhere = false): void {
+  layout(keepElsewhere = false, slide?: SlideOrder): void {
     const mainWindow = this.window
     if (!mainWindow || mainWindow.win.isDestroyed()) return
     const settings = this.state.settings
     const fullscreen = this.cur.fullscreenTab
     const laidOut = stopwatch('layout')
     let content = mainWindow.contentRect(settings.sidebarVisible, settings.sidebarWidth, settings.sidebarRight, !!fullscreen, settings.titleBarLocked)
-    this.syncTrafficLights()
     mainWindow.setAppearance(this.appearance())
     const views: AppState['layout']['views'] = []
     let splitId: ID | undefined
@@ -1452,9 +1480,10 @@ export class Browser implements TabHost {
           rect: panelDocked.panel
         }
       }
-      this.show(slots)
+      this.show(slots, slide)
     }
-    this.cur.layout = { content: pageArea ?? layoutArea, views, splitId, devtools, sidePanel, debuggers }
+    this.syncTrafficLights()
+    this.cur.layout = { windowWidth: mainWindow.size().width, content: pageArea ?? layoutArea, views, splitId, devtools, sidePanel, debuggers }
     this.tabs.hidden.shown(views.map((view) => view.id))
     mainWindow.toasts?.place(pageArea ?? layoutArea)
     this.dropAiNoticeLeftBehind()
@@ -1609,7 +1638,7 @@ export class Browser implements TabHost {
   }
 
   /** A page can be in one window only: one another window shows moves here, and that window shows a still of it. */
-  private show(slots: ViewSlot[]): void {
+  private show(slots: ViewSlot[], slide?: SlideOrder): void {
     // A view has one parent: the floating video goes back into its page first.
     this.media.takeBackFloating(slots.map((slot) => slot.view))
     for (const other of this.wins) {
@@ -1620,7 +1649,7 @@ export class Browser implements TabHost {
       }
     }
     const outOfSight = this.sharing?.views().filter((view) => !slots.some((slot) => slot.view === view) && !this.heldElsewhere(view))
-    this.window.show(slots, outOfSight)
+    this.window.show(slots, outOfSight, slide)
     this.canvases.showing((view) => this.wins.some((window) => window.open && window.main.isShown(view)))
   }
 

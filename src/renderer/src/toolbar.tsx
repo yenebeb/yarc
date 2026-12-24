@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from 'react'
+import { useRef, type CSSProperties } from 'react'
 import type { AppState, LiveInfo, Rect } from '../../shared/types'
 import { activeSpace, cx, dispatch, displayHost, isMac, withAnchor, withShortcut } from './api'
 import { ExtensionBar } from './ExtensionBar'
@@ -6,13 +6,14 @@ import { escapeToPage } from './focus-areas'
 import { HostName, NotSecure } from './HostName'
 import { Icon } from './icons'
 import { findTab } from './sidebar-tree'
-import { useWindowSize } from './window-size'
 
 const ADDRESS_MAX_WIDTH = 520
 const ADDRESS_MIN_WIDTH = 160
 const ADDRESS_GAP = 12
 /** Windows' three 46px buttons. */
 const CAPTION_BUTTONS_WIDTH = 140
+/** The menu's button and the sidebar's, with the space around them. */
+const LEAD_WIDTH = 76
 /** Back, forward, reload and Start Page: four 28px buttons 2px apart, after the toolbar's 2px gap. */
 const NAV_WIDTH = 120
 
@@ -24,22 +25,19 @@ function currentPage(state: AppState) {
 
 /** Windows, Linux: the strip Windows' buttons sit in, holding what the Mac's sidebar has at its top. */
 export function Toolbar({ state }: { state: AppState }) {
-  const nav = useRef<HTMLSpanElement>(null)
-  const [navEnd, setNavEnd] = useState(0)
-  useLayoutEffect(() => setNavEnd(nav.current?.getBoundingClientRect().right ?? 0))
-  const { content } = state.layout
-  const end = useWindowSize().width - CAPTION_BUTTONS_WIDTH - ADDRESS_GAP
+  const { content, windowWidth } = state.layout
+  const end = windowWidth - CAPTION_BUTTONS_WIDTH - ADDRESS_GAP
   const pinnedLeft = state.settings.sidebarVisible && !state.settings.sidebarRight
   const navOverPage = pinnedLeft && end - content.x >= NAV_WIDTH + ADDRESS_GAP + ADDRESS_MIN_WIDTH
-  const start = navEnd + ADDRESS_GAP
+  const leadWidth = navOverPage ? content.x : LEAD_WIDTH
+  const start = leadWidth + NAV_WIDTH + ADDRESS_GAP
   return (
-    <div className="toolbar" role="region" aria-label="Toolbar" style={sidebarColumn(state)} onKeyDown={escapeToPage}>
-      <div className="toolbar-lead" style={pinnedLeft ? { width: content.x } : undefined}>
+    <div className="toolbar" role="region" aria-label="Toolbar" onKeyDown={escapeToPage}>
+      <div className="toolbar-lead" style={{ width: leadWidth }}>
         <MenuButton />
         <SidebarToggle />
-        {navOverPage ? null : <NavButtons state={state} ref={nav} />}
       </div>
-      {navOverPage ? <NavButtons state={state} ref={nav} /> : null}
+      <NavButtons state={state} />
       <AddressField state={state} style={addressPlace(content, start, end)} />
     </div>
   )
@@ -52,15 +50,6 @@ function addressPlace(content: Rect, start: number, end: number): CSSProperties 
   if (centredWidth >= ADDRESS_MIN_WIDTH) return { left: pageCentre, width: centredWidth }
   const width = Math.min(ADDRESS_MAX_WIDTH, end - start)
   return { left: start + width / 2, width }
-}
-
-/** Where the pinned sidebar is, so a sea space's frost covers its column from the top of the window (styles.css). */
-function sidebarColumn(state: AppState): CSSProperties | undefined {
-  const { sidebarVisible, sidebarRight } = state.settings
-  const { content } = state.layout
-  if (!sidebarVisible) return undefined
-  const [start, end] = sidebarRight ? [`${content.x + content.width}px`, '100%'] : ['0px', `${content.x}px`]
-  return { '--sidebar-column-start': start, '--sidebar-column-end': end } as CSSProperties
 }
 
 export function SidebarToggle() {
@@ -125,10 +114,10 @@ export function StepButton({ step, live, id, title, size }: { step: 'back' | 'fo
   )
 }
 
-export function NavButtons({ state, ref }: { state: AppState; ref?: Ref<HTMLSpanElement> }) {
+export function NavButtons({ state }: { state: AppState }) {
   const { space, live } = currentPage(state)
   return (
-    <span className="nav-buttons" ref={ref}>
+    <span className="nav-buttons">
       <StepButton step="back" live={live} title={withShortcut('Back', 'back')} />
       <StepButton step="forward" live={live} title={withShortcut('Forward', 'forward')} />
       <button
