@@ -216,7 +216,7 @@ export function zapTargetAt(wc: WebContents, x: number, y: number, depth: number
   return wc.executeJavaScriptInIsolatedWorld(PICK_WORLD, [{ code: ZAP_TARGET(Number(x) || 0, Number(y) || 0, Math.max(0, Math.floor(Number(depth) || 0))) }])
 }
 
-const PDF_VIEWER = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai'
+export const PDF_VIEWER = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai'
 
 export function findPdfViewer(wc: WebContents, clickedFrame?: WebFrameMain | null): WebFrameMain | undefined {
   if (wc.isCrashed()) return undefined

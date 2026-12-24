@@ -256,7 +256,8 @@ describe('the prompt names the site and asks in plain words', () => {
   test('the site is its host, without https://', () => {
     assert.equal(siteName(MEET), 'meet.google.com')
     assert.equal(siteName('http://localhost:8765'), 'localhost:8765')
-    assert.equal(siteName('file://'), 'file://')
+    assert.equal(siteName('file://'), 'this page')
+    assert.equal(siteName('data:'), 'data:')
   })
 
   test("notifications, camera, microphone and location, in Arc's words", () => {

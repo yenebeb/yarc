@@ -83,7 +83,7 @@ import { AgentBarView } from './core/agent-bar-view'
 import { PromptView } from './core/prompt-view'
 import { QuestionView } from './core/question-view'
 import type { Running } from './features/download-questions'
-import type { Question } from './features/questions'
+import { PROTECTED_FOLDER, type Question } from './features/questions'
 import { ToastView } from './core/toast-view'
 import { setSwipeStage } from './core/swipe-nav'
 import { incognitoState, newId, Store } from './core/store'
@@ -232,7 +232,7 @@ export class Browser implements TabHost {
     this.main = main
     this.seaHour = main ? INCOGNITO_HOUR : process.env.YARC_TEST ? Number(process.env.YARC_SEA_HOUR ?? STILL_HOUR) : undefined
     this.extensions = new Extensions(this)
-    this.profiles = new Profiles((runtime) => this.onProfileCreated(runtime), !!main, () => this.syncPrompts())
+    this.profiles = new Profiles((runtime) => this.onProfileCreated(runtime), !!main, () => this.syncPrompts(), (page) => this.askForAnotherFolder(page), (page) => [...this.tabsInSight()].some((id) => this.live.get(id)?.wc === page))
     this.sleeping = new Map(this.profiles.tabHistories?.kept)
     if (main) {
       this.favicons = undefined
@@ -978,6 +978,18 @@ export class Browser implements TabHost {
 
   runningDownloads(): Running[] {
     return this.everyController().flatMap(({ downloads, incognito }) => downloads.running().map((download) => ({ ...download, incognito })))
+  }
+
+  private littleQuestions = new WeakMap<BrowserWindow, QuestionView>()
+
+  private askForAnotherFolder(page: WebContents | null): Promise<boolean> {
+    const win = page && BrowserWindow.fromWebContents(page)
+    if (!win) return Promise.resolve(false)
+    const window = this.wins.find((candidate) => candidate.main.win === win)
+    if (window) return new Promise((resolve) => this.inWin(window, () => resolve(this.ask(PROTECTED_FOLDER))))
+    const questions = this.littleQuestions.get(win) ?? new QuestionView(win, { waitingChanged: () => {}, failed: () => {} })
+    this.littleQuestions.set(win, questions)
+    return questions.ask({ ...PROTECTED_FOLDER, theme: themeForSpace(this.space, this.seaIsDark()) })
   }
 
   /** Asks first when downloads would stop, in the window in front; a yes stops them. */

@@ -1241,6 +1241,57 @@ comes without a webContents.
 
 ---
 
+## 16. Files a page was given **[tested 2026-12-24, Windows 11, Electron 45.8.2]**
+
+The File System Access API (`showOpenFilePicker`, `showSaveFilePicker`, `showDirectoryPicker`, a dropped
+file's handle) reaches the app as the permission `fileSystem`:
+
+- Choosing or dropping a file asks nothing, and the app isn't told. So a file just chosen looks the same
+  as one the site kept in IndexedDB from an earlier visit.
+- After that every read, write, `createWritable()` and `close()` goes to `setPermissionCheckHandler`,
+  without a webContents. Its no is final: the page gets `NotAllowedError`, never a second try through the
+  request handler. A yes is asked again the next time, so an answer can be taken back.
+- Only `showDirectoryPicker` comes to `setPermissionRequestHandler`: for writing first (`mode:
+  'readwrite'`), then for reading, unless the check handler already allows that.
+- A file inside a folder is checked by the folder's path, with `isDirectory` true.
+- `move()` on a file checks, without a pause, writing to the file itself (twice), to the new name and, when
+  that is refused, to the folder around it. A yes to the new name is enough to replace the file that has it.
+- The save dialog empties the chosen file before the page may write; refusing the write leaves it empty.
+  Another program that saves a file empties it for a moment too, and a page knows when: a dropped `File`
+  can't be read any more once the file changes, without any check. So being empty doesn't show that a file
+  comes from the save dialog. Only Chromium's PDF viewer, whose code is not a website's, may count on it.
+- In Chrome the save dialog is itself the permission. Electron doesn't say which file was chosen, and
+  `webUtils.getPathForFile` is empty for a file from a handle; only a check carries the path. So YARC opens the
+  dialog itself. A proxy stands in for the page's `showSaveFilePicker` and hands its options to
+  `src/preload/save-dialog.ts`, whose isolated world calls the real one. Before the page gets the handle, that
+  world asks `queryPermission()` about it, between two messages to main. The first says the file's name, the second
+  whether the site may save to it already. A page that is writing or checking another file has checks at that
+  moment too, so main looks only at files of that name which the site may not save to yet. When that is one file
+  and it is empty, it is the one chosen, and the site may save to it. When the page asked about a second one, YARC
+  tries once more, and then the usual question comes.
+- The browser reads the dialog's options one by one, so an app may give a reactive object (a `Proxy`), or one with
+  functions in it. No message takes those: the stand-in reads the same options and hands over a plain copy.
+- The page's own world can't be trusted with this, not even with the functions kept from before its scripts ran:
+  a `then` put on `FileSystemFileHandle.prototype` makes the dialog's promise give any other file.
+- A handle crosses worlds in a `MessagePort` message or an event's `data`, not over `contextBridge`, which makes
+  an empty object of it.
+- A preload runs in the top frame only, so YARC doesn't stand in front of the dialog of a frame of the page's own
+  site: there the file stays empty until Allow and a second save. A frame of another site can't open the dialog.
+- Chromium opens no such dialog while other windows cover the page's whole window, and cancels an open one when
+  that happens. `Page.setInterceptFileChooserDialog` cancels it as well, which Playwright's `filechooser` turns on.
+- A folder Chromium keeps from websites (the system's, the profile's) fires the session's
+  `file-system-access-restricted`. Until its callback is called the page can't open another picker.
+- Chromium's PDF viewer saves a filled-in form this way too, as its own origin (`PDF_VIEWER` in
+  `src/main/core/page-scripts.ts`).
+- A page writes to `name.crswap` (`name.1.crswap` when that one is taken) beside the file, and `close()` puts it
+  in the file's place. Chromium then marks the file as coming from the internet by itself on Windows, but on
+  macOS only for an app with a quarantine service, which Electron doesn't have (read in Chromium's
+  `file_system_access_safe_move_helper.cc`, 2026-12-24). `src/main/core/saved-files.ts` does it there.
+
+The rules YARC makes of it are in `src/main/core/file-access.ts`.
+
+---
+
 ## Summary of choices
 
 | Topic | Choice |

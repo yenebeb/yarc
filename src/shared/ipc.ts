@@ -89,7 +89,9 @@ export const PAGE_IPC = {
   bendsChanged: 'yarc:bends-changed',
   bendsProbe: 'yarc:bends-probe',
   bendsProbed: 'yarc:bends-probed',
-  bendRan: 'yarc:bend-ran'
+  bendRan: 'yarc:bend-ran',
+  saveDialogClosed: 'yarc:save-dialog-closed',
+  chosenFileAskedAbout: 'yarc:chosen-file-asked-about'
 } as const
 
 export interface EditRequest {

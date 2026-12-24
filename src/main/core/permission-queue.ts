@@ -1,4 +1,5 @@
 import type { AskingExtension } from '../../shared/permissions.ts'
+import type { FileUse } from './file-access.ts'
 import { keysFor, type MediaType, type SiteDecisions } from './site-permissions.ts'
 
 export type { MediaType } from './site-permissions.ts'
@@ -16,7 +17,11 @@ export interface PermissionRequest {
   mediaTypes?: MediaType[]
   /** Its answer is kept with the extension, not with the page it is asked on. */
   extension?: AskingExtension
+  file?: FileUse
+  pageMustTryAgain?: boolean
 }
+
+type Question = Omit<PermissionRequest, 'id'>
 
 /** `byUser` is false when the question went away without an answer. */
 type Answered = (allowed: boolean, byUser: boolean) => void
@@ -36,23 +41,27 @@ export class PermissionQueue {
     this.onChange = onChange
   }
 
-  decided(profileId: string, origin: string, permission: string, mediaTypes?: MediaType[], wcId?: number): boolean | undefined {
+  decided(profileId: string, origin: string, permission: string, mediaTypes?: MediaType[], wcId?: number, file?: FileUse): boolean | undefined {
     const decisions = this.decisionsFor(profileId)
+    if (file) return decisions.files.decided(origin, file)
     const answers = keysFor(permission, mediaTypes).map((key) => decisions.answer(origin, key, wcId))
     if (answers.includes(false)) return false
     if (answers.every((a) => a === true)) return true
     return undefined
   }
 
-  request(req: Omit<PermissionRequest, 'id'>, callback: Answered): void {
+  request(req: Question, callback: Answered): void {
     const known = this.answered(req)
     if (known !== undefined) return callback(known, true)
-    const samePrompt = this.pending.find(
-      (p) => !p.extension && p.wcId === req.wcId && p.origin === req.origin && p.permission === req.permission && sameMedia(p.mediaTypes, req.mediaTypes)
-    )
-    if (samePrompt) return void samePrompt.callbacks.push(callback)
+    if (this.joinWaiting(req, callback)) return
     this.pending.push({ ...req, mediaTypes: req.mediaTypes && [...req.mediaTypes], id: String(this.nextId++), callbacks: [callback] })
     this.onChange()
+  }
+
+  joinWaiting(req: Question, callback: Answered): boolean {
+    const waiting = this.pending.find((pending) => !pending.extension && sameQuestion(pending, req))
+    if (!req.pageMustTryAgain) waiting?.callbacks.push(callback)
+    return !!waiting
   }
 
   /** `wcIds`: most important first. */
@@ -78,7 +87,8 @@ export class PermissionQueue {
     if (!req) return
     this.pending = this.pending.filter((p) => p !== req)
     const decisions = this.decisionsFor(req.profileId)
-    for (const key of req.extension ? [] : keysFor(req.permission, req.mediaTypes)) {
+    if (req.file && answer !== 'dismiss') decisions.files.note(req.origin, req.file, answer === 'allow')
+    for (const key of req.extension || req.file ? [] : keysFor(req.permission, req.mediaTypes)) {
       if (answer === 'allow') decisions.set(req.origin, key, 'allow')
       else if (answer === 'deny') decisions.notNow(req.origin, key, req.wcId)
     }
@@ -96,8 +106,8 @@ export class PermissionQueue {
     this.onChange()
   }
 
-  private answered(req: Omit<PermissionRequest, 'id'>): boolean | undefined {
-    return req.extension ? undefined : this.decided(req.profileId, req.origin, req.permission, req.mediaTypes, req.wcId)
+  private answered(req: Question): boolean | undefined {
+    return req.extension ? undefined : this.decided(req.profileId, req.origin, req.permission, req.mediaTypes, req.wcId, req.file)
   }
 
   cancel(wcId: number, ...except: string[]): void {
@@ -107,6 +117,17 @@ export class PermissionQueue {
     for (const req of gone) for (const cb of req.callbacks) cb(false, false)
     this.onChange()
   }
+}
+
+function sameQuestion(waiting: Question, asked: Question): boolean {
+  return (
+    waiting.wcId === asked.wcId &&
+    waiting.origin === asked.origin &&
+    waiting.permission === asked.permission &&
+    sameMedia(waiting.mediaTypes, asked.mediaTypes) &&
+    waiting.file?.filePath === asked.file?.filePath &&
+    waiting.file?.fileAccessType === asked.file?.fileAccessType
+  )
 }
 
 function sameMedia(a: MediaType[] = [], b: MediaType[] = []): boolean {
