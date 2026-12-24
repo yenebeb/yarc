@@ -10,7 +10,7 @@ import { findItem } from '../../shared/tree'
 import { windowTitle } from '../../shared/window-title'
 import type { SwipeHint } from '../../shared/ipc'
 import type { AppState, Rect, SidePanelLayout, Space } from '../../shared/types'
-import { activeSpace, arc, cx, dispatch, isMac, pressedKeys, showsLockedTitleBar, showsToolbar, useAppState, useSpaceTheme, withShortcut } from './api'
+import { activeSpace, arc, cx, dispatch, isMac, pressedKeys, showsLockedTitleBar, showsToolbar, useAppState, useSpaceTheme, withAnchor, withShortcut } from './api'
 import { DebuggerBars, partitionOf } from './ExtensionBar'
 import { useFocusAreas } from './focus-areas'
 import { HostName, NotSecure } from './HostName'
@@ -210,10 +210,7 @@ function PaneBar({ state, view, active }: { state: AppState; view: PaneView; act
           <button
             className="icon-btn split-menu"
             title="Split View"
-            onClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect()
-              dispatch({ type: 'splitMenu', id: view.id, x: r.left, y: r.bottom + 4 })
-            }}
+            onClick={withAnchor(({ x, y, height }) => ({ type: 'splitMenu', id: view.id, x, y: y + height + 4 }))}
           >
             <Icon name="split" size={15} />
           </button>

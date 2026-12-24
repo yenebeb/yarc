@@ -596,6 +596,17 @@ export async function pageWithUrl(fragment: string): Promise<Page> {
 /** Playwright lists a closed page for a moment longer, and `pageWithUrl` would take it for the one that comes in its place. */
 export const pageHasClosed = (page: Page) => expect.poll(() => page.isClosed(), 'the old page has closed').toBe(true)
 
+const onlyNewWindowLeft = async () =>
+  (await state()).windows.length === 1 && (await app.evaluate(() => (globalThis as any).arcBrowser.wins.length)) === 1 && app.windows().filter((page) => page.url().includes('index.html')).length === 1
+
+/** On Windows and Linux, YARC opens the window again for this: the address in the sidebar comes with window buttons of its own. */
+export async function moveAddressTo(place: 'sidebar' | 'toolbar'): Promise<void> {
+  const replaced = process.platform === 'darwin' ? [] : [await sidebar(), await overlay()]
+  await dispatch({ type: 'settings', patch: { addressInSidebar: place === 'sidebar' } })
+  for (const page of replaced) await pageHasClosed(page)
+  await expect.poll(onlyNewWindowLeft, 'the window was opened again in its place, not beside it').toBe(true)
+}
+
 // Playwright's synthetic keys skip Electron's before-input-event, so send real input events.
 export const pressInActiveTab = (keyCode: string, modifiers: string[]) =>
   app.evaluate((_electron, [key, held]) => (globalThis as any).arcBrowser.activeTab().wc.sendInputEvent({ type: 'keyDown', keyCode: key, modifiers: held }), [

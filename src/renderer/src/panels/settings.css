@@ -260,13 +260,6 @@
   color: --text-on(var(--hovered-fill));
 }
 
-.settings .set-select {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-}
-
 .settings .set-select select {
   min-width: 180px;
   max-width: 260px;
@@ -285,14 +278,6 @@
 .settings .set-select select:focus-visible {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
-}
-
-.settings .set-select .icon {
-  position: absolute;
-  right: 10px;
-  transform: rotate(90deg);
-  color: var(--text-3);
-  pointer-events: none;
 }
 
 .settings .set-seg {

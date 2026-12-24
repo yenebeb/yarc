@@ -4,7 +4,7 @@ import type { Browser } from '../browser'
 
 const NEEDS_PAGE = new Set<CommandId>([
   'copyUrl', 'copyUrlMarkdown', 'togglePin', 'devtools', 'reload', 'hardReload', 'zoomIn', 'zoomOut', 'zoomReset', 'duplicate', 'openInChrome',
-  'print', 'savePage', 'savePagePdf', 'readPage', 'viewSource', 'muteTab', 'renameTab', 'capture', 'bendSite', 'zapSomething', 'reloadWithoutBends'
+  'print', 'savePage', 'savePagePdf', 'readPage', 'viewSource', 'muteTab', 'renameTab', 'capture', 'bendSite', 'zapSomething', 'reloadWithoutBends', 'sitePanel'
 ])
 const NEEDS_PAGE_OR_CANVAS = new Set<CommandId>(['closeTab', 'find'])
 const NOT_IN_INCOGNITO = new Set<CommandId>(['clearData', 'newCanvas', 'capture', 'bendSite', 'zapSomething'])

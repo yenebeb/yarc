@@ -47,6 +47,7 @@ const CANVAS_FIND_OPS = { find: 'open', findNext: 'next', findPrev: 'previous' }
 const isFindCommand = (cmd: string): cmd is keyof typeof CANVAS_FIND_OPS => cmd in CANVAS_FIND_OPS
 
 export const COMMAND_ACTIONS: Partial<Record<CommandId, Action>> = {
+  sitePanel: { type: 'sitePanel' },
   newTab: { type: 'overlay', mode: { kind: 'command', target: 'tab' } },
   splitAdd: { type: 'overlay', mode: { kind: 'command', target: 'split' } },
   find: { type: 'overlay', mode: { kind: 'find' } },
@@ -97,7 +98,7 @@ export const COMMAND_ACTIONS: Partial<Record<CommandId, Action>> = {
 
 const LEFT_OPEN_BY_CLOSE_TAB = new Set<OverlayMode['kind']>(['find', 'title-bar', 'split-drop'])
 /** Any other panel covers the page. */
-const PAGE_STAYS_IN_USE_BESIDE = new Set<OverlayMode['kind']>([...LEFT_OPEN_BY_CLOSE_TAB, 'command', 'switcher', 'peek', 'extensions', 'adblock', 'ai-hints', 'bends', 'bend-editor'])
+const PAGE_STAYS_IN_USE_BESIDE = new Set<OverlayMode['kind']>([...LEFT_OPEN_BY_CLOSE_TAB, 'command', 'switcher', 'peek', 'extensions', 'adblock', 'site', 'ai-hints', 'bends', 'bend-editor'])
 const CHANGES_THE_TAB_SHOWN =
   /^((space|tab)\d|(next|prev)(Tab|Space)|togglePin|clearToday|reopenClosed|showStart|duplicate|splitClose|devtools|reload|hardReload|reloadWithoutBends|stop|back|forward|zoom(In|Out|Reset))$/
 
@@ -667,6 +668,12 @@ async function perform(browser: Browser, action: Action): Promise<void> {
     case 'sitePermission':
       if (browser.store.profile(action.profileId) && browser.profiles.setSitePermission(action.profileId, action.origin, action.key, action.setting)) browser.emitSoon()
       return
+    case 'sitePanel':
+    case 'forgetSite': {
+      const window = browser.cur
+      const { forgetSite, openSitePanel } = await import('./site-panel')
+      return browser.resumeIn(window, () => void (action.type === 'sitePanel' ? openSitePanel(browser, action.anchor) : forgetSite(browser, String(action.profileId), String(action.origin))))
+    }
     case 'extensionPin':
       return browser.setExtensionPin(action.profileId, action.extensionId, action.pinned)
     case 'adblockPopover': {

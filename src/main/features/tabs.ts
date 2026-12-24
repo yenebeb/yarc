@@ -162,8 +162,8 @@ export class Tabs {
     this.browser.changed()
   }
 
-  forgetClosedPages(profileId: ID): void {
-    for (const closed of this.closedTabs) if (closed.page?.profileId === profileId) closed.page = undefined
+  forgetClosedPages(profileId: ID, isMeant: (address: string) => boolean = () => true): void {
+    for (const closed of this.closedTabs) if (closed.page?.profileId === profileId && isMeant(closed.archived.url)) closed.page = undefined
   }
 
   /** A tab that is back in the sidebar is no longer in the archive, or waiting to be reopened. */

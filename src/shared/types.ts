@@ -397,7 +397,7 @@ export interface AppState extends PersistedState {
   /** While changes wait that the user hasn't looked at: the sidebar's What's New pill. Nothing opens by itself. */
   whatsNew?: { boards: FeatureBoard[] }
   sitePermissions: Record<ID, SitePermissionRow[]>
-  /** Only while the shield's popover is open: what was blocked on its tab's page, most first. */
+  /** Only while the shield's popover or the site panel is open: what was blocked on its tab's page, most first. */
   blockedHosts: { host: string; count: number }[]
   /** The blocker every window shares; an incognito window's settings are a copy. */
   adblockOn: boolean
@@ -482,6 +482,8 @@ export type OverlayMode =
   | { kind: 'settings'; section?: SettingsSection; setting?: SettingId; searching?: boolean }
   | { kind: 'library'; tab?: 'archive' | 'history' | 'downloads' | 'spaces' | 'bends' }
   | { kind: 'bends'; anchor: Rect }
+  /** As it was when it opened: how many cookies the site had, and whether its page is a PDF, which zooms on its own. */
+  | { kind: 'site'; itemId: ID; profileId: ID; origin: string; cookies: number; pdf: boolean; anchor?: Rect }
   | { kind: 'bend-editor'; bendId: ID; tab: BendEditorTab; picking?: boolean; repick?: string; height?: number }
   | { kind: 'bend-import' }
   | { kind: 'bend-review' }

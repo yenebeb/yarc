@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { pinnedOf } from '../../shared/extension-pins'
 import type { AppState, ID } from '../../shared/types'
-import { cx, dispatch, showsToolbar } from './api'
+import { cx, dispatch, showsToolbar, withAnchor } from './api'
 import { Icon } from './icons'
 import './extension-bar.css'
 
@@ -92,7 +92,7 @@ export function ExtensionBar({ state, profileId, tab }: { state: AppState; profi
         className="icon-btn extensions-button"
         aria-label="Extensions"
         title={hiddenPins.length ? `Extensions: ${hiddenPins.length} pinned ${hiddenPins.length === 1 ? "doesn't" : "don't"} fit` : 'Extensions'}
-        onClick={(event) => dispatch({ type: 'extensionsPopover', profileId, anchor: event.currentTarget.getBoundingClientRect().toJSON(), hiddenPins })}
+        onClick={withAnchor((anchor) => ({ type: 'extensionsPopover', profileId, anchor, hiddenPins }))}
       >
         <Icon name="puzzle" size={14} />
         {hiddenPins.length ? <span className="hidden-pins">+{hiddenPins.length}</span> : null}

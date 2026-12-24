@@ -12,6 +12,7 @@ import {
   downloadsGoToNewFolder,
   hits,
   inActiveTab,
+  moveAddressTo,
   openTab,
   otherSite,
   pageWithUrl,
@@ -48,9 +49,9 @@ test('the address keeps the part that says whose site it is in sight, in a wide 
   await expect.poll(() => field.evaluate(() => innerWidth)).toBeLessThan(660)
   await expect(owner).toBeInViewport({ ratio: 1 })
 
-  await dispatch({ type: 'settings', patch: { addressInSidebar: true, sidebarWidth: 300 } })
-  await expect((await sidebar()).locator('.sidebar .urlbar')).toBeVisible()
-  await expect(owner).toBeInViewport({ ratio: 1 })
+  await moveAddressTo('sidebar')
+  await dispatch({ type: 'settings', patch: { sidebarWidth: 300 } })
+  await expect((await sidebar()).locator('.sidebar .urlbar .host b')).toBeInViewport({ ratio: 1 })
 })
 
 test('a page says it isn’t secure when others on the network can read along, one on this computer doesn’t', async () => {

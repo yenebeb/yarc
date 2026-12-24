@@ -79,6 +79,7 @@ export type CommandId =
   | 'zapSomething'
   | 'allBends'
   | 'reloadWithoutBends'
+  | 'sitePanel'
 
 export interface Binding {
   id: CommandId
@@ -181,7 +182,8 @@ export const BINDINGS: Binding[] = [
   { id: 'bendSite', title: 'Bend This Site', mac: [], other: [], palette: true },
   { id: 'zapSomething', title: 'Zap Something', mac: [], other: [], palette: true },
   { id: 'allBends', title: 'All Bends', mac: [], other: [], palette: true },
-  { id: 'reloadWithoutBends', title: 'Reload Without Bends', mac: [], other: [], palette: true }
+  { id: 'reloadWithoutBends', title: 'Reload Without Bends', mac: [], other: [], palette: true },
+  { id: 'sitePanel', title: 'About This Site', ...both('Mod+Alt+S'), palette: true }
 ]
 
 export const commandTitle = (id: CommandId): string => BINDINGS.find((b) => b.id === id)?.title ?? id

@@ -25,6 +25,12 @@ export function deletingSpace(browser: Browser, id: ID): Question | undefined {
   return { message: `Delete the space “${space.name}”?`, detail: `Its pinned and open tabs will be removed. ${whatOfTheProfile}`, button: 'Delete' }
 }
 
+export function forgettingSite(site: string, page: string, losesText: boolean, losesClosedPage: boolean): Question {
+  const gone = page === site ? 'You’ll be signed out, and what it saved is deleted.' : `You’ll be signed out of everything on ${site}, and what ${page} saved is deleted.`
+  const lost = losesClosedPage ? ', and what you typed there or in a tab you just closed is lost' : losesText ? ', and what you typed there is lost' : ''
+  return { message: `Forget ${site}?`, detail: `${gone} Its open tabs reload${lost}.`, button: 'Forget' }
+}
+
 export function removingExtension(browser: Browser, profileId: ID, id: string): Question {
   const extension = browser.extensionList[profileId]?.find((listed) => listed.id === id)
   const name = extension?.name ?? 'this extension'

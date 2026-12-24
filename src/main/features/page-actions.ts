@@ -46,7 +46,7 @@ function leavesPage(wc: WebContents, { type }: PageAction): boolean {
 
 export async function runPageAction(tab: LiveTab, a: PageAction): Promise<string | undefined> {
   const { wc } = tab
-  if (tab.hung && leavesPage(wc, a)) await tab.endHungPage()
+  if (tab.hung && leavesPage(wc, a)) await tab.endProcess()
   switch (a.type) {
     case 'back':
       return void (wc.navigationHistory.canGoBack() && wc.navigationHistory.goBack())

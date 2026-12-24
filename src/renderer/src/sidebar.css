@@ -298,13 +298,25 @@
   flex: none;
 }
 
-.urlbar .shield {
+.urlbar :is(.shield, .about-site) {
   width: auto;
   min-width: 28px;
   padding: 0 var(--spacing-2xs);
   gap: var(--spacing-3xs);
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+}
+
+/* Room for the pointer around the icon, taken from the field's own spacing. */
+.urlbar .about-site {
+  min-width: 0;
+  max-height: 100%;
+  margin: 0 calc(-1 * var(--spacing-xs));
+  padding: 0 var(--spacing-xs);
+}
+
+.urlbar .shield {
   color: var(--accent);
 }
 
