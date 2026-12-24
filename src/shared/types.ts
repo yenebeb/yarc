@@ -4,6 +4,7 @@ import type { Shortcuts } from './keymap'
 import type { LinkRoute } from './link-routes'
 import type { PageProblem } from './page-problems'
 import type { SitePermissionRow } from './permissions'
+import type { Reader } from './reader'
 import type { Side } from './split'
 import type { ImportSummary, OnboardingScreen } from './onboarding'
 import type { TourProgress } from './tour'
@@ -190,6 +191,9 @@ export interface Settings {
   startSurfaceHidden: boolean
   /** The sea's sun rises and sets when it really does in this computer's time zone, instead of at 07:00 and 19:00. */
   seaFollowsSun: boolean
+  /** Of an article in the reader, in pixels. */
+  readerTextSize: number
+  readerSans: boolean
 }
 
 export interface PersistedState {
@@ -301,6 +305,7 @@ export interface LiveInfo {
   problem?: PageProblem
   /** Others on the network can read along: no https, or a certificate that couldn't be checked. */
   notSecure?: boolean
+  reader?: Reader
   /** On the list of AI-written sites, while AI hints are on and not switched off for the site. */
   aiListed?: boolean
 }

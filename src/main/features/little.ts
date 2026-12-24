@@ -20,7 +20,7 @@ import type { Browser } from '../browser'
 import { COMMAND_ACTIONS, toggleMute } from './commands'
 import { littleBarColor, littleBounds, littleExpired } from './little-layout'
 import { buildContextMenu, installPageFirstKeys } from './menus'
-import { runPageAction, savePage, zoomPage } from './page-actions'
+import { runPageAction, savePage, toggleReader, zoomPage } from './page-actions'
 import { addsHttps, resolveInput } from './typed-address'
 import type { PermissionQueue } from '../core/permission-queue'
 import type { ProfileRuntime } from '../core/profiles'
@@ -343,9 +343,11 @@ export class LittleWindow implements TabHost {
       case 'print':
         return () => tab?.wc.print()
       case 'savePage':
-        return () => tab && void savePage(this.browser, tab.wc, 'html', this.win)
+        return () => tab && void savePage(this.browser, tab, 'html', this.win)
       case 'savePagePdf':
-        return () => tab && void savePage(this.browser, tab.wc, 'pdf', this.win)
+        return () => tab && void savePage(this.browser, tab, 'pdf', this.win)
+      case 'readPage':
+        return () => tab && void toggleReader(this.browser, tab)
       case 'viewSource':
         return () => this.showSource()
       case 'fullScreen':

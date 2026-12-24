@@ -20,7 +20,7 @@ import { showLogFile } from '../core/log-folder'
 import { newId } from '../core/store'
 import type { LiveTab } from '../core/tab'
 import { importChoices, runImport } from '../importers'
-import { canRun } from './can-run'
+import { canRun, needsPage } from './can-run'
 import { finishOnboarding, importForWelcome } from './onboarding'
 import { bookmarksHtml } from './export-files'
 import { exportEverything } from './export-everything'
@@ -39,7 +39,7 @@ import {
   requestEdit,
   viewSource
 } from './menus'
-import { runPageAction, savePage, zoomPage } from './page-actions'
+import { runPageAction, savePage, toggleReader, zoomPage } from './page-actions'
 import { CLEARING_THE_ARCHIVE, deletingSpace, removingExtension, type Question } from './questions'
 
 const isMac = process.platform === 'darwin'
@@ -253,9 +253,11 @@ export function runCommand(browser: Browser, cmd: CommandId | string): void {
     case 'print':
       return tab?.wc.print()
     case 'savePage':
-      return void (tab && savePage(browser, tab.wc, 'html'))
+      return void (tab && savePage(browser, tab, 'html'))
     case 'savePagePdf':
-      return void (tab && savePage(browser, tab.wc, 'pdf'))
+      return void (tab && savePage(browser, tab, 'pdf'))
+    case 'readPage':
+      return void (tab && toggleReader(browser, tab))
     case 'viewSource':
       return tab && viewSource(browser, tab)
     case 'fullScreen':
@@ -656,9 +658,11 @@ async function perform(browser: Browser, action: Action): Promise<void> {
     }
     case 'relaunchUpdate':
       return void browser.updater.apply(true)
-    case 'command':
-      if (!action.keepOverlay) browser.setOverlay({ kind: 'none' }, false)
+    case 'command': {
+      const isAboutPeek = !!browser.cur.peek && needsPage(action.id as CommandId)
+      if (!action.keepOverlay && !isAboutPeek) browser.setOverlay({ kind: 'none' }, false)
       return runCommand(browser, action.id)
+    }
     case 'adblockToggleSite':
       return toggleAdblockOn(browser, action.id ? browser.live.get(action.id) : tab)
     case 'sitePermission':

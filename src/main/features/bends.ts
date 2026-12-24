@@ -297,7 +297,9 @@ export class Bends implements BendHost {
   }
 
   private edit(browser: Browser, id: string, tab: BendEditorTab = 'look', picking = false): void {
-    if (this.library.has(id)) browser.setOverlay({ kind: 'bend-editor', bendId: id, tab, picking })
+    if (!this.library.has(id)) return
+    void browser.activeTab()?.backToPage()
+    browser.setOverlay({ kind: 'bend-editor', bendId: id, tab, picking })
   }
 
   private create(browser: Browser, site?: string): Bend {

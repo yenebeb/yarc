@@ -288,7 +288,8 @@
 }
 
 @container address (width < 300px) {
-  .urlbar .not-secure {
+  .urlbar .not-secure,
+  .urlbar .bend-button:not(.on):has(~ .reader-button) {
     display: none;
   }
 }
@@ -319,10 +320,13 @@
 
 .urlbar .bend-button {
   position: relative;
+}
+
+.urlbar :is(.bend-button, .reader-button) {
   color: var(--text-3);
 }
 
-.urlbar .bend-button.on {
+.urlbar :is(.bend-button.on, .reader-button[aria-pressed='true']) {
   color: var(--accent);
 }
 

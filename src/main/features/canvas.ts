@@ -243,6 +243,7 @@ export class Canvases {
     const origin = this.originOf(tab)
     const zoom = wc.getZoomFactor()
     if (whole) {
+      await tab.backToPage()
       const shot = await wholePage(wc)
       if (!shot) return this.browser.toast('Couldn’t capture this page')
       return this.place(origin, shot.png, to, { width: shot.width, height: shot.height })

@@ -21,11 +21,20 @@ export async function zoomPage(wc: WebContents, delta: 1 | -1 | 0): Promise<stri
   return pdfMayNotHaveZoomed ? undefined : `Zoom ${percent}%`
 }
 
-export async function savePage(browser: Browser, wc: WebContents, as: WayToSave, window: BaseWindow = browser.window.win, clickedFrame?: WebFrameMain | null): Promise<void> {
+export async function savePage(browser: Browser, tab: LiveTab, as: WayToSave, window: BaseWindow = browser.window.win, clickedFrame?: WebFrameMain | null): Promise<void> {
   const askedIn = browser.cur
   const ask = (question: Question) => new Promise<boolean>((resolve) => browser.inWin(askedIn, () => resolve(browser.ask(question))))
   const { save } = await import('./save-page')
-  const said = await save({ downloads: browser.downloads, wc, window, clickedFrame, ask }, as)
+  const said = await save({ downloads: browser.downloads, wc: tab.wc, window, clickedFrame, backToPage: () => tab.backToPage(), ask }, as)
+  if (said) browser.resumeIn(askedIn, () => browser.toast(said))
+}
+
+export async function toggleReader(browser: Browser, tab: LiveTab): Promise<void> {
+  tab.wc.focus()
+  if (tab.reader === 'open') return tab.backToPage()
+  const askedIn = browser.cur
+  const { read } = await import('./reader')
+  const said = await read(browser, tab).catch(() => undefined)
   if (said) browser.resumeIn(askedIn, () => browser.toast(said))
 }
 

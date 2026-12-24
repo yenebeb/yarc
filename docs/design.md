@@ -58,7 +58,7 @@ Three surfaces keep their own colours:
 
 `--font` is `-apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, sans-serif`, at a 13px base.
 
-YARC ships Space Grotesk locally from `src/renderer/src/fonts/` under the SIL Open Font License (see `NOTICE`). The welcome and practice tour use its variable weights (`--font-welcome`). The welcome wordmark starts with the Y logo. Question cards and error pages use the 700 face (`--font-display`). The rest of the interface uses the system font.
+YARC ships Space Grotesk locally from `src/renderer/src/fonts/` (the 700 face from `src/renderer/public/fonts/`, where the reader finds it too) under the SIL Open Font License (see `NOTICE`). The welcome and practice tour use its variable weights (`--font-welcome`). The welcome wordmark starts with the Y logo. Question cards and error pages use the 700 face (`--font-display`). The rest of the interface uses the system font.
 
 | Token | Size / weight | Used for |
 |---|---|---|
@@ -263,6 +263,17 @@ A card that isn't needed any more goes by itself: a page that was hanging comes 
 - **Peek's card** is drawn by the overlay behind the page: `--panel`, the page's 8px corners, light or dark with the space. Until the first page arrives it has a 24px `.spinner` in its middle. Find in Page takes a 44 tall strip at the card's top and the page moves down under it; Esc closes the find bar first, then Peek.
 - **An address** (`HostName.tsx`: the top bar, the sidebar's field, a split pane's bar, the Little Window, the floating player) says whose site it is before anything else. The part somebody registered (`example.co.uk`, `name.github.io`), with its port if it has one, is 600 in `--text`, what they put in front of it is 400 in `--text-2`, and what doesn't fit goes from the front behind a …. A page without encryption that isn't on your own network has an open lock with "Not Secure" beside it; where the field is under 300 wide the words go and the open lock stays.
 - **The Little Window's bar** names the site from the moment it is asked for, with a `.spinner` left of the name while it loads, so the name doesn't move. Clicking the name, or Edit URL's keys, turns the pill into the address field; Find in Page turns it into the find bar. Both are the pill itself (`--on-dark-fill`, `--on-dark` text), never something beside it. Under 560 wide the bar keeps only the profile's icon and the space's name, and Open in steps aside while you type.
+
+## The reader
+
+An article without the rest of its page (`src/main/core/reader-style.ts`). It is drawn inside the page, where `tokens.css` doesn't reach, so its values are written out there and follow the tokens: ink, `--line`, `--panel` with `--panel-edge` and `--shadow-lg`, `--radius-2xl` for the bar.
+
+- **The light of the space.** A band of the scene's sky and horizon at the top fades into paper within 250px, the way the light lies over water. The paper has a trace of the horizon in it by day and of the sky at night, never pure white or black. It changes with the space while the reader is open.
+- **The text.** A 640px column. Serif (Charter, Sitka, Georgia) or the system font, 16 to 24px, 19 to begin with, line height 1.62; the title and headings in Space Grotesk 700.
+- **The bar.** One 40px bar at the bottom: smaller, larger, Serif, Sans, the minutes left, Done. It leaves while you scroll down and comes back when you scroll up, reach the end or get to it by keyboard. A 3px line at the top edge, in the accent, says how far you are.
+- **The end.** A boat at rest on a waterline. Print and Save as PDF leave it out, with the colours and the bar.
+- **Videos and sounds.** One that plays in the article stops on the page, and its copy in the reader goes on from the same second, as loud or as muted as it was. Closing the reader hands it back the same way. A player elsewhere on the page just goes on.
+- **Whose words.** A site is named by its address, never by the name it gives itself: `lkea.com` could sign as lKEA, which reads as IKEA. Nothing you could type into or press is copied from the page, and the reader closes the moment the page puts something in it or moves it.
 
 ## AI hints
 

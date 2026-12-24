@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Action } from '../../src/shared/actions'
 import type { AppState } from '../../src/shared/types'
+import { ARTICLES } from './articles'
 import { CORNER, screenOfThisWorker } from './screen'
 
 export let app: ElectronApplication
@@ -234,6 +235,9 @@ function answer(req: IncomingMessage, res: ServerResponse): unknown {
     if (req.url === '/clip') return res.end(CLIP_PAGE)
     if (req.url === '/clip-beside-one-still-loading') return res.end(CLIP_BESIDE_ONE_STILL_LOADING)
     if (req.url === '/clip-of-another-site') return res.end(`<!doctype html><title>Embedded clip</title><iframe src="${otherSite()}/clip" allow="autoplay" width="660" height="380"></iframe>`)
+    const [, article, asked] = /^\/article\/([\w-]+)(\?[\w=]+)?$/.exec(req.url ?? '') ?? []
+    if (asked === '?strict') res.setHeader('content-security-policy', "default-src 'self'; style-src 'none'; require-trusted-types-for 'script'")
+    if (article) return res.end(ARTICLES[article])
     if (req.url === '/comments-of-another-site') return res.end(`<!doctype html><title>Comments</title><iframe src="${otherSite()}/writing" width="600" height="300"></iframe>`)
     if (req.url === '/with-frames') return res.end(`<!doctype html><title>Frames</title><h1>frames</h1><iframe id="other-site" src="${otherSite()}/framed"></iframe><iframe id="own-site" src="/framed"></iframe>`)
     if (req.url === '/agent-new-tab')
@@ -548,6 +552,17 @@ export const pressInActiveTab = (keyCode: string, modifiers: string[]) =>
     keyCode,
     modifiers
   ] as const)
+/** Chromium gives a window's menu its keys only while that window is in front, and other apps share the desktop. */
+export const bringToFront = () =>
+  expect
+    .poll(() =>
+      app.evaluate(() => {
+        const { win } = (globalThis as any).arcBrowser.window
+        win.focus()
+        return win.isFocused()
+      })
+    )
+    .toBe(true)
 /** Presses the key where the keyboard is; false when nothing in YARC has it. */
 export const pressInFocusedView = (keyCode: string, modifiers: string[] = []) =>
   app.evaluate(({ webContents }, [key, held]) => {
