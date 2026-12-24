@@ -9,6 +9,7 @@ import type { History } from '../core/history'
 import { searchSuggestions } from '../net/outbound'
 import { barCommands } from './bar-commands'
 import { withFavicons } from './history-rows'
+import { addressesIn, mayAskForSuggestions } from './pasted-addresses'
 import { arrange, historyCandidates, rememberedAs, rowKey, wasPicked, type Candidate } from './search-rank'
 import { addsHttps, isNetworkFolder, NETWORK_FOLDER_REFUSED, toUrl, unlikelyAddress } from './typed-address'
 
@@ -66,7 +67,9 @@ export function search(browser: Browser, raw: string): SearchResult[] {
     return isOrdinarySearch ? row : { ...row, rememberAs: rememberedAs(row) }
   })
   const unlikely = unlikelyAddress(query)
-  if (unlikely) rows.splice(rows.findIndex((row) => row.id === typed.id) + 1, 0, { ...addressRow(unlikely), addedHttps: true })
+  const addresses = addressesIn(query)
+  const alsoAnAddress = addresses.length ? addressesRow(addresses) : unlikely && { ...addressRow(unlikely), addedHttps: true }
+  if (alsoAnAddress) rows.splice(rows.findIndex((row) => row.id === typed.id) + 1, 0, alsoAnAddress)
   return rows
 }
 
@@ -82,6 +85,13 @@ export function removeSuggestion(history: History, typed: string, row: SearchRes
 
 const addressRow = (url: string): SearchResult => ({ kind: 'url', id: `url:${url}`, title: url, subtitle: 'Open URL', url })
 
+function addressesRow(addresses: string[]): SearchResult {
+  const urls = addresses.map((address) => toUrl(address)!)
+  if (urls.length === 1) return { ...addressRow(urls[0]), id: 'addresses', addedHttps: addsHttps(addresses[0]) }
+  const hosts = new Set(urls.map((url) => new URL(url).host.replace(/^www\./, '')))
+  return { kind: 'command', id: 'addresses', title: `Open ${urls.length} Pages`, subtitle: [...hosts].join(', '), icon: 'layers', action: { type: 'openPages', addresses } }
+}
+
 function typedRow(query: string, engineName: string): SearchResult {
   if (isNetworkFolder(query)) return { ...addressRow(query), subtitle: NETWORK_FOLDER_REFUSED }
   const url = toUrl(query)
@@ -91,7 +101,7 @@ function typedRow(query: string, engineName: string): SearchResult {
 
 export async function suggest(browser: Browser, query: string): Promise<string[]> {
   const q = query.trim()
-  if (!q || toUrl(q) || isNetworkFolder(q)) return []
+  if (!mayAskForSuggestions(q)) return []
   // Incognito asks through its own in-memory session, never the default one.
   return searchSuggestions(browser.store.state.settings.searchEngine, q, browser.incognito ? browser.profiles.get(browser.space.profileId).session : undefined)
 }

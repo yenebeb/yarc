@@ -2,6 +2,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
 import { commandBarRows } from '../../../shared/command-bar-rows'
 import { WORTH_KNOWING } from '../../../shared/get-started'
 import type { CommandId } from '../../../shared/keymap'
+import { looksLikeAMessage } from '../../../shared/message'
 import { matchSiteSearch, siteSearchUrl, type SiteSearch } from '../../../shared/site-search'
 import type { AppState, OverlayMode, SearchResult } from '../../../shared/types'
 import { arc, cx, dispatch, displayHost, isMac, shortcutLabel } from '../api'
@@ -28,7 +29,12 @@ const REMOVE_KEYS = isMac ? '⌥⌘⌫' : 'Shift+Delete'
 // ⇧⌫ on a Mac only deletes a letter: its ⌫ is the key other keyboards call Backspace.
 const removesRow = ({ key, shiftKey, altKey, metaKey }: React.KeyboardEvent) => (key === 'Delete' && shiftKey) || (isMac && key === 'Backspace' && altKey && metaKey)
 const isAsTyped = ({ id }: SearchResult) => /^(search|url):/.test(id)
-const asTypedFirst = (rows: SearchResult[]) => [...rows.filter(isAsTyped).map((row) => ({ ...row, rememberAs: undefined })), ...rows.filter((row) => !isAsTyped(row))]
+const isInText = ({ id }: SearchResult) => id === 'addresses'
+const asPasted = (rows: SearchResult[]) => [
+  ...rows.filter(isInText),
+  ...rows.filter(isAsTyped).map((row) => ({ ...row, rememberAs: undefined })),
+  ...rows.filter((row) => !isInText(row) && !isAsTyped(row))
+]
 const isHistoryRow = ({ kind }: SearchResult) => kind === 'history' || kind === 'pastSearch'
 const canRemove = (result: SearchResult) => isHistoryRow(result) || (!!result.pickedBefore && !isAsTyped(result))
 const ignoreSecondClick = (event: React.MouseEvent) => event.detail > 1 && event.stopPropagation()
@@ -46,6 +52,7 @@ export function CommandBar({ state, mode, close }: { state: AppState; mode: Extr
   const [completing, setCompleting] = useState(false)
   const [pasted, setPasted] = useState(false)
   const pickedLowerRow = useRef(false)
+  const holdsPastedMessage = useRef(false)
   const submitToken = useRef(0)
   const input = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -68,13 +75,15 @@ export function CommandBar({ state, mode, close }: { state: AppState; mode: Extr
 
   useEffect(() => {
     if (site) return
+    if (query.length < 2) holdsPastedMessage.current = false
     let alive = true
     void arc.search(query).then((items) => {
       if (!alive) return
       setLocal({ query, items })
       setSel(0)
     })
-    const suggestTimer = setTimeout(() => void arc.suggest(query).then((fetched) => alive && !pickedLowerRow.current && setSuggestions(fetched)), 120)
+    const suggest = async () => (holdsPastedMessage.current ? [] : arc.suggest(query))
+    const suggestTimer = setTimeout(() => void suggest().then((fetched) => alive && !pickedLowerRow.current && setSuggestions(fetched)), 120)
     return () => {
       alive = false
       clearTimeout(suggestTimer)
@@ -86,7 +95,7 @@ export function CommandBar({ state, mode, close }: { state: AppState; mode: Extr
       const words = query.trim()
       return words ? [{ kind: 'suggestion', id: 'site', title: words, subtitle: `Search ${site.site.name}`, url: siteSearchUrl(site.site, words) } satisfies SearchResult] : []
     }
-    return local ? commandBarRows(local.query, pasted ? asTypedFirst(local.items) : local.items, suggestions) : []
+    return local ? commandBarRows(local.query, pasted ? asPasted(local.items) : local.items, suggestions) : []
   }, [local, suggestions, site, query, pasted])
 
   const tabSite = site ? undefined : matchSiteSearch(query)
@@ -109,16 +118,18 @@ export function CommandBar({ state, mode, close }: { state: AppState; mode: Extr
     listRef.current?.querySelector('.result.sel')?.scrollIntoView({ block: 'nearest' })
   }, [sel])
 
-  const run = (result: SearchResult | undefined, alt = false) => {
+  const placeFor = ({ shiftKey, altKey }: { shiftKey: boolean; altKey: boolean }) => (shiftKey ? 'split' : altKey ? 'tab' : target)
+
+  const run = (result: SearchResult | undefined, where: typeof target) => {
     submitToken.current += 1
     if (result?.rememberAs) dispatch({ type: 'rememberPick', typed: query, targets: result.rememberAs })
     if (!result) {
       const url = site ? `https://${site.site.keyword}` : query.trim() ? query : ''
-      if (url) dispatch({ type: 'open', url, where: alt ? 'split' : target, splitAt: target === 'split' ? mode.splitAt : undefined })
+      if (url) dispatch({ type: 'open', url, where, splitAt: mode.splitAt })
       return
     }
     if (isTabResult(result) && result.target) {
-      if (target === 'split' || alt) return dispatch({ type: 'splitWith', id: result.target, at: target === 'split' ? mode.splitAt : undefined })
+      if (where === 'split') return dispatch({ type: 'splitWith', id: result.target, at: mode.splitAt })
       close()
       dispatch({ type: 'activate', id: result.target })
       return
@@ -134,7 +145,7 @@ export function CommandBar({ state, mode, close }: { state: AppState; mode: Extr
       return
     }
     if (result.kind === 'archive' && result.target) return dispatch({ type: 'archiveRestore', id: result.target })
-    dispatch({ type: 'open', url: result.url ?? result.title, addedHttps: result.addedHttps, where: alt ? 'split' : target, splitAt: target === 'split' ? mode.splitAt : undefined })
+    dispatch({ type: 'open', url: result.url ?? result.title, addedHttps: result.addedHttps, where, splitAt: mode.splitAt })
   }
 
   const remove = (removed: SearchResult) => {
@@ -195,6 +206,8 @@ export function CommandBar({ state, mode, close }: { state: AppState; mode: Extr
             setSuffix(typedThroughCompletion ? shown.slice(value.length) : '')
             setQuery(value)
           }}
+          onPaste={(event) => (holdsPastedMessage.current ||= looksLikeAMessage(event.clipboardData.getData('text')))}
+          onDrop={(event) => (holdsPastedMessage.current ||= looksLikeAMessage(event.dataTransfer.getData('text')))}
           onCompositionEnd={(event) => setCompleting(event.data !== '')}
           onKeyDown={(event) => {
             if (event.key === 'Tab' && !event.shiftKey && tabSite) {
@@ -234,16 +247,16 @@ export function CommandBar({ state, mode, close }: { state: AppState; mode: Extr
               remove(results[sel])
             } else if (event.key === 'Enter') {
               event.preventDefault()
-              const split = event.shiftKey
-              if (site || local?.query === query) return run(results[sel], split)
+              const where = placeFor(event)
+              if (site || local?.query === query) return run(results[sel], where)
               const token = ++submitToken.current
               void arc
                 .search(query)
                 .then((found) => {
-                  if (submitToken.current === token) run((pasted ? asTypedFirst(found) : found)[0], split)
+                  if (submitToken.current === token) run((pasted ? asPasted(found) : found)[0], where)
                 })
                 .catch(() => {
-                  if (submitToken.current === token) run(undefined, split)
+                  if (submitToken.current === token) run(undefined, where)
                 })
             }
           }}
@@ -274,7 +287,7 @@ export function CommandBar({ state, mode, close }: { state: AppState; mode: Extr
                 activeSpaceId={state.activeSpaceId}
                 opensBeside={target === 'split'}
                 onHover={() => pointerMoved() && setSel(index)}
-                onClick={(event) => run(result, event.shiftKey)}
+                onClick={(event) => run(result, placeFor(event))}
                 onRemove={canRemove(result) ? () => remove(result) : undefined}
               />
             </Fragment>
@@ -284,19 +297,20 @@ export function CommandBar({ state, mode, close }: { state: AppState; mode: Extr
       <span className="only-spoken" role="status">
         {removedTitle && `${removedTitle} removed`}
       </span>
-      {!query && !site && !state.incognito ? <WorthKnowing /> : null}
+      {!query && !site && !state.incognito ? <WorthKnowing used={state.getStartedUsed ?? []} /> : null}
     </div>
   )
 }
 
-function WorthKnowing() {
-  return (
+function WorthKnowing({ used }: { used: string[] }) {
+  const notUsedYet = WORTH_KNOWING.filter(({ id }) => !used.includes(id))
+  return notUsedYet.length === 0 ? null : (
     <section className="worth-knowing" aria-labelledby="worth-knowing">
       <h2 id="worth-knowing" className="section">
         Worth knowing
       </h2>
       <div className="worth-knowing-keys">
-        {WORTH_KNOWING.map(({ id, label }) => (
+        {notUsedYet.map(({ id, label }) => (
           <span key={id} className="worth-knowing-key">
             <kbd className="kbd">{shortcutLabel(id)}</kbd>
             {label}

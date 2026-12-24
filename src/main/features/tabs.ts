@@ -8,8 +8,11 @@ import { MAX_ARCHIVE, newId } from '../core/store'
 import type { LiveTab, SleepingSnapshot } from '../core/tab'
 import { PutAwayTabs } from './put-away'
 import { HiddenTabs, isUnderMemoryPressure } from './hidden-tabs'
+import { openingManyPages } from './questions'
 import { addsHttps, NETWORK_FOLDER_REFUSED, resolveInput } from './typed-address'
 import { inAnyView, shownInSpace, stateForView, viewFromState } from './window-state'
+
+const MOST_PAGES_WITHOUT_ASKING = 15
 
 type OpenIn = NonNullable<Extract<Action, { type: 'open' }>['where']>
 
@@ -100,6 +103,12 @@ export class Tabs {
     if (where === 'split') this.browser.splits.splitWith(item.id, splitAt)
     if (where === 'background') this.browser.liveInBackground(item)
     return this.browser.live.get(item.id)
+  }
+
+  async openPages(addresses: string[]): Promise<void> {
+    const window = this.browser.cur
+    if (addresses.length > MOST_PAGES_WITHOUT_ASKING && !(await this.browser.ask(openingManyPages(addresses.length)))) return
+    this.browser.resumeIn(window, () => addresses.toReversed().forEach((address) => this.open(address, address === addresses[0] ? 'tab' : 'background')))
   }
 
   nextActiveAfter(space: Space, closedId: ID, splitPartner?: ID): ID | undefined {

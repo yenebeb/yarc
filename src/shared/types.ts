@@ -210,7 +210,7 @@ export interface PersistedState {
   /** So the next newer version shows What's New. */
   lastSeenVersion?: string
   seenSpotlights?: string[]
-  /** Get-started suggestions the empty command bar no longer shows, because they were used, answered in the welcome or hidden. */
+  /** What the empty command bar no longer suggests, because it was used, answered in the welcome or hidden. */
   getStartedUsed?: string[]
   /** The newest version whose changes the What's New board showed, or its pill was hidden for. */
   whatsNewSeenVersion?: string
@@ -527,7 +527,7 @@ export interface SearchResult {
   /** For tabs and canvases: the item to activate. For commands: the command id, or `action` instead. */
   target?: string
   action?: Action
-  icon?: 'folder' | 'settings'
+  icon?: 'folder' | 'layers' | 'settings'
   space?: Pick<Space, 'emoji' | 'color'>
   spaceId?: ID
   /** A heading the command bar shows above the first result of a group. */

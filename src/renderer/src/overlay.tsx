@@ -79,7 +79,7 @@ function App() {
   useSpaceTheme(space && themeForSpace(space, sea.dark, sea.galleryDay))
 
   if (!state || mode.kind === 'none') return null
-  const freshOnEachOpen = `${mode.kind}-${opened}`
+  const freshOnEachOpen = `${mode.kind}-${opened}${mode.kind === 'command' && mode.editCurrent ? '-editing' : ''}`
   return (
     <PanelBoundary key={showsPeekingSidebar(mode) ? 'sidebar' : freshOnEachOpen} panel={mode.kind}>
       {renderOverlay(state, mode, freshOnEachOpen, sea.galleryDay)}

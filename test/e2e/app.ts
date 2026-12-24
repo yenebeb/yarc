@@ -1,7 +1,7 @@
 // Shared by every e2e spec: the local web server, the built app and helpers to drive it. Run `pnpm build` first; `pnpm test:e2e` does.
 // The rules these tests follow are in docs/testing.md.
 import { ElectronBlocker } from '@ghostery/adblocker-electron'
-import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
@@ -640,5 +640,27 @@ export async function compose(page: Page, text: string): Promise<void> {
 }
 
 export const finishComposing = (page: Page, text: string) => page.keyboard.insertText(text)
+
+/** What a real paste into a field does, without touching the machine's clipboard. A field puts a space where the text has a new line. */
+export const paste = (field: Locator, text: string, { thenEnterAtOnce = false } = {}) =>
+  field.evaluate((input, { text, thenEnterAtOnce }) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', text)
+    input.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData }))
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text.replaceAll('\n', ' '))
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: text }))
+    if (thenEnterAtOnce) input.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
+  }, { text, thenEnterAtOnce })
+
+/** Every search engine suggests `suggestion` from now on. */
+export const searchEnginesSuggest = (suggestion: string) =>
+  app.evaluate(({ session }, suggestion) => {
+    const asked: string[] = ((globalThis as any).suggestionsAskedFrom = [])
+    session.defaultSession.protocol.handle('https', (request) => {
+      asked.push(request.url)
+      return Response.json(['', [suggestion]])
+    })
+  }, suggestion)
+export const suggestionsAskedFrom = (): Promise<string[]> => app.evaluate(() => (globalThis as any).suggestionsAskedFrom)
 
 export const mod = process.platform === 'darwin' ? 'meta' : 'control'

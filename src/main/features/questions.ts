@@ -13,6 +13,8 @@ export const CLEARING_THE_ARCHIVE: Question = { message: 'Clear the archive?', d
 
 export const SAVING_WITHOUT_EDITS: Question = { message: 'Save the PDF without what you filled in?', detail: 'YARC couldn’t copy your changes. They are still in the tab.', button: 'Save Without Changes', harmless: true }
 
+export const openingManyPages = (count: number): Question => ({ message: `Open ${count} pages?`, detail: 'Each gets a tab of its own.', button: `Open ${count} Pages`, harmless: true })
+
 export function deletingSpace(browser: Browser, id: ID): Question | undefined {
   const { spaces } = browser.state
   const space = browser.store.space(id)
