@@ -40,7 +40,6 @@ export function Onboarding({ state, screen }: { state: AppState; screen: Onboard
         clock={{ hours: WELCOME_HOUR[screen], day: FIXED_DAY }}
         localDay={1}
         moving={false}
-        sidebar={0}
         home={{ x: 0, y: 0, ...useWindowSize() }}
       />
       <div className="onboarding-drag" />

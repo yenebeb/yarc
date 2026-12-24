@@ -10,13 +10,13 @@ import './sea.css'
 
 const Harbour = lazyPanel(() => import('./Harbour'), (scene) => scene.default)
 
-export function SpaceLandscape({ space, sea, moving, home, sidebar }: { space: Space; sea: ReturnType<typeof useSeaNow>; moving: boolean; home?: Rect; sidebar: number }) {
-  if (space.background === 'sea') return <Sea view={sea.view} moving={moving} water={space.color} sky={space.color2} sidebar={sidebar} />
+export function SpaceLandscape({ space, sea, moving, home }: { space: Space; sea: ReturnType<typeof useSeaNow>; moving: boolean; home?: Rect }) {
+  if (space.background === 'sea') return <Sea view={sea.view} moving={moving} water={space.color} sky={space.color2} />
   if (space.background !== 'harbour') return null
-  return <Harbour clock={sea.clock} localDay={sea.localDay} moving={moving} home={home} sidebar={sidebar} />
+  return <Harbour clock={sea.clock} localDay={sea.localDay} moving={moving} home={home} />
 }
 
-export function SceneFade({ id, background, children }: { id: string | undefined; background?: Space['background']; children: ReactNode }) {
+export function SceneFade({ id, background, rect, children }: { id: string | undefined; background?: Space['background']; rect?: Rect; children: ReactNode }) {
   const scenes = useRef<Scene<ReactNode>[]>(id ? [{ id, picture: children, state: 'instant' }] : [])
   const [, redraw] = useReducer((drawn: number) => drawn + 1, 0)
   scenes.current = showScene(scenes.current, id, children, background && background !== 'sea' ? 'loading' : undefined)
@@ -31,7 +31,7 @@ export function SceneFade({ id, background, children }: { id: string | undefined
   // The last image still loading can also be taken out of the picture, and then no load event comes.
   useEffect(showOnceLoaded)
   return (
-    <div className="scenes" data-background={background}>
+    <div className="scenes" data-background={background} style={rect && { left: rect.x, top: rect.y, width: rect.width, height: rect.height }}>
       {scenes.current.map((scene) => (
         <div
           key={scene.id}
@@ -58,10 +58,9 @@ interface SeaProps {
   moving: boolean
   water?: string
   sky?: string
-  sidebar?: number
 }
 
-export function Sea({ view, moving, water, sky, sidebar = 0 }: SeaProps) {
+export function Sea({ view, moving, water, sky }: SeaProps) {
   const id = useId()
   const phases = useMemo(() => WAVES.map((wave) => wavePhase(wave.periodSeconds)), [])
   const palette = useMemo(() => seaPalette(view, water, sky), [view, water, sky])
@@ -74,8 +73,7 @@ export function Sea({ view, moving, water, sky, sidebar = 0 }: SeaProps) {
     '--sun-fill': palette.disc,
     '--light': palette.light,
     '--power': strength,
-    '--intensity': light?.intensity,
-    '--sidebar': sidebar + 'px'
+    '--intensity': light?.intensity
   } as CSSProperties
   return (
     <div className="sea" data-moving={moving || undefined} data-light={light?.source} style={style} aria-hidden="true">

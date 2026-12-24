@@ -11,7 +11,6 @@ interface Props {
   localDay: number
   moving: boolean
   home?: Rect
-  sidebar: number
 }
 
 const art = (file: string) => './harbour/' + file + '.svg'
@@ -97,7 +96,7 @@ function BoatSprite({ boat, next, night, play }: { boat: Boat; next?: Boat; nigh
   </div>
 }
 
-export default function Harbour({ clock, localDay, moving, home, sidebar }: Props) {
+export default function Harbour({ clock, localDay, moving, home }: Props) {
   const play = useMotion(moving && !!home)
   const view = useMemo(() => harbourAt(clock, localDay), [clock, localDay])
   const ships = useMemo(() => fleet(view), [view])
@@ -109,10 +108,6 @@ export default function Harbour({ clock, localDay, moving, home, sidebar }: Prop
   }
   return (
     <div className="harbour" aria-hidden="true" data-night={view.nightArt || undefined}>
-      {sidebar > 0 && <div className="harbour-sidebar" style={{ width: sidebar }}>
-        <Plate view={view} layer="sky" />
-        <Plate view={view} layer="bay" />
-      </div>}
       <div className="harbour-scene">
         <Plate view={view} layer="sky" />
         {!home && <Plate view={view} layer="bay" />}
