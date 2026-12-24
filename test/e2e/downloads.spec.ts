@@ -488,6 +488,27 @@ test('the computer shutting down is not held up by a download', async () => {
   await closed
 })
 
+test('the computer shutting down is not held up by a download that finishes at that moment, and its file is kept', async () => {
+  const folder = await downloadsGoToNewFolder()
+  serveDownload('song.txt', 'the whole song')
+  await openTab('/download-from-here')
+  const closed = app.waitForEvent('close')
+
+  await app.evaluate(({ app, powerMonitor }, url) => {
+    const page = (globalThis as any).arcBrowser.activeTab().wc
+    page.session.once('will-download', (_event: unknown, item: Electron.DownloadItem) =>
+      item.once('done', () => {
+        powerMonitor.emit('shutdown')
+        app.quit()
+      })
+    )
+    page.downloadURL(url)
+  }, `${base}/song.txt`)
+
+  await closed
+  expect(readFileSync(join(folder, 'song.txt'), 'utf8')).toBe('the whole song')
+})
+
 const photos = [1, 2, 3, 4, 5, 6].map((photo) => `photo-${photo}.jpg`)
 const servePhotos = () => photos.forEach((photo) => serveDownload(photo, `picture of ${photo}`))
 const wantsToSaveSeveral = async (site = base) => (await pageWithUrl('prompt.html')).getByRole('alertdialog', { name: `${new URL(site).host} wants to download several files` })
