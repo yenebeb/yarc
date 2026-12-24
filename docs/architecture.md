@@ -94,6 +94,7 @@ So a feature that needs a new privilege has to add that function, and the pull r
 | Where F6 goes, and Escape from the sidebar | `features/focus-areas.ts` (pages, the UI, a hidden sidebar), `src/renderer/src/focus-areas.ts` (sidebar and address inside the UI); arrow keys in the sidebar in `src/renderer/src/roving-group.tsx` |
 | Split view | `features/splits.ts` (`browser.splits`), layout maths in `src/shared/split.ts` |
 | Saving what a tab shows as a web page or a PDF | `features/save-page.ts` (the dialog, what is said; loaded on first use), `core/page-pdf.ts` (making the PDF), `keep` in `core/download-list.ts` (writing it, its row in Downloads) |
+| Reading a page's article without the rest | `features/reader.ts` (opening it, the space's light, what is remembered; loaded on first use), `core/reader-article.ts` (finds and copies the article), `core/reader-view.ts` (draws it in the page), `core/reader-style.ts` (its look), `core/reader-scripts.ts` (puts them together for `core/page-scripts.ts`), `src/shared/scene-colors.ts` (the scenes' colours where `tokens.css` doesn't reach) |
 | Find in page | `features/page-search.ts` (one per window), the bar in `src/renderer/src/FindBar.tsx` |
 | Spaces and folders | `features/spaces.ts` (`browser.spaces`) |
 | What's New, spotlights, boards | `features/whats-new.ts` (`browser.whatsNew`) |
@@ -144,7 +145,7 @@ The test's failure message names the file, the rule and where the code belongs. 
 - **A UI call:** add the channel to `IPC`, the handler to `ipc.ts` (coerce every argument: `String(url)`, `Number(offset)`), the method to `preload/ui.ts`.
 - **A setting:** its name, explanation and the other words people use for it go in `src/shared/settings-list.ts`, where the search in Settings finds them; the row takes its text from there (`<Row {...rowText('theme')}>`). A new section is a line in `SETTINGS_SECTIONS`, which also gives the command bar its "Settings: …" row.
 - **A page message:** add the channel to `PAGE_IPC` and register with `onPage`/`handlePage`. Check `e.senderFrame` and the shape of every argument; a web page chose them.
-- **A page script:** a function in `core/page-scripts.ts` with fixed code. Only numbers go into the code string, through `Number()`.
+- **A page script:** a function in `core/page-scripts.ts` with fixed code. Only numbers go into the code string, through `Number()`; the reader's words, colours and font go in as JSON, and all of them are YARC's own.
 
 ## The one script YARC didn't write
 

@@ -80,6 +80,7 @@ Leave a tab while its video plays and it keeps going in a small player in front 
 - **Sync** of your spaces, pinned tabs, favorites, settings and history between your computers, end-to-end encrypted, through Google Drive, OneDrive, Dropbox, iCloud Drive, a folder you already sync, your own server, or directly between computers on the same network. No YARC account and no YARC server. [How it works](docs/history-sync.md).
 - **AI apps** like Claude Code, Cursor and Codex can read and use the tabs of the spaces you choose, and your Bends, over MCP, on your computer only. They ask before going to new sites after reading, typing passwords, or sending most forms, and a bar at the top of the window shows when they're at work, with Pause and Stop. Off until you turn it on in **Settings → AI Apps**. [How it works](docs/agents.md).
 - **Import** from Arc, Zen, Chrome, Edge and Brave, or a bookmarks file from any browser. *Export Everything* takes it all with you if you leave.
+- **Reader:** a book in the address field shows an article without the rest of the page, in the light of your space. `Esc` gives the page back.
 - Find in page, a `Ctrl+Tab` switcher, the Library, light and dark themes, and *Open in Chrome* for the odd site that needs it.
 
 ## Install
@@ -178,6 +179,7 @@ Arc's shortcuts work. **Mod** is `⌘` on macOS and `Ctrl` on Windows. The full 
 | Add split view | `⌃⇧=` | `Ctrl+Shift+=` |
 | Close split view | `⌃⇧-` | `Ctrl+Shift+-` |
 | Find in page / next / previous | `⌘F` / `⌘G` / `⌘⇧G` | `Ctrl+F` / `F3` / `Shift+F3` |
+| Read an article without the rest of the page | `⌘⌥R` | `F9` |
 | History | `⌘Y` | `Ctrl+H` |
 | Clear browsing data | `⌘⇧⌫` | `Ctrl+Shift+Delete` |
 | Downloads | `⌘⌥L` | `Ctrl+J` |

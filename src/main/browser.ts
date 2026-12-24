@@ -47,7 +47,7 @@ import { afterEvent, startTour, type TourEvent, type TourProgress } from '../sha
 import { routeFor } from '../shared/link-routes'
 import { addressAfterNavigation, hostOf, originOf, withoutSignIn } from '../shared/url'
 import { galleryDay } from '../shared/gallery'
-import { appearanceOf, INCOGNITO_HOUR, seaNow, STILL_HOUR, themeForSpace } from '../shared/sea'
+import { appearanceOf, INCOGNITO_HOUR, seaNow, STILL_HOUR, themeForSpace, type SpaceTheme } from '../shared/sea'
 import type { ImportSummary } from '../shared/onboarding'
 import { AdBlock } from './net/adblock'
 import { AiHints } from './features/ai-hints'
@@ -171,6 +171,7 @@ export class Browser implements TabHost {
   private onBattery = false
   readonly seaHour: number | undefined
   readonly canvases = new Canvases(this)
+  readonly relightReader = new Map<LiveTab, () => void>()
   readonly devtools = new DockedDevtools(
     (tab) => this.inWin(this.winOf(tab), () => this.relayout()),
     (tab, event, input) => {
@@ -760,6 +761,10 @@ export class Browser implements TabHost {
     return seaNow(this.state.settings.seaFollowsSun, this.seaHour).dark
   }
 
+  get theme(): SpaceTheme {
+    return themeForSpace(this.space, this.seaIsDark())
+  }
+
   private appearance(): Space['appearance'] {
     return appearanceOf(this.space, this.seaIsDark())
   }
@@ -897,7 +902,16 @@ export class Browser implements TabHost {
       }
     }
     this.practice.tell()
+    this.relightReaders()
     emitted()
+  }
+
+  private relightReaders(): void {
+    for (const [tab, relight] of this.relightReader) {
+      const isHidden = tab.host === this && !this.docksDevtools(tab)
+      if (tab.destroyed || tab.reader !== 'open') this.relightReader.delete(tab)
+      else if (!isHidden) this.inWin(this.winOf(tab), relight)
+    }
   }
 
   emitSoon(): void {
@@ -942,7 +956,7 @@ export class Browser implements TabHost {
     const win = this.window?.win
     if (!win || win.isDestroyed()) return
     this.window.toasts ??= new ToastView(win, this.windowInput(window), (press) => this.resumeIn(window, () => this.toastPressed(press)), () => this.returnKeyboard(window))
-    this.window.toasts.show({ text, theme: themeForSpace(this.space, this.seaIsDark()), ...extras }, window.layout.content)
+    this.window.toasts.show({ text, theme: this.theme, ...extras }, window.layout.content)
   }
 
   /** In a card over the current window, in its space's colours; no without a window to ask in. */
@@ -954,7 +968,7 @@ export class Browser implements TabHost {
       waitingChanged: () => this.resumeIn(window, () => this.syncPrompts()),
       failed: () => this.resumeIn(window, () => this.toast('YARC couldn’t ask its question, so nothing was changed. Try again.'))
     })
-    return window.main.questions.ask({ ...question, theme: themeForSpace(this.space, this.seaIsDark()) })
+    return window.main.questions.ask({ ...question, theme: this.theme })
   }
 
   runningDownloads(): Running[] {

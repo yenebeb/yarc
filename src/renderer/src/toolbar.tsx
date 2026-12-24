@@ -186,6 +186,19 @@ export function AddressField({ state, style }: { state: AppState; style?: React.
           {live.bendsAttention ? <span className="bend-dot" /> : null}
         </button>
       ) : null}
+      {live?.reader ? (
+        <button
+          className="icon-btn reader-button"
+          title={withShortcut('Read This Page', 'readPage')}
+          aria-pressed={live.reader === 'open'}
+          onClick={(event) => {
+            event.stopPropagation()
+            dispatch({ type: 'command', id: 'readPage' })
+          }}
+        >
+          <Icon name="book" size={14} />
+        </button>
+      ) : null}
       <span className="extension-bar" onClick={(event) => event.stopPropagation()}>
         <ExtensionBar state={state} profileId={space.profileId} tab={live?.wcId} />
       </span>

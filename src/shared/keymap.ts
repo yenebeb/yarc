@@ -53,6 +53,7 @@ export type CommandId =
   | 'print'
   | 'savePage'
   | 'savePagePdf'
+  | 'readPage'
   | 'viewSource'
   | 'fullScreen'
   | 'muteTab'
@@ -155,6 +156,7 @@ export const BINDINGS: Binding[] = [
   { id: 'print', title: 'Print', ...both('Mod+P'), palette: true },
   { id: 'savePage', title: 'Save Page As', mac: ['Cmd+Shift+S'], other: [], palette: true },
   { id: 'savePagePdf', title: 'Save as PDF', mac: [], other: [], palette: true, alias: 'Print to PDF' },
+  { id: 'readPage', title: 'Read This Page', mac: ['Cmd+Alt+R'], other: ['F9'], palette: true, alias: 'Reader View, Reading Mode' },
   { id: 'viewSource', title: 'View Page Source', mac: ['Cmd+Alt+U'], other: ['Ctrl+U'], palette: true, alias: 'View Source' },
   { id: 'fullScreen', title: 'Full Screen', mac: ['Ctrl+Cmd+F'], other: ['F11'], palette: true, alias: 'Fullscreen' },
   { id: 'muteTab', title: 'Mute / Unmute Tab', mac: [], other: [], palette: true },
@@ -203,8 +205,8 @@ export function effectiveKeymap(mac: boolean, shortcuts: Shortcuts = {}): Map<Co
   return new Map(BINDINGS.map((b) => [b.id, shortcuts[b.id] ?? free(mac ? b.mac : b.other)]))
 }
 
-/** Pages use these keys themselves (Ctrl+U underlines in an editor), so a menu acts on them once the page has left them alone. Keys the user picked act at once. */
-export const PAGE_FIRST: CommandId[] = ['print', 'savePage', 'viewSource']
+/** Pages use these keys themselves (Ctrl+U underlines in an editor, F9 sets a breakpoint), so a menu acts on them once the page has left them alone. Keys the user picked act at once. */
+export const PAGE_FIRST: CommandId[] = ['print', 'savePage', 'readPage', 'viewSource']
 export const pageComesFirst = (id: CommandId, shortcuts: Shortcuts = {}): boolean => PAGE_FIRST.includes(id) && !shortcuts[id]
 
 export function usedBy(accel: string, id: CommandId, mac: boolean, shortcuts: Shortcuts = {}): CommandId | undefined {

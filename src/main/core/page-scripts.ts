@@ -1,12 +1,14 @@
 // Everything YARC runs inside a web page. In isolated worlds: the page's scripts can't see or replace them, though they share the DOM.
 import type { WebContents, WebFrameMain } from 'electron'
 import { PRACTICE_EVENT, PRACTICE_VIEW, type PracticeView } from '../../shared/practice'
+import type { Reader, ReaderLight, ReaderLook } from '../../shared/reader'
 import type { TypedText } from './typed-text'
 import { isPracticeUrl } from './ui-origin'
 
 const MEDIA_WORLD = 1099
 const PICK_WORLD = 1847
 const SCROLL_WORLD = 1848
+const READER_WORLD = 1849
 const MEDIA = 'data-yarc-media'
 const FLOAT = 'data-yarc-float'
 /** So YARC removes only a popover attribute it added. */
@@ -121,6 +123,24 @@ export async function typedTextIn(wc: WebContents): Promise<TypedText> {
   const answers = await askEveryFrame<TypedText>(wc, FIND_TYPED_TEXT)
   return { text: answers.some((typed) => typed?.text), password: answers.some((typed) => typed?.password) }
 }
+
+async function askReader<T>(wc: WebContents, script: (scripts: typeof import('./reader-scripts')) => string | Promise<string>): Promise<T> {
+  const code = await script(await import('./reader-scripts'))
+  return wc.executeJavaScriptInIsolatedWorld(READER_WORLD, [{ code }]) as Promise<T>
+}
+
+export const lookForReader = (wc: WebContents) => askReader<Reader | null>(wc, (scripts) => scripts.LOOK_FOR_READER)
+
+export async function openReader(wc: WebContents, look: ReaderLook, light: ReaderLight, still: boolean): Promise<boolean> {
+  const { PAGE_WHILE_READING } = await import('./reader-style')
+  await wc.insertCSS(PAGE_WHILE_READING, { cssOrigin: 'user' })
+  return askReader(wc, (scripts) => scripts.openingReader(look, light, still))
+}
+
+/** Electron never settles this when the page goes away. */
+export const readerChange = (wc: WebContents) => askReader<ReaderLook | null>(wc, (scripts) => scripts.READER_CHANGE)
+export const lightReader = (wc: WebContents, light: ReaderLight) => askReader<void>(wc, (scripts) => scripts.lightingReader(light))
+export const closeReader = (wc: WebContents) => askReader<void>(wc, (scripts) => scripts.CLOSE_READER)
 
 export const leaveFullScreenAndPictureInPicture = (wc: WebContents): Promise<unknown> =>
   askEveryFrame(wc, 'if (document.fullscreenElement) void document.exitFullscreen(); if (document.pictureInPictureElement) void document.exitPictureInPicture()')

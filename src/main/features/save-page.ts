@@ -15,6 +15,7 @@ export interface PageToSave {
   wc: WebContents
   window: BaseWindow
   clickedFrame?: WebFrameMain | null
+  backToPage(): Promise<void>
   ask(question: Question): Promise<boolean>
 }
 
@@ -42,6 +43,7 @@ async function saveWebPage(page: PageToSave): Promise<string | undefined> {
   if (!file) return
   try {
     if (page.wc.isDestroyed()) throw new Error('The tab closed while the dialog was open')
+    await page.backToPage()
     await page.wc.savePage(file, 'HTMLComplete')
     if (!existsSync(file)) throw new Error('Chromium says it saved the page, but didn’t')
   } catch {

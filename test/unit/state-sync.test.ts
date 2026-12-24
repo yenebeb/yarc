@@ -92,7 +92,9 @@ function sampleAppState(): AppState {
       agentControl: false,
       agentPort: 0,
       startSurfaceHidden: false,
-      seaFollowsSun: false
+      seaFollowsSun: false,
+      readerTextSize: 19,
+      readerSans: false
     },
     archive: [{ id: 'arch-1', url: 'https://old.test/', title: 'Old', spaceId: 'space-1', archivedAt: 10 }],
     littleArc: { profileByHost: {} },

@@ -13,6 +13,7 @@ import {
   type WebContents
 } from 'electron'
 import type { Shortcuts } from '../../shared/keymap'
+import type { Reader } from '../../shared/reader'
 import type { ID, LiveInfo } from '../../shared/types'
 import { emptyAnswerProblem, problemOfFailedLoad, type PageProblem } from '../../shared/page-problems'
 import { directChromeWebStoreUrl, hostOf, isAddressAsTitle, originOf, withoutSignIn } from '../../shared/url'
@@ -22,7 +23,7 @@ import { wireChromeWebStoreTab } from './chrome-web-store'
 import { createExternalGestureTracker, isMainFrameExternalNav, openExternalLink } from './external-links'
 import { FAVICON_EXT_TO_MIME, FAVICON_MAX } from './favicon-cache'
 import { consumeExternalDebuggerInputEvent, withDebugger } from './page-devtools'
-import { holdMedia, leaveFullScreenAndPictureInPicture, playHeldMedia, sentNothing, stopFrames, typedTextIn } from './page-scripts'
+import { closeReader, holdMedia, leaveFullScreenAndPictureInPicture, lookForReader, playHeldMedia, sentNothing, stopFrames, typedTextIn } from './page-scripts'
 import { perf } from './perf'
 import { childPopupGuard, IGNORE_APP_REGIONS, isActivationInput, popupOptions, STOPPABLE_MESSAGES, USER_ACTIVATION_MS, WEB_SCHEMES, wirePopup } from './popup'
 import { isNotSecure, shownSite } from './shown-site'
@@ -85,6 +86,9 @@ const PAINT_DELAY_MS = 200
 const SLOW_LOAD_MS = 30_000
 const PINCH_ZOOM_MAX = 5
 const WHEEL_ZOOM_STEP_MS = 50
+const ADDRESS_CHANGE_SETTLES_MS = 1000
+/** A page may fetch its article only once it has loaded. */
+const ARTICLE_ARRIVES_MS = 3000
 /** Chromium's net::ERR_ABORTED when the user stops or navigates away during a load. */
 const ABORTED = -3
 /** Electron's error for a load that ended without a page and without failing: a download, Stop, or a server with nothing to show. */
@@ -120,6 +124,7 @@ export class LiveTab {
   readonly wc: WebContents
   fullscreen = false
   problem?: PageProblem
+  reader?: Reader
   /** Chromium says it doesn't respond, also after Wait put its card away. */
   hung = false
   playing = false
@@ -375,6 +380,26 @@ export class LiveTab {
     if (isEmpty && this.navSeq === navigation) this.setProblem(emptyAnswerProblem(status, url))
   }
 
+  private lookingForReader: NodeJS.Timeout | undefined
+
+  private lookForReaderIn(ms: number, again = true): void {
+    clearTimeout(this.lookingForReader)
+    this.lookingForReader = setTimeout(async () => {
+      if (this.wc.isDestroyed() || !/^(https?|file):/.test(this.wc.getURL())) return
+      const navigation = this.navSeq
+      const reader = (await lookForReader(this.wc).catch(() => null)) ?? undefined
+      if (this.navSeq !== navigation) return
+      if (!reader && again) this.lookForReaderIn(ARTICLE_ARRIVES_MS, false)
+      if (this.reader === reader) return
+      this.reader = reader
+      this.host.onTabChanged(this, {})
+    }, ms)
+  }
+
+  async backToPage(): Promise<void> {
+    if (this.reader === 'open') await closeReader(this.wc)
+  }
+
   get neverLoaded(): boolean {
     return !this.restoring && !this.wc.isDestroyed() && this.wc.getURL() === '' && !this.wc.isLoading()
   }
@@ -456,7 +481,8 @@ export class LiveTab {
       bends: 0,
       bendsAttention: false,
       problem: this.problem,
-      notSecure: this.notSecure || undefined
+      notSecure: this.notSecure || undefined,
+      reader: this.reader
     }
   }
 
@@ -549,6 +575,7 @@ export class LiveTab {
       if (this.problem || !/^https?:/i.test(wc.getURL())) this.showFavicon()
       this.host.onTabChanged(this, {})
       if (this.sampledFor !== undefined) this.sampleBarColor(true)
+      this.lookForReaderIn(0)
     })
     wc.on('did-navigate', (_event, address, status) => {
       const url = withoutSignIn(address)
@@ -558,6 +585,7 @@ export class LiveTab {
       this.hasClickNobodyMade = false
       this.hung = false
       this.mayHoldText = false
+      this.reader = undefined
       this.latestFaviconRequest++
       // Chromium doesn't always name the icon again for a page it kept, after Back.
       if (this.faviconsBySite.has(originOf(url))) this.showFavicon()
@@ -573,7 +601,9 @@ export class LiveTab {
       if (problem) this.setProblem(problem.kind === 'certificate' ? { ...problem, refusedCertificate: refusedCertificateOf(wc) } : problem)
     })
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
-      if (isMainFrame) this.host.onTabChanged(this, { url: withoutSignIn(url) })
+      if (!isMainFrame) return
+      this.host.onTabChanged(this, { url: withoutSignIn(url) })
+      this.lookForReaderIn(ADDRESS_CHANGE_SETTLES_MS)
     })
     wc.on('audio-state-changed', () => this.host.onTabChanged(this, {}))
     wc.on('media-started-playing', () => {
@@ -592,7 +622,11 @@ export class LiveTab {
     // Not 'input-event': Electron sends the tab none for typing in a frame of another site.
     wc.on('before-input-event', (event, input) => {
       this.host.onTabInput(this, event, input)
-      if (input.type === 'keyDown' && !event.defaultPrevented && LETTER_OR_DIGIT.test(input.code)) this.mayHoldText = true
+      if (input.type !== 'keyDown' || event.defaultPrevented) return
+      if (LETTER_OR_DIGIT.test(input.code)) this.mayHoldText = true
+      if (input.key !== 'Escape' || this.reader !== 'open' || this.fullscreen) return
+      event.preventDefault()
+      void this.backToPage()
     })
     wc.on('login', (event, { url }, { isProxy }, callback) => {
       const signIn = this.signInWhileLoading

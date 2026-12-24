@@ -102,10 +102,10 @@ export function buildContextMenu(browser: Browser, tab: LiveTab, p: ContextMenuP
       { label: 'Reload', click: () => tab.reload() },
       { type: 'separator' },
       ...(pdfViewer
-        ? [{ label: 'Save PDF As…', click: () => void savePage(browser, wc, 'shownPdf', undefined, p.frame) }]
+        ? [{ label: 'Save PDF As…', click: () => void savePage(browser, tab, 'shownPdf', undefined, p.frame) }]
         : [
-            { label: 'Save Page As…', click: () => void savePage(browser, wc, 'html') },
-            { label: 'Save as PDF…', click: () => void savePage(browser, wc, 'pdf') }
+            { label: 'Save Page As…', click: () => void savePage(browser, tab, 'html') },
+            { label: 'Save as PDF…', click: () => void savePage(browser, tab, 'pdf') }
           ]),
       { label: 'Print…', click: () => wc.print() },
       { type: 'separator' },
@@ -204,7 +204,7 @@ export function installAppMenu(browser: Browser): void {
     },
     { label: 'File', submenu: [...g.windows, { type: 'separator' }, ...g.transfer, { type: 'separator' }, ...g.page] },
     { role: 'editMenu' },
-    { label: 'View', submenu: [g.toggleSidebar, { role: 'togglefullscreen' }, g.viewSource, g.devtools] },
+    { label: 'View', submenu: [g.toggleSidebar, { role: 'togglefullscreen' }, g.readPage, g.viewSource, g.devtools] },
     { label: 'Tab', submenu: g.tab },
     { role: 'windowMenu' }
   ]
@@ -235,6 +235,7 @@ export function buildAppMenu(browser: Browser): Menu {
     { label: 'Import and Export', submenu: g.transfer },
     sep,
     g.fullScreen,
+    g.readPage,
     g.viewSource,
     g.devtools,
     sep,
@@ -280,6 +281,7 @@ function appMenuGroups(browser: Browser) {
     tab: [opensDialog('renameTab'), item('muteTab'), item('duplicate'), item('togglePin'), { type: 'separator' as const }, item('reopenClosed'), item('closeTab')],
     toggleSidebar: item('toggleSidebar'),
     fullScreen: item('fullScreen'),
+    readPage: item('readPage'),
     viewSource: item('viewSource'),
     devtools: item('devtools')
   }
