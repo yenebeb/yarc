@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { extname, join, resolve as absolute } from 'node:path'
@@ -15,21 +15,20 @@ const FRAMES_IN_FLIGHT = 4
 const POINTER_SIZE = 1.25
 const PRESS_SECONDS = 0.08
 const UNEVEN_TYPING_SECONDS = [0.13, 0.1, 0.17, 0.11, 0.09, 0.15, 0.12]
+const inCode = (value) => JSON.stringify(value).replace(/</g, '\\u003c')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const startsAndStopsGently = (part) => part ** 3 * (part * (part * 6 - 15) + 10)
 
 async function serveSite() {
+  const files = new Map(readdirSync(SITE).map((name) => [`/${name}`, readFileSync(join(SITE, name))]))
   const server = createServer(async (request, response) => {
     const path = request.url.split('?')[0]
     await server.heldBack
-    try {
-      const isPage = !extname(path)
-      const file = readFileSync(join(SITE, isPage ? `${path}.html` : path))
-      if (isPage) response.setHeader('content-type', 'text/html; charset=utf-8')
-      response.end(file)
-    } catch {
-      response.writeHead(404).end()
-    }
+    const isPage = !extname(path)
+    const file = files.get(isPage ? `${path}.html` : path)
+    if (!file) return response.writeHead(404).end()
+    if (isPage) response.setHeader('content-type', 'text/html; charset=utf-8')
+    response.end(file)
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   return server
@@ -219,7 +218,7 @@ export async function openFilm({ out, size = { width: 1360, height: 860 }, scale
       // What a Bend does to a page leaves no trace that the camera notices.
       await camera('shoot', { seconds, pointer: withPointer ? { ...pointer, size: POINTER_SIZE } : undefined, onFilm: false, everyViewAnew: true })
       shots++
-      await atTable(`table.drawn(${shots}).then(() => table.still(${JSON.stringify(file)}))`)
+      await atTable(`table.drawn(${shots}).then(() => table.still(${inCode(file)}))`)
       return file
     },
     async cut(change, time = 10) {

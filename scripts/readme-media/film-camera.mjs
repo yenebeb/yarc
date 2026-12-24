@@ -61,6 +61,7 @@ export function openCamera({ app, BaseWindow, BrowserWindow, WebContentsView }, 
   }
   const holdOnce = (wc) => held.get(wc) ?? held.set(wc, hold(wc)).get(wc)
 
+  const inCode = (value) => JSON.stringify(value).replace(/</g, '\\u003c')
   const inPage = async (wc, expression) => {
     const { result } = await send(wc, 'Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
     return result.value
@@ -231,7 +232,7 @@ export function openCamera({ app, BaseWindow, BrowserWindow, WebContentsView }, 
     },
     async find(selector, text) {
       const look = `(() => {
-        const found = [...document.querySelectorAll(${JSON.stringify(selector)})].find((element) => element.checkVisibility() && element.textContent.includes(${JSON.stringify(text ?? '')}))
+        const found = [...document.querySelectorAll(${inCode(selector)})].find((element) => element.checkVisibility() && element.textContent.includes(${inCode(text ?? '')}))
         if (!found) return
         const { x, y, width, height } = found.getBoundingClientRect()
         return { x, y, width, height }
