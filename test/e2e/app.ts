@@ -274,6 +274,7 @@ function answer(req: IncomingMessage, res: ServerResponse): unknown {
     if (req.url === '/clip-without-pictures.webm') return res.end(CLIP_WITHOUT_PICTURES)
     if (req.url === '/ends-in-decades') return res.end(ENDS_IN_DECADES_PAGE)
     if (req.url === '/sound') return res.end('<!doctype html><title>Sound</title><audio src="/clip.webm" controls></audio>')
+    if (req.url === '/artwork.png') return res.writeHead(200, { 'content-type': 'image/png' }).end(TINY_PNG)
     if (req.url === '/clip-of-another-site') return res.end(`<!doctype html><title>Embedded clip</title><iframe src="${otherSite()}/clip" allow="autoplay" width="660" height="380"></iframe>`)
     const [, article, asked] = /^\/article\/([\w-]+)(\?[\w=]+)?$/.exec(req.url ?? '') ?? []
     if (asked === '?strict') res.setHeader('content-security-policy', "default-src 'self'; style-src 'none'; require-trusted-types-for 'script'")

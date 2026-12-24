@@ -27,6 +27,14 @@ async function runOnMedia<T>(wc: WebContents, choose: (scripts: MediaScripts) =>
   )
 }
 
+export interface SaidSong {
+  title: string
+  artist: string
+  artworkUrl: string
+}
+
+export const songOnPage = (wc: WebContents) => runOnMedia<SaidSong>(wc, ({ SONG }) => SONG)
+
 /** Resolves to the key removeInsertedCSS takes. */
 export const styleFloatingVideo = async (wc: WebContents): Promise<string> => wc.insertCSS((await import('./media-scripts')).FLOAT_CSS, { cssOrigin: 'user' })
 export const probeMedia = (wc: WebContents) => runOnMedia<VideoSize | 'audio'>(wc, ({ PROBE }) => PROBE)

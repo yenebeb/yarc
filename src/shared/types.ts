@@ -356,6 +356,13 @@ export interface DebuggerBarLayout {
   background?: boolean
 }
 
+/** `artwork` is the picture itself, as a data URL. */
+export interface Song {
+  title: string
+  artist: string
+  artwork?: string
+}
+
 export interface AppState extends PersistedState {
   live: Record<ID, LiveInfo>
   downloads: DownloadItemInfo[]
@@ -401,8 +408,8 @@ export interface AppState extends PersistedState {
   sidebarEntrance?: 'waiting' | 'arriving'
   /** While the practice tour runs. */
   tour?: TourProgress
-  /** Tabs playing out of sight. `cards`: oldest first. `videos`: cards whose video can float again. */
-  media: { cards: ID[]; floating?: ID; videos: ID[] }
+  /** Tabs playing out of sight. `cards`: oldest first. `videos`: cards whose video can float again. `songs`: what their pages say they play. */
+  media: { cards: ID[]; floating?: ID; videos: ID[]; songs: Record<ID, Song> }
   historySync: HistorySyncStatus
   bends?: BendsPanel
   /** AI apps that called a tool in the last minute. */

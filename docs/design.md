@@ -272,6 +272,13 @@ A card that isn't needed any more goes by itself: a page that was hanging comes 
 - **Under 280 wide** the time goes, the icons are 16 and the bar is 4px without a knob (it shows with a keyboard focus).
 - **Live** stands where the time would when there is no end, or one more than a week away; there is no bar and nothing to skip.
 
+## Media cards
+
+- **One card, two rows,** as wide as the sidebar's rows: what plays, then its buttons. The picture is 38 with `--radius-sm`, the song `--type-md` / 600, the artist `--type-sm` in `--text-2`; both end in an ellipsis, and the tooltip has them whole. A song without a picture has the site's icon on a tile of the same size, so nothing jumps when the picture arrives.
+- **A site that names no song** gets its own 22px icon and the page's title on one line.
+- **Buttons:** float (videos only) left, play/pause (30, `--text` at 8%) in the middle, the speaker right, ✕ at the end of the first row. Under the pointer they get darker (8%, play 14%): `--hover` is for the tinted sidebar and doesn't show on `--panel`. The picture and the words together are Back to Tab.
+- **Several** stack with the newest in front and spread under the pointer or with a keyboard focus in them; more than fit half the window scroll.
+
 ## The reader
 
 An article without the rest of its page (`src/main/core/reader-style.ts`). It is drawn inside the page, where `tokens.css` doesn't reach, so its values are written out there and follow the tokens: ink, `--line`, `--panel` with `--panel-edge` and `--shadow-lg`, `--radius-2xl` for the bar.

@@ -8,13 +8,13 @@ import { activeSpace, arc, cx, dispatch, isMac, motionReduced, openMenu, showsTo
 import { escapeToPage } from './focus-areas'
 import { Icon } from './icons'
 import { lazyPanel } from './lazy-panel'
-import { MediaCards } from './media-cards'
 import { RovingGroup } from './roving-group'
 import { useSpaceSwipe } from './space-motion'
 import { AddressField, MenuButton, NavButtons, SidebarToggle } from './toolbar'
 import { FavoriteTile, findTab, hasDragItem, hasDragTab, PinnedList, readDrag, SidebarList, type Ctx, type DropHint } from './sidebar-tree'
 import { hasDragSpace, SpaceIcons } from './space-icons'
 
+const MediaCards = lazyPanel(() => import('./media-cards'), (cardsModule) => cardsModule.MediaCards)
 const PutAwayLine = lazyPanel(() => import('./PutAwayLine'), (line) => line.PutAwayLine)
 
 export const Sidebar = memo(function Sidebar({ state, floating }: { state: AppState; floating?: boolean }) {
@@ -206,7 +206,7 @@ export const Sidebar = memo(function Sidebar({ state, floating }: { state: AppSt
         </RovingGroup>
       </div>
 
-      <MediaCards state={state} />
+      {state.media.cards.length > 0 && <MediaCards state={state} />}
       <SignInPill sync={state.historySync} />
       <UpdatePill update={state.update} />
       {state.whatsNew && (state.update.state === 'none' || state.update.state === 'downloading') ? <WhatsNewPill boards={state.whatsNew.boards} /> : null}
