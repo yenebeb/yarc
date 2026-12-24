@@ -1,4 +1,4 @@
-import { app, safeStorage, session, webContents, type ClearDataOptions, type NavigationHistory, type OnBeforeSendHeadersListenerDetails, type Session, type WebContents } from 'electron'
+import { app, safeStorage, session, webContents, type ClearDataOptions, type IpcMainEvent, type NavigationHistory, type OnBeforeSendHeadersListenerDetails, type Session, type WebContents } from 'electron'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { writeFileAtomic } from './atomic-file'
@@ -7,6 +7,7 @@ import { externalSchemeAllowed } from './external-link-info'
 import { isEmptyFile, siteForFiles, type FileUse } from './file-access'
 import { History } from './history'
 import { bendPages } from './page-bends'
+import { onPage } from './page-ipc'
 import { PDF_VIEWER } from './page-scripts'
 import { PermissionQueue, type MediaType } from './permission-queue'
 import { runEvery } from './run-every'
@@ -20,6 +21,7 @@ import { swipeToNavigate } from './swipe-nav'
 import { TabHistories } from './tab-histories'
 import { servePractice } from './ui-origin'
 import { CHROME_IDENTITY_URLS, clientHintsFor, userAgentFor } from './useragent'
+import { PAGE_IPC } from '../../shared/ipc'
 import { externalSchemeOf, PERMISSION_KEYS, permissionOrigin, SEVERAL_DOWNLOADS } from '../../shared/permissions'
 import type { ID } from '../../shared/types'
 import { originOf } from '../../shared/url'
@@ -38,6 +40,11 @@ const SITE_DATA: NonNullable<ClearDataOptions['dataTypes']> = ['cookies', 'local
 
 /** Electron's check can't say "ask", and Meet never requests on "denied"; only permissions.query omits securityOrigin. */
 const ASK_ON_REQUEST = new Set(['media'])
+
+const mayAskToNotify = new WeakMap<Session, (event: IpcMainEvent) => boolean>()
+onPage(PAGE_IPC.mayAskToNotify, (event) => {
+  event.returnValue = mayAskToNotify.get(event.sender.session)?.(event)
+})
 
 function crossOrigin(url: string, embedding: string | undefined): boolean {
   if (!embedding) return false
@@ -364,6 +371,7 @@ export class Profiles {
       const askOnRequest = ASK_ON_REQUEST.has(permission) && details.securityOrigin === undefined
       return this.permissionQueue.decided(profileId, top, permission, media, wc?.id) ?? askOnRequest
     })
+    mayAskToNotify.set(ses, ({ sender, senderFrame }) => this.permissionQueue.decided(profileId, permissionOrigin(senderFrame?.origin ?? ''), 'notifications', undefined, sender.id) === undefined)
     ses.setPermissionRequestHandler((wc, permission, callback, details) => {
       if (AUTO_GRANT.has(permission)) return callback(true)
       if (permission === 'fileSystem' && wc) return this.folderChosen(wc, profileId, details as unknown as FileUse, callback)

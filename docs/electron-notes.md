@@ -1171,6 +1171,32 @@ deliberate trade-off of Electron's boolean check API: sites that trust `granted`
 is `undefined` in Electron 45.8.2 / Chromium 156; once microphone access is granted, Chromium exposes
 both microphones and speakers and allows `HTMLMediaElement.prototype.setSinkId()`, matching Chrome.
 
+### Notifications nobody has answered yet **[tested 2026-12-24, Windows 11, Electron 45.8.2]**
+
+The same yes-or-no check makes `Notification.permission` and a `notifications` or `push` query read "denied"
+for a site the user hasn't answered, where Chrome says "default" and "prompt". WhatsApp Web only offers
+notifications on "default", so it never asked (#338). Answering `true` doesn't work here: a site then believes
+it is allowed. DevTools' `Browser.setPermission` with "prompt" changes nothing in Electron.
+
+So `src/preload/undecided-notifications.ts` corrects what the page reads. Both getters are the native ones
+in a Proxy: when the native answer is "denied", the page's preload asks main whether the user can still be
+asked (one synchronous message, 0.1 ms, none on a page that never looks). Not corrected:
+
+- Workers and `pushManager.permissionState()` still say "denied" until the user allows it.
+- A frame with an address or `srcdoc` of its own is corrected from its `load` event, so its first scripts
+  read "denied"; one inside another frame or a shadow root, and an `<object>`, keep reading it. Electron runs no
+  preload in frames, and watching for new ones doubled what adding elements costs.
+- Location, clipboard, MIDI and others have the same fault with `permissions.query`.
+- A `PermissionStatus` got no `change` event from Electron, whoever answered and however.
+
+What a site can still run into:
+
+- Push messages don't arrive: Electron has no push service (`pushManager.subscribe()` fails with "push service
+  not available"), so a site can only notify the user while its page is open.
+- A live card on a canvas has nowhere to show the question: its request is refused without an answer, and the
+  page reads "default" again.
+- A Proxy prints as `function () { [native code] }`, without the getter's name, so a site that looks closely can tell.
+
 ---
 
 ## 14. A page that hangs **[tested 2026-12-23, Windows 11, Electron 45.8.2]**

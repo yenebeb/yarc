@@ -79,6 +79,7 @@ export const IPC = {
 export const PAGE_IPC = {
   swipe: 'yarc:swipe',
   swipeEnd: 'yarc:swipe-end',
+  mayAskToNotify: 'yarc:may-ask-to-notify',
   adblockScriptlets: 'yarc:adblock-scriptlets',
   cosmeticFilters: '@ghostery/adblocker/inject-cosmetic-filters',
   mutationObserverEnabled: '@ghostery/adblocker/is-mutation-observer-enabled',
