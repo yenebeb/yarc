@@ -4,7 +4,7 @@ import type { ZapPick } from './bend-views'
 import type { CanvasFindOp } from './canvas-find'
 import type { CanvasImage, CanvasLoad, CanvasScene, InboxItem, LiveCard } from './canvas'
 import type { Clearable, ClearKind, ClearRange } from './clear-data'
-import type { AppState, OverlayMode, Rect, SearchResult } from './types'
+import type { AppState, OverlayMode, Rect, SearchResult, SystemSources } from './types'
 import type { IncomingAppState } from './state-sync'
 import type { HistoryDevice, HistoryRow, LittleState } from './ipc-types'
 import type { PermissionPrompt, PromptOp } from './permissions'
@@ -45,6 +45,7 @@ export const IPC = {
   historyDevices: 'arc:history-devices',
   clearable: 'arc:clearable',
   clearData: 'arc:clear-data',
+  shareSources: 'arc:share-sources',
   littleOp: 'arc:little-op',
   prompt: 'arc:prompt',
   promptOp: 'arc:prompt-op',
@@ -228,6 +229,8 @@ export interface ArcApi {
   clearable(range: ClearRange): Promise<Clearable>
   /** Of the active profile; done once everything is gone. */
   clearData(range: ClearRange, kinds: ClearKind[]): Promise<void>
+  /** For the open share picker. The system may ask the person something first. */
+  shareSources(kind: 'window' | 'screen'): Promise<SystemSources>
   little(op: LittleOp, at?: LittleAnchor): Promise<void>
   onPrompt(cb: (p: PermissionPrompt | null) => void): () => void
   prompt(op: PromptOp): Promise<void>

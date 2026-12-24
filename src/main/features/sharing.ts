@@ -1,0 +1,122 @@
+import type { View, WebContents } from 'electron'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { findItem, spaceItems, tabTitle } from '../../shared/tree'
+import type { ID, ShareSource, TabItem } from '../../shared/types'
+import type { Browser } from '../browser'
+import { SharePicker, type ShareHost } from '../core/share-picker'
+import type { LiveTab } from '../core/tab'
+import { captureSource, stopCaptures } from '../core/tab-captures'
+
+const LOOK_EVERY_MS = 250
+const STARTS_WITHIN_MS = 3000
+const STOPS_WITHIN_MS = 3000
+const STOP_CHECK_MS = 50
+
+interface Share {
+  tab: LiveTab
+  asker: WebContents
+  site: string
+  looks?: NodeJS.Timeout
+  source?: string
+  started: boolean
+  /** A site that is busy when you pick may start much later: from then on its share waits without a mark. */
+  startsBy: number
+  marked: boolean
+}
+
+export class Sharing implements ShareHost {
+  readonly picker = new SharePicker(this)
+  private readonly browser: Browser
+  private shares: Share[] = []
+
+  constructor(browser: Browser) {
+    this.browser = browser
+  }
+
+  showPicker: ShareHost['showPicker'] = (mode, asker) => this.browser.showSharePicker(mode, asker)
+
+  startsCapturing = (asker: WebContents): void => this.browser.profiles.markCapturing(asker)
+
+  tabsFor(profileId: ID, asker: WebContents | undefined): ShareSource[] {
+    const { state } = this.browser
+    const items = new Map<ID, TabItem>()
+    for (const space of state.spaces) if (space.profileId === profileId) for (const item of spaceItems(state, space)) items.set(item.id, item)
+    const askerId = asker && this.browser.itemIdFor(asker)
+    return [...items.values()]
+      .filter((item) => item.id !== askerId)
+      .sort((first, second) => second.lastActive - first.lastActive)
+      .map((item) => ({ kind: 'tab', id: item.id, name: tabTitle(item), url: item.url, favicon: item.favicon }))
+  }
+
+  async shareTab(id: ID, asker: WebContents, site: string): Promise<WebContents | undefined> {
+    const item = findItem(this.browser.state, id)?.item
+    if (!item) return undefined
+    const tab = this.browser.liveInBackground(item)
+    tab.seen()
+    const share: Share = { tab, asker, site, started: false, startsBy: Infinity, marked: true }
+    // Chromium tells nobody when a page starts or stops capturing another.
+    share.looks = setInterval(() => this.look(share), LOOK_EVERY_MS)
+    this.shares.push(share)
+    this.browser.relayoutAll()
+    if (!tab.wc.getURL()) await firstPage(tab.wc)
+    this.look(share)
+    const isOver = !this.shares.includes(share)
+    if (isOver) return undefined
+    share.source = captureSource(tab.wc)
+    share.startsBy = Date.now() + STARTS_WITHIN_MS
+    return tab.wc
+  }
+
+  sitesSeeing(id: ID): string | undefined {
+    const sites = this.shares.filter(({ tab, marked }) => marked && tab.itemId === id).map(({ site }) => site)
+    return [...new Set(sites)].join(' and ') || undefined
+  }
+
+  /** The tab that is shared and the one that shows it to others: without either the share ends. */
+  needs(id: ID): boolean {
+    return this.shares.some(({ tab, asker }) => tab.itemId === id || this.browser.itemIdFor(asker) === id)
+  }
+
+  views(): View[] {
+    return [...new Set(this.shares.filter(({ tab, marked }) => marked && !tab.destroyed).map(({ tab }) => tab.view))]
+  }
+
+  async stop(id: ID): Promise<void> {
+    const shares = this.shares.filter(({ tab }) => tab.itemId === id)
+    for (const share of shares) this.look(share)
+    for (const { asker, source } of shares) if (source) void stopCaptures(asker, source)
+    const stillSeen = () => shares.some(({ tab }) => isCaptured(tab))
+    const givesUpAt = Date.now() + STOPS_WITHIN_MS
+    while (stillSeen() && Date.now() < givesUpAt) await sleep(STOP_CHECK_MS)
+    // A page that hangs lets go of nothing and may still start: with a new page in the tab there is nothing to show it.
+    if (stillSeen() || shares.some(({ started }) => !started)) this.browser.sleepLive(id)
+    this.end(shares)
+  }
+
+  private look(share: Share): void {
+    const { tab, asker, started, startsBy } = share
+    const seen = isCaptured(tab)
+    if (tab.destroyed || asker.isDestroyed() || (started && !seen)) return this.end([share])
+    share.started ||= seen
+    const marked = seen || Date.now() < startsBy
+    if (marked === share.marked) return
+    share.marked = marked
+    this.browser.relayoutAll()
+  }
+
+  private end(over: Share[]): void {
+    for (const { looks } of over) clearInterval(looks)
+    this.shares = this.shares.filter((share) => !over.includes(share))
+    this.browser.relayoutAll()
+  }
+}
+
+const isCaptured = ({ destroyed, wc }: LiveTab): boolean => !destroyed && wc.isBeingCaptured()
+
+function firstPage(wc: WebContents): Promise<void> {
+  return new Promise((resolve) => {
+    wc.once('did-navigate', () => resolve())
+    wc.once('did-fail-load', () => resolve())
+    wc.once('destroyed', () => resolve())
+  })
+}

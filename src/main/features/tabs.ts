@@ -211,7 +211,7 @@ export class Tabs {
   }
 
   shownOrPlaying(id: ID): boolean {
-    return inAnyView(this.browser.state.windows, id) || (this.browser.live.get(id)?.info().audible ?? false)
+    return inAnyView(this.browser.state.windows, id) || !!this.browser.live.get(id)?.info().audible || !!this.browser.sharing?.needs(id)
   }
 
   autoArchive(): void {
@@ -237,7 +237,7 @@ export class Tabs {
       .filter(([, tab]) => !tab.destroyed)
       .map(([id, tab]) => {
         const playing = tab.playing || tab.wc.isCurrentlyAudible()
-        const inUse = inAnyView(this.browser.state.windows, id) || playing || this.browser.media.keepsLoaded(id)
+        const inUse = inAnyView(this.browser.state.windows, id) || playing || this.browser.media.keepsLoaded(id) || !!this.browser.sharing?.needs(id)
         if (inUse) this.browser.profiles.renewMediaGrant(tab.wc.id, now)
         const debugged = Boolean(this.browser.extensions.debuggerOf(tab))
         const found = findItem(this.browser.state, id)
@@ -305,7 +305,7 @@ export class Tabs {
     }
     for (const item of space.today) {
       if (protectedIds.has(item.id)) continue
-      if (this.browser.media.keepsLoaded(item.id) || this.browser.agent?.actedOn(item.id)) {
+      if (this.browser.media.keepsLoaded(item.id) || this.browser.sharing?.needs(item.id) || this.browser.agent?.actedOn(item.id)) {
         protectedIds.add(item.id)
         continue
       }

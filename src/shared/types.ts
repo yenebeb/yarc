@@ -303,6 +303,8 @@ export interface LiveInfo {
   bendsAttention: boolean
   /** An AI app read or acted on this tab in the last 30 seconds. */
   agent?: boolean
+  /** The site a page of which is being shown this tab. */
+  sharedWith?: string
   /** The page isn't showing: the window says why, where the page would be. */
   problem?: PageProblem
   /** Others on the network can read along: no https, or a certificate that couldn't be checked. */
@@ -448,13 +450,14 @@ export interface Rect {
   height: number
 }
 
-export interface ShareSource {
-  id: string
-  name: string
-  screen: boolean
-  /** A data: URL. */
-  thumbnail: string
-}
+export type ShareSource = { id: string; name: string } & (
+  | { kind: 'tab'; url: string; favicon?: string }
+  /** `thumbnail`: a data: URL. */
+  | { kind: 'window' | 'screen'; thumbnail: string }
+)
+
+/** 'not-allowed': macOS hasn't given YARC its Screen Recording permission. */
+export type SystemSources = ShareSource[] | 'not-allowed'
 
 export interface CommandBarPlace {
   x: number
@@ -473,7 +476,7 @@ export type OverlayMode =
       place?: CommandBarPlace
     }
   | { kind: 'find' }
-  | { kind: 'share-picker'; id: string; site: string; sources: ShareSource[]; systemAudio: boolean }
+  | { kind: 'share-picker'; id: string; site: string; tabs: ShareSource[]; withSound: ShareSource['kind'][] }
   /** A short message over the top of the page that doesn't take the keyboard. */
   | { kind: 'notice'; text: string }
   /** `explained`: the pointer is on Says who?, so the view has room for what it says under the notice. */

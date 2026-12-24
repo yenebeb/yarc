@@ -915,9 +915,9 @@ granted the microphone by a person, then updated with `mac-update.ts`:
   and service kTCCServiceMicrophone` and asked again.
 
 Not tested: the camera (same check), and Screen Recording. Pages share the screen through YARC's
-own picker (`core/share-picker.ts`) on macOS too, so YARC needs that permission, and macOS 15+
-asks every so often whether YARC may keep recording the screen. macOS's own picker
-(`useSystemPicker`) needs neither, but Electron 45 shows it again every time a page restarts the
+own picker (`core/share-picker.ts`) on macOS too, so YARC needs that permission for a window or a
+screen (not for a tab, section 15), and macOS 15+ asks every so often whether YARC may keep
+recording the screen. macOS's own picker (`useSystemPicker`) needs neither, but Electron 45 shows it again every time a page restarts the
 capture (Meet does, right after the first pick), so every share took two picks (2026-12-02).
 Electron's 46 branch fixes that (patch
 `feat_use_the_macos_native_picker_only_for_picker-issued_capture_ids`); go back to
@@ -1183,6 +1183,40 @@ YARC ends its process first (`endProcess` in `src/main/core/tab.ts`) and waits f
 `render-process-gone`: a navigation in the same tick finds a disposed frame, on which
 electron-chrome-extensions' `webNavigation` throws. After that the same webContents loads as usual, with
 its history. `reload()` does nothing on a page that came from a form, so it never sends one twice.
+
+## 15. Sharing a tab with a site **[tested 2026-12-24, Windows 11, Electron 45.8.2]**
+
+`setDisplayMediaRequestHandler` also takes a tab: `video: { id: 'web-contents-media-stream://<process>:<routing>', name }`
+and `audio: page.mainFrame` (`core/share-picker.ts`). With the frame as `video` it works too, but the
+site then reads the tab's title from the track's label; `name` is what it reads here.
+
+- `desktopCapturer.getSources` is what makes macOS ask for Screen Recording, and what opens the
+  system's own picker on Wayland; on Windows it takes 0.6 to 1 second. So the picker opens with the tabs
+  alone and asks for windows or screens once somebody goes to them. Without the permission macOS lists
+  nothing and `getMediaAccessStatus('screen')` isn't `granted`.
+- Chromium draws only pages that are in a window. A tab in none starts no picture at all, and a
+  running one stands still while its sound goes on. Attached with one pixel inside the window it
+  is drawn at full speed (30 a second, with 1 to 4 pixels alike); just outside the window, 1 to 24.
+  So a shared tab out of sight sits past the window's bottom right corner with one pixel inside,
+  which its own round corner cuts off (`MainWindow.show`).
+- With the window minimised the picture slows down, at worst to about 5 a second, and comes back with
+  the window. Under another app's window nothing changes.
+- The share outlives the tab going to another address, on another site too. It ends when the tab or
+  the page that asked goes away.
+- Nothing tells the app that a site started or stopped: `wc.isBeingCaptured()` is true while a site has
+  the picture or only the sound, so `features/sharing.ts` asks four times a second while a tab is
+  shared. A site whose page is busy starts when it is done, seconds after the pick, so a share that
+  wasn't seen yet isn't over. Playwright counts as a capturer of every page, so in an e2e test it is
+  always true.
+- There is no way to end a capture either. YARC stops the page's own tracks through DevTools' protocol,
+  in every frame (`core/tab-captures.ts`): `MediaStreamTrack` has a prototype per frame, and another
+  site's frame has a DevTools session of its own (`Target.setAutoAttach`). `Runtime.queryObjects` finds
+  no track the site never touched: those come from its streams and players. What a page that hangs or a
+  dropped `MediaStreamTrackProcessor` still holds only ends with the shared page itself, so then the
+  tab loads again.
+- With `enableLocalEcho` the person who shares goes on hearing the tab: the computer's own sound,
+  recorded meanwhile, had the tab's tone about as loud as before.
+- Not tested on macOS and Linux.
 
 ---
 

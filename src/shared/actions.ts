@@ -187,8 +187,10 @@ export type Action =
   | { type: 'aiHintsQuietSite'; id: ID }
   | { type: 'aiHintsOff' }
   | { type: 'aiHintsOn'; turnedOff: number }
-  /** No `sourceId` = cancel. `systemAudio` is Windows only. */
-  | { type: 'sharePick'; id: string; sourceId?: string; systemAudio?: boolean }
+  /** No `sourceId` = cancel. */
+  | { type: 'sharePick'; id: string; sourceId?: string; withSound?: boolean }
+  | { type: 'openScreenRecordingSettings' }
+  | { type: 'stopSharing'; id: ID }
   /** `reset` forgets the answer so the site asks again. */
   | { type: 'sitePermission'; profileId: ID; origin: string; key: string; setting: 'allow' | 'block' | 'reset' }
   | { type: 'extensionPin'; profileId: ID; extensionId: string; pinned: boolean }

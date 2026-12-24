@@ -55,8 +55,8 @@ export const Sidebar = memo(function Sidebar({ state, floating }: { state: AppSt
   })
 
   const dragTab = dragId ? findTab(state, space, dragId) : undefined
-  const audible = Object.keys(state.live).filter((id) => state.live[id]?.audible)
-  const shownInClosedFolders = new Set([space.activeItemId, edit?.id, ...audible])
+  const heardOrSeen = Object.keys(state.live).filter((id) => state.live[id]?.audible || state.live[id]?.sharedWith)
+  const shownInClosedFolders = new Set([space.activeItemId, edit?.id, ...heardOrSeen])
   const ctx: Ctx = { state, space, edit, setEdit, hint, setHint, dragging, dragTab, shownInClosedFolders }
   const favorites = profile?.favorites ?? []
   const right = state.settings.sidebarRight && !floating

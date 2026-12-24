@@ -43,6 +43,7 @@ export class MainWindow {
   onOverlayCreated: ((wc: WebContents) => void) | undefined
   overlayMode: OverlayMode = { kind: 'none' }
   private shown: View[] = []
+  private painted: View[] = []
   private overlayAttached = false
   private top: WebContentsView | undefined
   prompt: PromptView | undefined
@@ -172,10 +173,14 @@ export class MainWindow {
     return { x: right ? PAD : side, y: top, width: w, height: Math.max(100, height - top - PAD) }
   }
 
-  show(slots: ViewSlot[]): void {
+  /** `painted`: pages out of sight that go on drawing, because a site is being shown them. */
+  show(slots: ViewSlot[], painted: View[] = []): void {
     const next = slots.map((s) => s.view)
     const changed = next.length !== this.shown.length || next.some((view, index) => view !== this.shown[index])
     for (const v of this.shown) if (!next.includes(v)) this.win.contentView.removeChildView(v)
+    for (const view of this.painted) if (!next.includes(view) && !painted.includes(view)) this.win.contentView.removeChildView(view)
+    for (const view of painted) this.paintOutOfSight(view)
+    this.painted = painted
     for (const s of slots) {
       const added = !this.shown.includes(s.view)
       if (added) this.win.contentView.addChildView(s.view)
@@ -185,6 +190,15 @@ export class MainWindow {
     if (this.overlayAttached && changed) this.raiseOverlay()
     else this.raiseFloating()
     this.listenForPointer()
+  }
+
+  // Chromium draws no page outside every window, and one with a pixel inside draws at full speed: this one is cut off by the round corner.
+  private paintOutOfSight(view: View): void {
+    const [right, bottom] = this.win.getContentSize()
+    const { width, height } = view.getBounds()
+    if (!this.painted.includes(view)) this.win.contentView.addChildView(view, 0)
+    view.setBorderRadius(8)
+    view.setBounds({ x: right - 1, y: bottom - 1, width, height })
   }
 
   setTop(view: WebContentsView | undefined, rect?: Rectangle): void {
@@ -243,9 +257,10 @@ export class MainWindow {
   }
 
   detach(view: View): void {
-    if (this.shown.includes(view)) {
+    if (this.shown.includes(view) || this.painted.includes(view)) {
       this.win.contentView.removeChildView(view)
       this.shown = this.shown.filter((v) => v !== view)
+      this.painted = this.painted.filter((other) => other !== view)
     }
   }
 

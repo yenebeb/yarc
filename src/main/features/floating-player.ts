@@ -1,4 +1,4 @@
-import { BaseWindow, screen, type BaseWindowConstructorOptions, type Rectangle, type WebContents, type WebContentsView } from 'electron'
+import { BaseWindow, screen, type BaseWindowConstructorOptions, type Rectangle, type View, type WebContents, type WebContentsView } from 'electron'
 import { IPC, type FloatOp, type FloatProgress, type FloatState } from '../../shared/ipc'
 import { sameRect } from '../../shared/state-sync'
 import type { ID } from '../../shared/types'
@@ -10,6 +10,7 @@ import { uiView } from '../core/ui-view'
 const mac = process.platform === 'darwin'
 
 export interface FloatingHost {
+  takeFromWindows(view: View): void
   backToTab(id: ID): void
   minimizeFloating(): void
   closeFloating(): void
@@ -156,6 +157,7 @@ export class FloatingPlayer {
     win.setMinimumSize(narrowest, Math.round(narrowest / ratio))
     win.setBounds(bounds)
     const tab = this.tab!
+    this.host.takeFromWindows(tab.view)
     tab.view.setBorderRadius(0)
     win.contentView.addChildView(tab.view, 0)
     this.layout()

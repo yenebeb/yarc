@@ -595,8 +595,12 @@ async function perform(browser: Browser, action: Action): Promise<void> {
     case 'downloadOpen':
       return browser.downloads.open(action.id, action.reveal, browser.window.win)
     case 'sharePick':
-      if (browser.answerSharePick(action.id, action.sourceId, action.systemAudio === true) && browser.window.overlayMode.kind === 'share-picker') browser.setOverlay({ kind: 'none' })
+      if (browser.sharing?.picker.answer(action.id, action.sourceId, action.withSound === true) && browser.window.overlayMode.kind === 'share-picker') browser.setOverlay({ kind: 'none' })
       return
+    case 'openScreenRecordingSettings':
+      return browser.sharing?.picker.openScreenRecordingSettings()
+    case 'stopSharing':
+      return browser.sharing?.stop(action.id)
     case 'downloadPause':
       return browser.downloads.pause(action.id)
     case 'downloadResume':
