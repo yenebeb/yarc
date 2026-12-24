@@ -353,13 +353,13 @@ export class Profiles {
     this.permissionQueue.request({ profileId, wcId: page.id, origin, permission: SEVERAL_DOWNLOADS }, answered)
   }
 
-  private cancelRequestsOnLeave(wc: WebContents): void {
+  cancelRequestsOnLeave(wc: WebContents): void {
     if (this.watched.has(wc)) return
     this.watched.add(wc)
     const id = wc.id
     wc.on('did-start-navigation', (details) => {
       // The address of the next file starts one too, and the page stays.
-      if (details.isMainFrame && !details.isSameDocument) this.permissionQueue.cancel(id, SEVERAL_DOWNLOADS)
+      if (details.isMainFrame && !details.isSameDocument) this.permissionQueue.cancel(id, SEVERAL_DOWNLOADS, 'extension')
     })
     wc.on('did-navigate', () => this.pageLeft(id))
     wc.once('destroyed', () => this.pageLeft(id))

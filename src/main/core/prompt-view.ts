@@ -108,7 +108,7 @@ export class PromptView {
     if (!req) return null
     const a = this.anchor
     const arrowX = a?.arrow ? Math.max(SHADOW_MARGIN + ARROW_MIN_INSET, Math.min(a.x - this.left(a), VIEW_WIDTH - SHADOW_MARGIN - ARROW_MIN_INSET)) : undefined
-    return { id: req.id, origin: req.origin, permission: req.permission, mediaTypes: req.mediaTypes, arrowX }
+    return { id: req.id, origin: req.origin, permission: req.permission, mediaTypes: req.mediaTypes, extension: req.extension, arrowX }
   }
 
   private send(): void {

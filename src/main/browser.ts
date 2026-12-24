@@ -1737,14 +1737,14 @@ export class Browser implements TabHost {
     const activeFirst = [...this.cur.layout.views.map((pane) => pane.id)].sort((first, second) => Number(second === active) - Number(first === active))
     for (const id of activeFirst) {
       const tab = this.live.get(id)
-      if (tab && !tab.destroyed && this.window.isShown(tab.view)) ids.push(tab.wc.id)
+      if (tab && !tab.destroyed && (tab.problem || this.window.isShown(tab.view))) ids.push(tab.wc.id)
     }
     return ids
   }
 
   private answerPrompt(id: string, answer: 'allow' | 'deny' | 'dismiss'): void {
     this.profiles.permissionQueue.answer(id, answer)
-    if (!this.window.prompt?.visible && this.window.overlayMode.kind === 'none') this.activeTab()?.wc.focus()
+    if (!this.window.prompt?.visible && this.window.overlayMode.kind === 'none') this.focusWhatIsShown()
   }
 
   private hideWhenPointerLeaves(mode: OverlayMode): void {
