@@ -231,6 +231,7 @@ function answer(req: IncomingMessage, res: ServerResponse): unknown {
     if (req.url === '/without-favicon') return res.end('<!doctype html><title>Without favicon</title><link rel="icon" href="/no-icon"><h1>without-favicon</h1>')
     if (req.url === '/with-an-ad') return res.end('<!doctype html><title>With an ad</title><img src="/advert.png"><img src="/favicon.png">')
     if (req.url?.startsWith('/writing')) return res.end(WRITING_PAGE)
+    if (req.url === '/members') return res.end(`<!doctype html><title>Members</title><h1>${req.headers.cookie?.includes('signed-in=yes') ? 'Welcome back' : 'Please sign in'}</h1>`)
     if (req.url === '/clip') return res.end(CLIP_PAGE)
     if (req.url === '/clip-beside-one-still-loading') return res.end(CLIP_BESIDE_ONE_STILL_LOADING)
     if (req.url === '/clip-of-another-site') return res.end(`<!doctype html><title>Embedded clip</title><iframe src="${otherSite()}/clip" allow="autoplay" width="660" height="380"></iframe>`)
@@ -419,6 +420,10 @@ export function extensionDir(files: Record<string, unknown>): string {
   for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), typeof content === 'string' ? content : JSON.stringify(content))
   return dir
 }
+
+/** Encrypted as YARC did until December 2026, in base64; undefined where it saved without encryption: on macOS, and on Linux without a keyring. */
+export const encryptedTheOldWay = (text: string): Promise<string | undefined> =>
+  app.evaluate(({ safeStorage }, given) => (process.platform === 'darwin' || !safeStorage.isEncryptionAvailable() ? undefined : safeStorage.encryptString(given).toString('base64')), text)
 
 /** A new empty folder that is removed after the test. */
 export function scratchFolder(): string {

@@ -313,8 +313,9 @@ export class Browser implements TabHost {
     return this.store.activeSpace
   }
 
-  /** Call before start(), so pages load with last run's session cookies. Waits a second at most. */
+  /** Call before start(), so pages load with last run's session cookies. Once they can be decrypted it waits a second at most. */
   async restoreSessions(): Promise<void> {
+    await this.profiles.prepareCookieEncryption()
     const restored = this.profiles.restoreSessionCookies(this.state.profiles.map((profile) => profile.id))
     await Promise.race([restored, sleep(1000)])
   }

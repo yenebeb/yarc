@@ -517,7 +517,14 @@ https://www.bleepingcomputer.com/news/google/google-to-kill-chrome-sync-feature-
 - Electron 44 removed **macOS 12** support (the minimum is macOS 13) and **Windows ia32**.
 - Electron 45 deprecated the synchronous `safeStorage.encryptString`, `decryptString` and
   `isEncryptionAvailable` (removal in 46). Use `encryptStringAsync`, `decryptStringAsync` and
-  `isAsyncEncryptionAvailable`.
+  `isAsyncEncryptionAvailable`. YARC does since December 2026. **[tested 2026-12-24, Windows 11,
+  Electron 45.8.2, a separate run for each step]** Both use the key in `Local State` and write
+  `v10…`, so each reads what the other wrote. Chromium writes `Local State` a moment later: a
+  process that ends at once (`app.exit()`, a kill) on a new profile loses the key, and with it
+  everything encrypted in that run. Not tested on Linux with a keyring; Electron documents that the
+  asynchronous call reads the old data there. Without one, `isEncryptionAvailable` was false there,
+  but `isAsyncEncryptionAvailable` is true on every platform once the app is ready: the text is then
+  encrypted with a key everyone knows, as Chrome does.
 
 ### `electron-builder.yml`
 
@@ -1010,15 +1017,20 @@ Cookies database about every 30 s and at a normal quit); Chrome does the same.
 
 **Fix (`src/main/core/session-cookies.ts`):** per profile, a mirror of the session cookies kept from
 `session.cookies` `changed` events, written to `Profiles/<id>/session-cookies.json` (mode 600)
-2 s after a change and at quit (`Profiles.closeAll()`, synchronous, from `before-quit`). At launch
-`Browser.restoreSessions()` sets them again with `cookies.set` before `start()` opens any window
-(at most 1 s, so a broken file never holds the launch up). Host-only cookies are set without a
+2 s after a change (in the background) and at quit (`Profiles.closeAll()`, synchronous, from
+`before-quit`; it overtakes a save still on its way). At launch `Browser.restoreSessions()` sets
+them again with `cookies.set` before `start()` opens any window (at most 1 s once they are
+decrypted, so a broken file never holds the launch up). Host-only cookies are set without a
 `domain` (so `__Host-` cookies stay valid); `HttpOnly`, `Secure` and `SameSite` are kept. Each
 restored cookie is a session cookie again, so a site's sign-out removes it from the file too.
-Not for incognito profiles. The file is encrypted with `safeStorage` where the Cookies database
-is (Windows, Linux); plain text on macOS like the Cookies database (section 8: the Keychain would
-ask for the password after every update). Cookie partitions (CHIPS) aren't in Electron's `Cookie`
-object, so a partitioned session cookie comes back unpartitioned; logins don't use those.
+Not for incognito profiles. The file is encrypted where the Cookies database is (Windows, Linux).
+`safeStorage` only answers asynchronously and a quit can't wait, so at launch it encrypts a new
+random key, and that key encrypts the cookies (AES-256-GCM, `src/main/core/cookie-cipher.ts`); the
+file holds both. Until December 2026 `safeStorage` encrypted the cookies themselves; that form is
+still read, but a version from before then can't read today's. The file is plain text on macOS like
+the Cookies database (section 8: the Keychain would ask for the password after every update).
+Cookie partitions (CHIPS) aren't in Electron's `Cookie` object, so a partitioned session cookie
+comes back unpartitioned; logins don't use those.
 
 **`sessionStorage` is not restored.** It belongs to a tab (a session-storage namespace), and
 Chromium only restores it through its own session restore, which Electron doesn't have. Doing it

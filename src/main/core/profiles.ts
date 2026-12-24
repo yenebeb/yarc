@@ -2,6 +2,7 @@ import { app, safeStorage, session, webContents, type ClearDataOptions, type Nav
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { writeFileAtomic } from './atomic-file'
+import { createCookieCipher, unavailableCipher } from './cookie-cipher'
 import { externalSchemeAllowed } from './external-link-info'
 import { History } from './history'
 import { bendPages } from './page-bends'
@@ -39,9 +40,12 @@ function crossOrigin(url: string, embedding: string | undefined): boolean {
 }
 
 /** Not on macOS: the Keychain would ask for the login password after every update (docs/electron-notes.md section 8). */
-function cookieCipher(): Cipher | undefined {
-  if (process.platform === 'darwin' || !safeStorage.isEncryptionAvailable()) return undefined
-  return { encrypt: (text) => safeStorage.encryptString(text), decrypt: (data) => safeStorage.decryptString(data) }
+async function systemCookieCipher(): Promise<Cipher | undefined> {
+  if (process.platform === 'darwin' || !(await safeStorage.isAsyncEncryptionAvailable())) return undefined
+  return createCookieCipher({
+    encrypt: (text) => safeStorage.encryptStringAsync(text),
+    decrypt: async (data) => (await safeStorage.decryptStringAsync(data)).result
+  })
 }
 
 // Not `clear()`: Electron ignores it while the page is being reloaded.
@@ -56,6 +60,7 @@ export class Profiles {
   private watched = new WeakSet<WebContents>()
   private activeMediaPages = new Map<number, number>()
   private sessionCookies = new Map<ID, SessionCookies>()
+  private cookieCipher: Cipher | undefined = unavailableCipher(new Error('the cookie encryption is not ready yet'))
   private spellChecked = new WeakSet<Session>()
   /** Opened on their own too: history sync reads every profile's history without starting its session. */
   private histories = new Map<ID, History>()
@@ -124,6 +129,11 @@ export class Profiles {
     return join(this.dir(id), 'permissions.json')
   }
 
+  /** Before any session cookies are kept. On Linux it can wait for the user to unlock the keyring. */
+  async prepareCookieEncryption(): Promise<void> {
+    this.cookieCipher = await systemCookieCipher().catch(unavailableCipher)
+  }
+
   /** Before its pages load. */
   async restoreSessionCookies(ids: ID[]): Promise<void> {
     if (this.incognito) return
@@ -133,7 +143,7 @@ export class Profiles {
   private keepSessionCookies(id: ID): SessionCookies {
     let kept = this.sessionCookies.get(id)
     if (!kept) {
-      kept = new SessionCookies(this.sessionOf(id), join(this.dir(id), 'session-cookies.json'), cookieCipher())
+      kept = new SessionCookies(this.sessionOf(id), join(this.dir(id), 'session-cookies.json'), this.cookieCipher)
       this.sessionCookies.set(id, kept)
     }
     return kept
