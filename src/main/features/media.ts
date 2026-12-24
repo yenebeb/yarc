@@ -9,6 +9,8 @@ import { pauseMedia, probeMedia, toggleMedia } from '../core/page-scripts'
 import * as mediaState from './media-state'
 import type { LeftWith, MediaState } from './media-state'
 import type { LiveTab } from '../core/tab'
+import { paneIds, removeFromSplits, splitOf } from '../../shared/split'
+import { focusArea } from './focus-areas'
 
 // Chromium still reports a tab audible for a moment after its media paused; only sound that lasts gets a card.
 const AUDIBLE_SETTLE_MS = 500
@@ -21,6 +23,7 @@ export class Media implements FloatingHost {
   state: MediaState = mediaState.emptyMedia()
   onScreen = new Set<ID>()
   private readonly videoTabs = new Set<ID>()
+  private floatOnLeaving: ID | undefined
 
   constructor(browser: Browser) {
     this.browser = browser
@@ -83,6 +86,34 @@ export class Media implements FloatingHost {
     this.change(mediaState.closeFloating(this.state))
   }
 
+  muteFloating(muted: boolean): void {
+    const tab = this.state.floating ? this.browser.live.get(this.state.floating) : undefined
+    if (tab) tab.muted = muted
+    this.browser.emitSoon()
+  }
+
+  leaveFloating(step: 1 | -1): void {
+    focusArea(this.browser, step)
+  }
+
+  /** The page goes along with its video, so another tab takes its place: the one beside it in a split, or the last one used. */
+  floatFromPage({ itemId }: LiveTab): void {
+    const { browser } = this
+    const { space } = browser
+    const split = splitOf(space.splits, itemId)
+    const beside = split && paneIds(split.root).find((id) => id !== itemId)
+    const next = browser.tabs.nextActiveAfter(space, itemId, beside)
+    space.splits = removeFromSplits(space.splits, itemId)
+    this.floatOnLeaving = itemId
+    if (next) browser.activate(next)
+    else {
+      space.activeItemId = undefined
+      browser.layout()
+      browser.changed()
+    }
+    this.floatOnLeaving = undefined
+  }
+
   async card(id: ID, op: MediaCardOp): Promise<void> {
     const tab = this.browser.live.get(id)
     if (op === 'back') return this.backToTab(id)
@@ -97,10 +128,15 @@ export class Media implements FloatingHost {
 
   private async tabLeft(id: ID): Promise<void> {
     const tab = this.browser.live.get(id)
-    if (!tab || tab.destroyed || (!tab.playing && !tab.wc.isCurrentlyAudible())) return
+    if (!tab || tab.destroyed) return
+    const stillOutOfSight = () => this.outOfSight(id, tab)
+    if (this.floatOnLeaving === id) {
+      this.videoTabs.add(id)
+      return this.floatTab(tab, stillOutOfSight)
+    }
+    if (!tab.playing && !tab.wc.isCurrentlyAudible()) return
     const found = await probeMedia(tab.wc)
     if (found === null && !tab.playing) await sleep(AUDIBLE_SETTLE_MS)
-    const stillOutOfSight = () => this.outOfSight(id, tab)
     if (!stillOutOfSight()) return
     const playing: LeftWith = found === null ? (tab.wc.isCurrentlyAudible() ? 'audio' : 'nothing') : found === 'audio' ? 'audio' : 'video'
     if (playing === 'video') this.videoTabs.add(id)

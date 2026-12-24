@@ -76,7 +76,7 @@ YARC ships Space Grotesk locally from `src/renderer/src/fonts/` (the 700 face fr
 | `--type-sm` | 12 | Secondary lines, pills, small buttons |
 | `--type-xs` | 11 / 600 | Eyebrows, key caps, result hints |
 | `--type-2xs` | 10 | Letter tile |
-| `--type-3xs` | 9 | Extension badge, the seconds on a floating player's skip button |
+| `--type-3xs` | 9 | Extension badge |
 
 Sizes are whole pixels and weights are 400, 500, 600 or 700, which every system font has.
 
@@ -261,8 +261,16 @@ A card that isn't needed any more goes by itself: a page that was hanging comes 
 ## Peek and the Little Window
 
 - **Peek's card** is drawn by the overlay behind the page: `--panel`, the page's 8px corners, light or dark with the space. Until the first page arrives it has a 24px `.spinner` in its middle. Find in Page takes a 44 tall strip at the card's top and the page moves down under it; Esc closes the find bar first, then Peek.
-- **An address** (`HostName.tsx`: the top bar, the sidebar's field, a split pane's bar, the Little Window, the floating player) says whose site it is before anything else. The part somebody registered (`example.co.uk`, `name.github.io`), with its port if it has one, is 600 in `--text`, what they put in front of it is 400 in `--text-2`, and what doesn't fit goes from the front behind a …. A page without encryption that isn't on your own network has an open lock with "Not Secure" beside it; where the field is under 300 wide the words go and the open lock stays.
+- **An address** (`HostName.tsx`: the top bar, the sidebar's field, a split pane's bar, the Little Window) says whose site it is before anything else. The part somebody registered (`example.co.uk`, `name.github.io`), with its port if it has one, is 600 in `--text`, what they put in front of it is 400 in `--text-2`, and what doesn't fit goes from the front behind a …. A page without encryption that isn't on your own network has an open lock with "Not Secure" beside it; where the field is under 300 wide the words go and the open lock stays.
 - **The Little Window's bar** names the site from the moment it is asked for, with a `.spinner` left of the name while it loads, so the name doesn't move. Clicking the name, or Edit URL's keys, turns the pill into the address field; Find in Page turns it into the find bar. Both are the pill itself (`--on-dark-fill`, `--on-dark` text), never something beside it. Under 560 wide the bar keeps only the profile's icon and the space's name, and Open in steps aside while you type.
+
+## The floating player
+
+- **Where it opens:** in the window's bottom corner on the sidebar's side, 12 from both edges, whatever the picture's shape; one too tall for the window makes the player smaller. Moved or resized, it opens there again, and goes up only as far as a taller picture needs to stay inside the window.
+- **At rest** it is the picture and nothing else. Paused, the play button stays, so it doesn't look broken.
+- **Under the pointer, or with a keyboard focus in it:** ✕ and – at the top left, Back to Tab at the top right, play/pause (42) between the two 15-second buttons (32), each on black at 45%, the time and the speaker at the bottom, and along the very bottom a 6px bar with a 14px white knob that can be dragged. White on the picture, darkened behind the words and buttons, so it reads on a white slide too.
+- **Under 280 wide** the time goes, the icons are 16 and the bar is 4px without a knob (it shows with a keyboard focus).
+- **Live** stands where the time would when there is no end, or one more than a week away; there is no bar and nothing to skip.
 
 ## The reader
 
@@ -272,7 +280,7 @@ An article without the rest of its page (`src/main/core/reader-style.ts`). It is
 - **The text.** A 640px column. Serif (Charter, Sitka, Georgia) or the system font, 16 to 24px, 19 to begin with, line height 1.62; the title and headings in Space Grotesk 700.
 - **The bar.** One 40px bar at the bottom: smaller, larger, Serif, Sans, the minutes left, Done. It leaves while you scroll down and comes back when you scroll up, reach the end or get to it by keyboard. A 3px line at the top edge, in the accent, says how far you are.
 - **The end.** A boat at rest on a waterline. Print and Save as PDF leave it out, with the colours and the bar.
-- **Videos and sounds.** One that plays in the article stops on the page, and its copy in the reader goes on from the same second, as loud or as muted as it was. Closing the reader hands it back the same way. A player elsewhere on the page just goes on.
+- **Videos and sounds.** One that plays in the article stops on the page, and its copy in the reader goes on from the same second, as loud or as muted as it was. Closing the reader hands it back the same way. A film whose server only sends it whole can't go on at another moment, so the page's own is left as it is. A player elsewhere on the page just goes on.
 - **Whose words.** A site is named by its address, never by the name it gives itself: `lkea.com` could sign as lKEA, which reads as IKEA. Nothing you could type into or press is copied from the page, and the reader closes the moment the page puts something in it or moves it.
 
 ## AI hints

@@ -110,6 +110,18 @@ const happened = []; const [loading, playing] = document.querySelectorAll('video
 loading.play().catch(({ name }) => happened.push(name)); for (const name of ['play', 'pause']) playing.addEventListener(name, () => happened.push(name))
 </script>`
 
+const CLIP_WITHOUT_PICTURES = CLIP.subarray(0, CLIP.indexOf(Buffer.from('1f43b675', 'hex')))
+
+/** Its video has the end some sites give a live stream: decades away. */
+const ENDS_IN_DECADES_PAGE = `<!doctype html><title>Camera</title><video autoplay muted style="width:640px;height:360px"></video><script>
+const source = new MediaSource(); const video = document.querySelector('video'); video.src = URL.createObjectURL(source)
+source.addEventListener('sourceopen', async () => {
+  const buffer = source.addSourceBuffer('video/webm; codecs="vp8,opus"')
+  source.duration = 2 ** 30
+  buffer.appendBuffer(await (await fetch('/clip-without-pictures.webm')).arrayBuffer())
+})
+</script>`
+
 // The note copies every letter into defaultValue, as React does.
 const WRITING_PAGE = `<!doctype html><title>Writing</title><div role="textbox" aria-label="Reply" contenteditable style="min-height:60px"></div>
 <textarea aria-label="Note" oninput="this.defaultValue = this.value"></textarea><input type="search" aria-label="Search"><input type="password" aria-label="Password">`
@@ -227,7 +239,12 @@ function answer(req: IncomingMessage, res: ServerResponse): unknown {
       res.writeHead(200, { 'content-type': 'application/pdf', 'cache-control': 'no-store' })
       return res.end(req.url === '/large-form.pdf' ? largeFormPdf() : FORM_PDF)
     }
-    if (req.url === '/clip.webm') return res.writeHead(200, { 'content-type': 'video/webm' }).end(CLIP)
+    if (req.url === '/clip.webm') {
+      // Chromium only lets a video jump to another moment when the server sends parts of the file.
+      const from = Number(/bytes=(\d+)/.exec(req.headers.range ?? '')?.[1] ?? 0)
+      return res.writeHead(206, { 'content-type': 'video/webm', 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${CLIP.length - 1}/${CLIP.length}` }).end(CLIP.subarray(from))
+    }
+    if (req.url === '/clip-sent-whole.webm') return res.writeHead(200, { 'content-type': 'video/webm' }).end(CLIP)
     if (req.url === '/report.txt') {
       res.setHeader('content-disposition', 'attachment; filename="report.txt"')
       return res.end('quarterly numbers')
@@ -254,6 +271,9 @@ function answer(req: IncomingMessage, res: ServerResponse): unknown {
     if (req.url === '/members') return res.end(`<!doctype html><title>Members</title><h1>${req.headers.cookie?.includes('signed-in=yes') ? 'Welcome back' : 'Please sign in'}</h1>`)
     if (req.url === '/clip') return res.end(CLIP_PAGE)
     if (req.url === '/clip-beside-one-still-loading') return res.end(CLIP_BESIDE_ONE_STILL_LOADING)
+    if (req.url === '/clip-without-pictures.webm') return res.end(CLIP_WITHOUT_PICTURES)
+    if (req.url === '/ends-in-decades') return res.end(ENDS_IN_DECADES_PAGE)
+    if (req.url === '/sound') return res.end('<!doctype html><title>Sound</title><audio src="/clip.webm" controls></audio>')
     if (req.url === '/clip-of-another-site') return res.end(`<!doctype html><title>Embedded clip</title><iframe src="${otherSite()}/clip" allow="autoplay" width="660" height="380"></iframe>`)
     const [, article, asked] = /^\/article\/([\w-]+)(\?[\w=]+)?$/.exec(req.url ?? '') ?? []
     if (asked === '?strict') res.setHeader('content-security-policy', "default-src 'self'; style-src 'none'; require-trusted-types-for 'script'")

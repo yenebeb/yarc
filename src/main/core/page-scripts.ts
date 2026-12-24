@@ -1,111 +1,43 @@
 // Everything YARC runs inside a web page. In isolated worlds: the page's scripts can't see or replace them, though they share the DOM.
 import type { WebContents, WebFrameMain } from 'electron'
+import type { FloatProgress } from '../../shared/ipc'
 import { PRACTICE_EVENT, PRACTICE_VIEW, type PracticeView } from '../../shared/practice'
 import type { Reader, ReaderLight, ReaderLook } from '../../shared/reader'
 import type { TypedText } from './typed-text'
 import { isPracticeUrl } from './ui-origin'
 
-const MEDIA_WORLD = 1099
 const PICK_WORLD = 1847
 const SCROLL_WORLD = 1848
+/** Also of the scripts for video and sound: what plays in the reader is closed to every other world. */
 const READER_WORLD = 1849
-const MEDIA = 'data-yarc-media'
-const FLOAT = 'data-yarc-float'
-/** So YARC removes only a popover attribute it added. */
-const OWN_POPOVER = 'data-yarc-popover'
-
-/** A popover sits in the top layer, outside every ancestor's transform and overflow, whatever the site's player looks like. */
-const FLOAT_CSS = `
-video[${FLOAT}]:popover-open {
-  position: fixed !important; inset: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important;
-  width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important;
-  min-width: 0 !important; min-height: 0 !important; transform: none !important; translate: none !important; scale: none !important;
-  object-fit: contain !important; background: #000 !important; opacity: 1 !important; visibility: visible !important;
-  clip-path: none !important; filter: none !important; overflow: hidden !important;
-}
-video[${FLOAT}]::backdrop { background: #000 !important; }
-html:has(video[${FLOAT}]) { overflow: hidden !important; }
-`
-
-const PLAYING_VIDEO = `
-const playingVideo = () => {
-  const area = (v) => { const r = v.getBoundingClientRect(); return r.width * r.height }
-  return [...document.querySelectorAll('video')]
-    .filter((v) => !v.paused && !v.ended && v.readyState >= 2 && v.videoWidth > 0 && !v.disablePictureInPicture)
-    .sort((a, b) => area(b) - area(a))[0]
-}
-const playingMedia = () => playingVideo() || [...document.querySelectorAll('video, audio')].find((m) => !m.paused && !m.ended)
-const marked = () => document.querySelector('[${MEDIA}]')
-`
+type MediaScripts = typeof import('./media-scripts')
 
 export interface VideoSize {
   width: number
   height: number
 }
 
-const PROBE = `(() => {${PLAYING_VIDEO}
-  const media = playingMedia()
-  if (!media) return null
-  for (const m of document.querySelectorAll('[${MEDIA}]')) if (m !== media) m.removeAttribute('${MEDIA}')
-  media.setAttribute('${MEDIA}', '')
-  return media instanceof HTMLVideoElement && media === playingVideo() ? { width: media.videoWidth, height: media.videoHeight } : 'audio'
-})()`
-
-/** Pages close the popover now and then (YouTube moves its video in the DOM), so it opens again at once. */
-const LIFT = `(() => {${PLAYING_VIDEO}
-  const old = marked()
-  const v = old instanceof HTMLVideoElement && old.isConnected ? old : playingVideo()
-  if (!v) return null
-  if (v !== old) { old?.removeAttribute('${MEDIA}'); v.setAttribute('${MEDIA}', '') }
-  v.setAttribute('${FLOAT}', '')
-  if (!v.hasAttribute('popover')) { v.setAttribute('popover', 'manual'); v.setAttribute('${OWN_POPOVER}', '') }
-  if (!v.yarcKeepsOpen) {
-    v.yarcKeepsOpen = true
-    v.addEventListener('toggle', (e) => {
-      if (e.newState !== 'closed') return
-      requestAnimationFrame(() => {
-        try { if (v.isConnected && v.hasAttribute('${FLOAT}') && !v.matches(':popover-open')) v.showPopover() } catch {}
-      })
-    })
-  }
-  try { if (!v.matches(':popover-open')) v.showPopover() } catch { return null }
-  return { width: v.videoWidth, height: v.videoHeight }
-})()`
-
-const LOWER = `(() => {
-  for (const v of document.querySelectorAll('[${FLOAT}]')) {
-    try { if (v.matches(':popover-open')) v.hidePopover() } catch {}
-    if (v.hasAttribute('${OWN_POPOVER}')) { v.removeAttribute('popover'); v.removeAttribute('${OWN_POPOVER}') }
-    v.removeAttribute('${FLOAT}')
-  }
-})()`
-
-const control = (body: string): string => `(() => {${PLAYING_VIDEO}
-  const m = marked() || playingMedia()
-  if (!m) return null
-  ${body}
-  return !m.paused
-})()`
-
-const run = <T>(wc: WebContents, code: string): Promise<T | null> => {
-  if (wc.isDestroyed()) return Promise.resolve(null)
-  // A user gesture, so play() is allowed after the page lost its own activation.
-  return wc.executeJavaScriptInIsolatedWorld(MEDIA_WORLD, [{ code }], true).then(
-    (r) => (r ?? null) as T | null,
+// Chromium wants a user gesture for play() and unmuting. Only for what someone pressed: with one, the page itself can open windows.
+async function runOnMedia<T>(wc: WebContents, choose: (scripts: MediaScripts) => string, userGesture = false): Promise<T | null> {
+  const code = choose(await import('./media-scripts'))
+  if (wc.isDestroyed()) return null
+  return wc.executeJavaScriptInIsolatedWorld(READER_WORLD, [{ code }], userGesture).then(
+    (result) => (result ?? null) as T | null,
     () => null
   )
 }
 
 /** Resolves to the key removeInsertedCSS takes. */
-export const styleFloatingVideo = (wc: WebContents): Promise<string> => wc.insertCSS(FLOAT_CSS, { cssOrigin: 'user' })
-export const probeMedia = (wc: WebContents) => run<VideoSize | 'audio'>(wc, PROBE)
-export const liftVideo = (wc: WebContents) => run<VideoSize>(wc, LIFT)
-export const lowerVideo = (wc: WebContents) => run<void>(wc, LOWER)
-/** Resolve to whether the media now plays (null: no media). */
-export const toggleMedia = (wc: WebContents) => run<boolean>(wc, control('if (m.paused) void m.play().catch(() => {}); else m.pause()'))
-export const pauseMedia = (wc: WebContents) => run<boolean>(wc, control('m.pause()'))
-export const skipMedia = (wc: WebContents, seconds: number) =>
-  run<boolean>(wc, control(`m.currentTime = Math.max(0, Math.min(m.duration || Infinity, m.currentTime + (${Number(seconds) || 0})))`))
+export const styleFloatingVideo = async (wc: WebContents): Promise<string> => wc.insertCSS((await import('./media-scripts')).FLOAT_CSS, { cssOrigin: 'user' })
+export const probeMedia = (wc: WebContents) => runOnMedia<VideoSize | 'audio'>(wc, ({ PROBE }) => PROBE)
+export const liftVideo = (wc: WebContents) => runOnMedia<VideoSize>(wc, ({ LIFT }) => LIFT)
+export const lowerVideo = (wc: WebContents) => runOnMedia<void>(wc, ({ LOWER }) => LOWER)
+export const toggleMedia = (wc: WebContents) => runOnMedia<void>(wc, ({ TOGGLE }) => TOGGLE, true)
+export const pauseMedia = (wc: WebContents) => runOnMedia<void>(wc, ({ PAUSE }) => PAUSE)
+export const unmuteMedia = (wc: WebContents) => runOnMedia<void>(wc, ({ UNMUTE }) => UNMUTE, true)
+export const skipMedia = (wc: WebContents, seconds: number) => runOnMedia<void>(wc, ({ skipBy }) => skipBy(seconds))
+export const seekMedia = (wc: WebContents, time: number) => runOnMedia<void>(wc, ({ seekTo }) => seekTo(time))
+export const mediaProgress = (wc: WebContents) => runOnMedia<FloatProgress>(wc, ({ PROGRESS }) => PROGRESS)
 
 /** Whether the site answered with no page at all. Not the size alone: a service worker's answer has none. */
 export const sentNothing = (wc: WebContents): Promise<boolean> =>
@@ -146,14 +78,23 @@ export const leaveFullScreenAndPictureInPicture = (wc: WebContents): Promise<unk
   askEveryFrame(wc, 'if (document.fullscreenElement) void document.exitFullscreen(); if (document.pictureInPictureElement) void document.exitPictureInPicture()')
 
 export async function holdMedia(wc: WebContents): Promise<void> {
-  const { HOLD_MEDIA } = await import('./media-scripts')
-  await askEveryFrame(wc, HOLD_MEDIA)
+  await askEveryFrame(wc, (await import('./media-scripts')).HOLD_MEDIA)
 }
 
 export async function playHeldMedia(wc: WebContents): Promise<void> {
-  const { PLAY_HELD_MEDIA } = await import('./media-scripts')
-  await askEveryFrame(wc, PLAY_HELD_MEDIA)
+  await askEveryFrame(wc, (await import('./media-scripts')).PLAY_HELD_MEDIA)
 }
+
+/** In the frame itself, or with the reader open in the whole page: Electron offers a frame no isolated world, and has a page wait until it has loaded. */
+async function runOnClickedMedia(clickedIn: WebFrameMain | WebContents, choose: (scripts: MediaScripts) => string, userGesture = false): Promise<unknown> {
+  if ('mainFrame' in clickedIn) return runOnMedia(clickedIn, choose, userGesture)
+  return clickedIn.executeJavaScript(choose(await import('./media-scripts')), userGesture).catch(() => undefined)
+}
+
+export const markClickedMedia = (clickedIn: WebFrameMain | WebContents, byKeyboard: boolean) => runOnClickedMedia(clickedIn, ({ markClicked }) => markClicked(byKeyboard))
+
+/** With a user gesture, which play() and picture in picture need. */
+export const changeClickedMedia = (clickedIn: WebFrameMain | WebContents, change: keyof MediaScripts['CHANGES']) => runOnClickedMedia(clickedIn, ({ CHANGES }) => CHANGES[change], true)
 
 export const stopFrames = (wc: WebContents): Promise<unknown> => askEveryFrame(wc, 'if (window !== top) stop()')
 

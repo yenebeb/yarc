@@ -2,6 +2,7 @@ import type { ReaderLight, ReaderLook, TEXT_SIZE } from '../../shared/reader'
 import type { ArticleTools } from './reader-article'
 
 export interface OpenReader {
+  shadow: ShadowRoot
   close(): void
   light(light: ReaderLight): void
   nextChange(): Promise<ReaderLook | null>
@@ -126,9 +127,11 @@ export async function openReader({ find, copy }: ArticleTools, { marker, css, fo
     timeLeft.textContent = left > 0 ? `${left} min left` : 'Finished'
   }
 
+  // What Chromium says of a file whose server only sends it whole: it can go back to its start and nowhere else.
+  const canOnlyStartOver = ({ seekable }: HTMLMediaElement) => seekable.length > 0 && !seekable.end(0)
   const goOnPlayingIn = (side: 'source' | 'copy') => {
     for (const { source, copy } of article.places) {
-      if (!(source instanceof HTMLMediaElement && copy instanceof HTMLMediaElement) || copy.src !== source.currentSrc || !source.isConnected) continue
+      if (!(source instanceof HTMLMediaElement && copy instanceof HTMLMediaElement) || copy.src !== source.currentSrc || !source.isConnected || canOnlyStartOver(source)) continue
       const [before, after] = side === 'copy' ? [source, copy] : [copy, source]
       const { currentTime, volume, muted, playbackRate, loop, paused } = before
       before.pause()
@@ -184,7 +187,7 @@ export async function openReader({ find, copy }: ArticleTools, { marker, css, fo
     goTo(reached)
     tell(null)
   }
-  const reader: OpenReader = { close, light: showLight, nextChange }
+  const reader: OpenReader = { shadow, close, light: showLight, nextChange }
 
   text.addEventListener('click', (event) => {
     const link = (event.target as Element).closest('a')
