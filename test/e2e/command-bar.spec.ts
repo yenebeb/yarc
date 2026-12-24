@@ -515,6 +515,18 @@ const visitedAddresses = () =>
     return browser.profiles.get(browser.space.profileId).history.recent().map((visit: { url: string }) => visit.url) as string[]
   })
 
+test('the site of a page from the history stands right after its title', async () => {
+  await visitPages({ 'https://exa.example/timetable': 'Harbour timetable' })
+  const bar = await openCommandBar()
+  await bar.locator('.command input').fill('harbour')
+  const row = bar.locator('.result', { hasText: 'Harbour timetable' })
+  await expect(row.locator('.s bdi')).toHaveText('— exa.example')
+
+  const [title, site] = [await row.locator('.t').boundingBox(), await row.locator('.s bdi').boundingBox()]
+
+  expect(site!.x - (title!.x + title!.width)).toBeLessThan(30)
+})
+
 test('the tab picked for a text is what Enter goes to for it from then on, also after a restart', async () => {
   const tabs = { 'Page one': await openTab('/one'), 'Page two': await openTab('/two') }
   const three = await openTab('/three')

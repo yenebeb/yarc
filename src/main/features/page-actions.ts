@@ -29,6 +29,8 @@ export async function savePage(browser: Browser, tab: LiveTab, as: WayToSave, wi
   if (said) browser.resumeIn(askedIn, () => browser.toast(said))
 }
 
+export const readerTitle = (browser: Browser): string => (browser.activeTab()?.reader === 'open' ? 'Close Reader' : 'Read This Page')
+
 export async function toggleReader(browser: Browser, tab: LiveTab): Promise<void> {
   tab.wc.focus()
   if (tab.reader === 'open') return tab.backToPage()

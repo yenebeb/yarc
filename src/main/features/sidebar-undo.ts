@@ -36,6 +36,10 @@ export class SidebarUndo {
     return this.lastId
   }
 
+  hasSteps(): boolean {
+    return this.steps.length > 0
+  }
+
   undoLast(): void {
     if (!this.steps.length) return this.browser.toast('Nothing to undo')
     this.takeBackLast()

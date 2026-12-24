@@ -28,7 +28,7 @@ const commandBarResults = async (typed: string) => {
 
 test('the command bar offers to check for updates, and once one is found, to download it, while the sidebar shows Update Available until hidden', async () => {
   const beforeAnUpdate = await commandBarResults('updates')
-  await expect(beforeAnUpdate.filter({ hasText: 'Check for Updates' })).toHaveCount(1)
+  await expect(beforeAnUpdate.filter({ hasText: 'Check for Updates…' })).toHaveCount(1)
   await expect(beforeAnUpdate.filter({ hasText: 'Download YARC' })).toHaveCount(0)
 
   await updateFound()

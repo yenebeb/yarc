@@ -360,8 +360,12 @@ export class Tabs {
     this.browser.relayout()
   }
 
+  lastClosed(): ArchivedTab | undefined {
+    return this.closedTabs.at(-1)?.archived ?? this.browser.state.archive.find((archived) => archived.closedByHand)
+  }
+
   reopenClosed(): void {
-    const last = this.closedTabs.at(-1)?.archived ?? this.browser.state.archive.find((archived) => archived.closedByHand)
+    const last = this.lastClosed()
     if (!last) return this.browser.toast('No closed tab to reopen')
     this.bringBack(last)
   }
