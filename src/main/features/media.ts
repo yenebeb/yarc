@@ -8,6 +8,7 @@ import { FloatingPlayer, type FloatAnchor, type FloatingHost } from './floating-
 import { pauseMedia, probeMedia, toggleMedia } from '../core/page-scripts'
 import * as mediaState from './media-state'
 import type { LeftWith, MediaState } from './media-state'
+import type { Songs } from './songs'
 import type { LiveTab } from '../core/tab'
 import { paneIds, removeFromSplits, splitOf } from '../../shared/split'
 import { focusArea } from './focus-areas'
@@ -24,6 +25,7 @@ export class Media implements FloatingHost {
   onScreen = new Set<ID>()
   private readonly videoTabs = new Set<ID>()
   private floatOnLeaving: ID | undefined
+  private songs: Songs | undefined
 
   constructor(browser: Browser) {
     this.browser = browser
@@ -31,7 +33,7 @@ export class Media implements FloatingHost {
   }
 
   snapshot(): AppState['media'] {
-    return { cards: [...this.state.cards], floating: this.state.floating, videos: this.state.cards.filter((id) => this.videoTabs.has(id)) }
+    return { cards: [...this.state.cards], floating: this.state.floating, videos: this.state.cards.filter((id) => this.videoTabs.has(id)), songs: this.songs?.snapshot(this.state.cards) ?? {} }
   }
 
   keepsLoaded(id: ID): boolean {
@@ -58,6 +60,7 @@ export class Media implements FloatingHost {
   }
 
   pageChanged(id: ID, navigated: boolean | undefined): void {
+    if (this.state.cards.includes(id)) void this.askSong(this.browser.live.get(id))
     if (this.floating.tabId !== id) return
     // Same-page navigations (YouTube's next video) aren't `navigated` and keep the video.
     if (navigated) this.change(mediaState.closed(this.state, id))
@@ -67,6 +70,7 @@ export class Media implements FloatingHost {
   gone(id: ID): void {
     this.onScreen.delete(id)
     this.videoTabs.delete(id)
+    this.songs?.forget(id)
     this.change(mediaState.closed(this.state, id))
   }
 
@@ -141,9 +145,18 @@ export class Media implements FloatingHost {
     const playing: LeftWith = found === null ? (tab.wc.isCurrentlyAudible() ? 'audio' : 'nothing') : found === 'audio' ? 'audio' : 'video'
     if (playing === 'video') this.videoTabs.add(id)
     else this.videoTabs.delete(id)
-    const next = mediaState.left(this.state, id, playing, this.browser.state.settings.floatVideos)
-    if (next.floating !== id) return this.change(next)
-    await this.floatTab(tab, stillOutOfSight)
+    const next = () => mediaState.left(this.state, id, playing, this.browser.state.settings.floatVideos)
+    if (next().floating === id) return this.floatTab(tab, stillOutOfSight)
+    await this.askSong(tab)
+    if (stillOutOfSight()) this.change(next())
+  }
+
+  private async askSong(tab: LiveTab | undefined): Promise<void> {
+    if (!tab) return
+    const { Songs } = await import('./songs')
+    const tabsWithCard = () => this.state.cards.flatMap((id) => this.browser.live.get(id) ?? [])
+    this.songs ??= new Songs(tabsWithCard, () => this.browser.emitSoon())
+    await this.songs.ask(tab)
   }
 
   private outOfSight(id: ID, tab: LiveTab): boolean {
@@ -167,6 +180,7 @@ export class Media implements FloatingHost {
     const before = this.state
     if (next === before) return
     this.state = next
+    for (const id of next.cards) if (!before.cards.includes(id)) void this.askSong(this.browser.live.get(id))
     if (before.floating && before.floating !== next.floating && this.floating.tabId === before.floating) this.floating.release()
     this.browser.emitSoon()
   }

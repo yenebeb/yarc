@@ -195,7 +195,7 @@ test("the floating player's – keeps the video playing as a card in the sidebar
 
   await app.evaluate(() => (globalThis as any).arcBrowser.media.minimizeFloating())
 
-  expect((await state()).media).toEqual({ cards: [video], floating: undefined, videos: [video] })
+  expect((await state()).media).toEqual({ cards: [video], floating: undefined, videos: [video], songs: {} })
   expect(await isPlaying(video)).toBe(true)
   const card = (await sidebar()).locator('.media-card')
   await expect(card).toHaveCount(1)
@@ -253,7 +253,7 @@ test('a video paused before you leave its tab gets no player and no card', async
   // A silent tab that plays nothing is let go the moment it leaves the screen, which happens while the new tab opens.
   await openTab('/after-paused-video')
 
-  expect((await state()).media).toEqual({ cards: [], floating: undefined, videos: [] })
+  expect((await state()).media).toEqual({ cards: [], floating: undefined, videos: [], songs: {} })
 })
 
 test('a page can keep the screen awake and release the lock', async () => {

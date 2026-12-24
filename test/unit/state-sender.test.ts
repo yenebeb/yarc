@@ -105,7 +105,7 @@ function sampleState(): AppState {
     sitePermissions: {},
     blockedHosts: [],
     adblockOn: true,
-    media: { cards: [], videos: [] },
+    media: { cards: [], videos: [], songs: {} },
     historySync: { state: 'off', drives: [], icloud: false },
     agentClients: [],
     agentPaused: false

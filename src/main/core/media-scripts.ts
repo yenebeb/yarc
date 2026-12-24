@@ -146,3 +146,19 @@ export const PLAY_HELD_MEDIA = withEachMedia(`
   if (!media.hasAttribute('${HELD}')) continue
   media.removeAttribute('${HELD}')
   media.play().catch(() => {})`)
+
+const TEXT_MAX = 200
+const ADDRESS_MAX = 2000
+/** The card draws it 38 wide, twice that on a sharp screen. */
+const ARTWORK_WIDTH = 76
+
+/** What the site tells the system it plays, or null. The words are the site's own: cut to a length, and only ever shown as text. */
+export const SONG = `(() => {
+  const said = navigator.mediaSession?.metadata
+  const words = (text) => text.slice(0, ${TEXT_MAX}).trim()
+  if (!said || !words(said.title)) return null
+  const width = ({ sizes }) => Number.parseInt(sizes) || 0
+  const smallestFirst = [...said.artwork].sort((one, other) => width(one) - width(other))
+  const picture = smallestFirst.find((image) => width(image) >= ${ARTWORK_WIDTH}) ?? smallestFirst.at(-1)
+  return { title: words(said.title), artist: words(said.artist), artworkUrl: picture?.src.length <= ${ADDRESS_MAX} ? picture.src : '' }
+})()`
