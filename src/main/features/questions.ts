@@ -13,11 +13,6 @@ export const CLEARING_THE_ARCHIVE: Question = { message: 'Clear the archive?', d
 
 export const SAVING_WITHOUT_EDITS: Question = { message: 'Save the PDF without what you filled in?', detail: 'YARC couldn’t copy your changes. They are still in the tab.', button: 'Save Without Changes', harmless: true }
 
-export const stoppingDownloads = (names: string[]): Question =>
-  names.length === 1
-    ? { message: 'A download is still running', detail: `${names[0]} stops if you quit now.`, button: 'Quit Anyway' }
-    : { message: `${names.length} downloads are still running`, detail: 'They stop if you quit now.', button: 'Quit Anyway' }
-
 export function deletingSpace(browser: Browser, id: ID): Question | undefined {
   const { spaces } = browser.state
   const space = browser.store.space(id)

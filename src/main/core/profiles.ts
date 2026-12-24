@@ -120,6 +120,10 @@ export class Profiles {
     return true
   }
 
+  downloadsFile(id: ID): string | undefined {
+    return this.incognito ? undefined : join(this.dir(id), 'downloads.json')
+  }
+
   private permissionsFile(id: ID): string {
     return join(this.dir(id), 'permissions.json')
   }
@@ -214,7 +218,7 @@ export class Profiles {
     this.runtimes.delete(id)
     if (this.incognito) return void (await rt?.session.clearData())
     this.tabHistories?.forgetProfile(id)
-    rmSync(this.permissionsFile(id), { force: true })
+    for (const file of [this.permissionsFile(id), this.downloadsFile(id)!]) rmSync(file, { force: true })
     this.forgetSessionCookies(id)
     Profiles.markDeleted(id)
     await (rt?.session ?? session.fromPartition(Profiles.partition(id))).clearData()

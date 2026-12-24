@@ -309,7 +309,10 @@ export interface DownloadItemInfo {
   id: ID
   filename: string
   path: string
+  /** Where it came from. */
   url: string
+  /** Where it was asked for, which can be asked again; empty when its page made it itself. */
+  address: string
   state: 'progressing' | 'completed' | 'cancelled' | 'interrupted'
   received: number
   total: number
@@ -319,6 +322,8 @@ export interface DownloadItemInfo {
   timeLeft?: string
   /** Why it failed, in words. */
   failure?: string
+  /** Moved or deleted since. */
+  missing?: boolean
 }
 
 export interface ExtensionInfo {

@@ -27,30 +27,42 @@ const downloads = new Map<string, string>()
 interface DownloadInHalves {
   name: string
   body: string
+  /** The ETag of a site that can go on from any byte. */
+  version?: string
+  resumedFrom: number[]
   waiting: ServerResponse[]
   rest?: 'sent' | 'cut'
 }
 const downloadsInHalves = new Map<string, DownloadInHalves>()
+let newestAddress = 0
 const launchedApps: ElectronApplication[] = []
 const profileFolders: string[] = []
 
 /** Saved under the last part of `path`. */
 export const serveDownload = (path: string, body: string) => downloads.set(`/${path}`, body)
 
-/** A download whose second half waits until the test sends it, or cuts every connection that asks for it. */
-export function serveDownloadInHalves(name: string, body: string): { sendTheRest: () => void; cutTheConnection: () => void } {
-  const download: DownloadInHalves = { name, body, waiting: [] }
+/** A download whose second half waits until the test sends it, or cuts every connection that asks for it. With a `version` the site can go on with the file, and then sends all that is missing. `/latest/<name>` sends on to an address that is good until somebody asks for the next. */
+export function serveDownloadInHalves(name: string, body: string, version?: string): { sendTheRest: () => void; cutTheConnection: () => void; resumedFrom: number[] } {
+  const download: DownloadInHalves = { name, body, version, resumedFrom: [], waiting: [] }
   downloadsInHalves.set(`/${name}`, download)
   const finishAll = (rest: 'sent' | 'cut') => () => {
     download.rest = rest
     for (const res of download.waiting.splice(0)) finishDownload(download, res)
   }
-  return { sendTheRest: finishAll('sent'), cutTheConnection: finishAll('cut') }
+  return { sendTheRest: finishAll('sent'), cutTheConnection: finishAll('cut'), resumedFrom: download.resumedFrom }
 }
 
-function sendFirstHalf(download: DownloadInHalves, res: ServerResponse): void {
-  const { name, body } = download
-  res.writeHead(200, { 'content-disposition': `attachment; filename="${name}"`, 'content-length': body.length })
+function sendFirstHalf(download: DownloadInHalves, req: IncomingMessage, res: ServerResponse): void {
+  const { name, body, version, resumedFrom } = download
+  res.setHeader('content-disposition', `attachment; filename="${name}"`)
+  if (version) res.setHeader('etag', version)
+  const from = Number(/^bytes=(\d+)-/.exec(req.headers.range ?? '')?.[1] ?? 0)
+  if (from && version && req.headers['if-range'] === version) {
+    resumedFrom.push(from)
+    res.writeHead(206, { 'content-range': `bytes ${from}-${body.length - 1}/${body.length}`, 'content-length': body.length - from })
+    return void res.end(body.slice(from))
+  }
+  res.writeHead(200, { 'content-length': body.length })
   res.write(body.slice(0, body.length / 2), () => (download.rest ? finishDownload(download, res) : download.waiting.push(res)))
 }
 
@@ -101,14 +113,16 @@ loading.play().catch(({ name }) => happened.push(name)); for (const name of ['pl
 const WRITING_PAGE = `<!doctype html><title>Writing</title><div role="textbox" aria-label="Reply" contenteditable style="min-height:60px"></div>
 <textarea aria-label="Note" oninput="this.defaultValue = this.value"></textarea><input type="search" aria-label="Search"><input type="password" aria-label="Password">`
 
+const INVOICE_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june']
+
 /** Every link opens a tab of its own, as on many sites that make invoices; under `/waits` that tab says so first and then starts the file by itself. */
-const invoicesPage = (under = '') => `<!doctype html><title>Invoices</title>${['january', 'february', 'march', 'april', 'may', 'june'].map((month) => `<p><a target="_blank" href="${under}/${month}/invoice.pdf">${month}</a></p>`).join('')}`
+const invoicesPage = (under = '') => `<!doctype html><title>Invoices</title>${INVOICE_MONTHS.map((month) => `<p><a target="_blank" href="${under}/${month}/invoice.pdf">${month}</a></p>`).join('')}`
 const invoiceStarts = (address: string) => `<!doctype html><title>Your invoice is on its way</title><script>onload = () => setTimeout(() => location.assign('${address}'))</script>`
 
 /** Saves four photos at once by itself, and two more by going to their addresses. */
 const ALBUM_PAGE = `<!doctype html><title>Album</title><h1>Harbour</h1><script>
-for (const photo of [1, 2, 3, 4]) { const link = document.createElement('a'); link.href = '/photo-' + photo + '.jpg'; link.download = ''; link.click() }
-for (const photo of [5, 6]) setTimeout(() => location.assign('/photo-' + photo + '.jpg'), (photo - 4) * 400)
+for (const photo of [1, 2, 3, 4, 5]) { const link = document.createElement('a'); link.href = '/photo-' + photo + '.jpg'; link.download = ''; link.click() }
+setTimeout(() => location.assign('/photo-6.jpg'), 400)
 </script>`
 
 const TINY_PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082', 'hex')
@@ -191,8 +205,12 @@ function answer(req: IncomingMessage, res: ServerResponse): unknown {
       res.setHeader('content-type', 'application/rss+xml')
       return res.end(`<rss><channel>${feedPosts.map((post) => `<item><title>Post ${post}</title><link>${base}/post-${post}</link></item>`).join('')}</channel></rss>`)
     }
-    const inHalves = downloadsInHalves.get(req.url ?? '')
-    if (inHalves) return sendFirstHalf(inHalves, res)
+    const latest = /^\/latest(\/.+)$/.exec(req.url ?? '')
+    if (latest) return void res.writeHead(302, { location: `${latest[1]}?address=${++newestAddress}` }).end()
+    const [path, address] = (req.url ?? '').split('?address=')
+    if (address && Number(address) !== newestAddress) return void res.writeHead(403).end()
+    const inHalves = downloadsInHalves.get(path)
+    if (inHalves) return sendFirstHalf(inHalves, req, res)
     const offered = downloads.get(req.url ?? '')
     if (offered !== undefined) {
       res.setHeader('content-disposition', `attachment; filename="${req.url!.split('/').at(-1)}"`)
@@ -225,7 +243,8 @@ function answer(req: IncomingMessage, res: ServerResponse): unknown {
     }
     if (req.url === '/invoices') return res.end(invoicesPage())
     if (req.url === '/invoices-that-start-by-themselves') return res.end(invoicesPage('/waits'))
-    if (req.url?.startsWith('/waits/')) return res.end(invoiceStarts(req.url.slice('/waits'.length)))
+    const waitingMonth = INVOICE_MONTHS.find((month) => req.url === `/waits/${month}/invoice.pdf`)
+    if (waitingMonth) return res.end(invoiceStarts(`/${waitingMonth}/invoice.pdf`))
     if (req.url === '/album') return res.end(ALBUM_PAGE)
     if (req.url === '/with-favicon') return res.end('<!doctype html><title>With favicon</title><link rel="icon" href="/favicon.png"><h1>with-favicon</h1>')
     if (req.url === '/without-favicon') return res.end('<!doctype html><title>Without favicon</title><link rel="icon" href="/no-icon"><h1>without-favicon</h1>')
@@ -410,6 +429,11 @@ export const launchAnotherComputer = (env: Record<string, string> = {}): Promise
 export async function restart(env: Record<string, string> = {}, extraArgs: string[] = []): Promise<void> {
   await app.close()
   app = await launch(env, userData, undefined, extraArgs)
+}
+
+/** After YARC was quit or stopped, on the same profile. */
+export async function startAgain(): Promise<void> {
+  app = await launch({}, userData)
 }
 
 /** A folder holding an unpacked extension's files; objects are written as JSON. */

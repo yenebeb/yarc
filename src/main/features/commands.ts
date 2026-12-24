@@ -22,8 +22,6 @@ import type { LiveTab } from '../core/tab'
 import { importChoices, runImport } from '../importers'
 import { canRun } from './can-run'
 import { finishOnboarding, importForWelcome } from './onboarding'
-import { bookmarksHtml } from './export-files'
-import { exportEverything } from './export-everything'
 import { FLOATING_DEMO_URL } from './floating-demo'
 import { focusArea, focusPage } from './focus-areas'
 import {
@@ -111,6 +109,7 @@ async function exportBookmarks(browser: Browser): Promise<void> {
   const { canceled, filePath } = await dialog.showSaveDialog(browser.window.win, { defaultPath, filters: [{ name: 'Bookmarks', extensions: ['html'] }] })
   if (canceled || !filePath) return
   try {
+    const { bookmarksHtml } = await import('./export-files')
     const exported = state.spaces.length
     await writeFile(filePath, bookmarksHtml(state))
     browser.toast(`Exported ${exported === 1 ? '1 space' : `${exported} spaces`} as bookmarks`)
@@ -592,7 +591,7 @@ async function perform(browser: Browser, action: Action): Promise<void> {
     case 'downloadCancel':
       return browser.downloads.cancel(action.id)
     case 'downloadsClear':
-      return browser.downloads.clearFinished()
+      return browser.downloads.clear()
     case 'archiveRestore':
       return browser.tabs.restoreArchived(action.id)
     case 'bringBackPutAway':
@@ -644,7 +643,7 @@ async function perform(browser: Browser, action: Action): Promise<void> {
       return exportBookmarks(browser)
     case 'exportEverything':
       browser.setOverlay({ kind: 'none' }, false)
-      return exportEverything(browser)
+      return (await import('./export-everything')).exportEverything(browser)
     case 'importChoices': {
       if (browser.window.overlayMode.kind === 'onboarding') return importForWelcome(browser, action.ids)
       const window = browser.cur

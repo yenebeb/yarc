@@ -8,6 +8,7 @@ import {
   type BaseWindow,
   type BrowserWindowConstructorOptions,
   type ContextMenuParams,
+  type DownloadItem,
   type Event,
   type Input,
   type Point,
@@ -52,7 +53,7 @@ import { AdBlock } from './net/adblock'
 import { AiHints } from './features/ai-hints'
 import { BEND_SCREENS, Bends } from './features/bends'
 import { Canvases } from './features/canvas'
-import { DownloadList, runningDownloadNames, stopDownloads } from './core/download-list'
+import { DownloadList } from './core/download-list'
 import { FaviconCache } from './core/favicon-cache'
 import { Extensions } from './net/extensions'
 import { ImportScan } from './importers'
@@ -80,7 +81,8 @@ import { PageSwipe, type SwipeTarget } from './features/page-swipe'
 import { AgentBarView } from './core/agent-bar-view'
 import { PromptView } from './core/prompt-view'
 import { QuestionView } from './core/question-view'
-import { stoppingDownloads, type Question } from './features/questions'
+import type { Running } from './features/download-questions'
+import type { Question } from './features/questions'
 import { ToastView } from './core/toast-view'
 import { SharePicker } from './core/share-picker'
 import { setSwipeStage } from './core/swipe-nav'
@@ -109,6 +111,8 @@ const HOUSEKEEPING_EVERY = 5 * 60_000
 // Windows takes over 100 ms to name the default browser the first time, and the main process waits for it.
 const DEFAULT_BROWSER_DELAY = 3_000
 const FAVICON_PRUNE_DELAY = 60_000
+/** After the first pages, which start first. */
+const DOWNLOADS_GO_ON_DELAY = 3000
 const FAVICON_PRUNE_EVERY = 24 * 3600_000
 // Slack past the revealed sidebar's edge: room to grab it to resize, and no enter/leave flicker at the screen's edge.
 const SIDEBAR_REVEAL_GRACE_PX = 32
@@ -189,7 +193,9 @@ export class Browser implements TabHost {
   recordingShortcut = false
   readonly downloads = new DownloadList({
     toast: (text, downloadId) => (downloadId ? this.toastOfDownload(text, downloadId) : this.toast(text)),
-    pageToAsk: (page) => this.pageToAskAboutDownloads(page),
+    profiles: () => this.profiles,
+    profileIds: () => this.state.profiles.map(({ id }) => id),
+    pageToAsk: (page, file) => this.pageToAskAboutDownloads(page, file),
     closeOpenedForDownload: (page) => this.closeOpenedForDownload(page),
     changed: () => this.emitSoon(),
     progressed: () => this.emitSlowly(),
@@ -343,6 +349,7 @@ export class Browser implements TabHost {
       if (Date.now() - this.lastFaviconPrune >= FAVICON_PRUNE_EVERY) this.pruneFavicons()
     }, HOUSEKEEPING_EVERY)
     setTimeout(() => this.pruneFavicons(), FAVICON_PRUNE_DELAY).unref()
+    setTimeout(() => void this.downloads.goOn(), DOWNLOADS_GO_ON_DELAY).unref()
     setTimeout(() => (this.defaultBrowser ??= defaultBrowserState()), DEFAULT_BROWSER_DELAY).unref()
     this.tabs.autoArchive()
     this.liveFolders.start()
@@ -460,13 +467,19 @@ export class Browser implements TabHost {
     // Detach the pages before the window goes, so they stay alive for the other windows.
     win.on('close', (event) => {
       const quits = process.platform !== 'darwin' && BrowserWindow.getAllWindows().length === 1
-      if (quits && runningDownloadNames().length) {
+      if (quits && this.runningDownloads().length) {
         event.preventDefault()
         return app.quit()
+      }
+      if (this.incognito && this.wins.length === 1 && this.downloads.running().length) {
+        event.preventDefault()
+        return void this.closeWithDownloads(window)
       }
       window.main.show([])
       window.main.setTop(undefined)
     })
+    // Windows shuts down without asking apps to quit.
+    win.on('session-end', () => this.stopDownloads())
     win.on('closed', () => this.onWindowClosed(window, windowId))
     win.webContents.once('did-finish-load', () => {
       perf?.mark('sidebar loaded')
@@ -482,6 +495,15 @@ export class Browser implements TabHost {
     if (active && this.hasItem(active)) this.activate(active)
     else this.layout()
     return window
+  }
+
+  private async closeWithDownloads(window: WindowSession): Promise<void> {
+    const { closingIncognitoWhileDownloading } = await import('./features/download-questions')
+    if (!window.open) return
+    this.use(window)
+    if (!(await this.ask(closingIncognitoWhileDownloading(this.downloads.running())))) return
+    this.downloads.stop()
+    window.main.win.close()
   }
 
   openNewWindow(): void {
@@ -624,6 +646,7 @@ export class Browser implements TabHost {
 
   private dispose(): void {
     Browser.all.delete(this)
+    this.downloads.stop()
     for (const little of this.openLittles()) little.discard()
     for (const runtime of this.profiles.all()) {
       this.adblock.detach(runtime.session)
@@ -671,7 +694,7 @@ export class Browser implements TabHost {
   }
 
   private onProfileCreated(runtime: ProfileRuntime): void {
-    this.downloads.watch(runtime, this.profiles)
+    this.downloads.watch(runtime)
     this.sharePicker.answerFor(runtime.session)
     this.adblock.attach(runtime.session)
     if (!this.incognito) void this.extensions.setup(runtime)
@@ -710,7 +733,7 @@ export class Browser implements TabHost {
   private withPanelData(window: WindowSession, snap: AppState, mode: OverlayMode): AppState {
     const bends = this.bendsPanel(window, mode)
     if (bends) snap = { ...snap, bends }
-    if (mode.kind === 'library') return { ...snap, archive: this.state.archive }
+    if (mode.kind === 'library') return { ...snap, archive: this.state.archive, downloads: this.downloads.all() }
     if (mode.kind === 'settings') return { ...snap, agentConnect: this.agent?.connect(), sitePermissions: Object.fromEntries(this.state.profiles.map((profile) => [profile.id, this.profiles.decisions(profile.id).list()])) }
     if (mode.kind === 'adblock') {
       const tab = this.live.get(mode.itemId)
@@ -934,17 +957,26 @@ export class Browser implements TabHost {
     return window.main.questions.ask({ ...question, theme: themeForSpace(this.space, this.seaIsDark()) })
   }
 
+  runningDownloads(): Running[] {
+    return this.everyController().flatMap(({ downloads, incognito }) => downloads.running().map((download) => ({ ...download, incognito })))
+  }
+
   /** Asks first when downloads would stop, in the window in front; a yes stops them. */
   async mayQuit(): Promise<boolean> {
-    const running = runningDownloadNames()
+    const running = this.runningDownloads()
     if (!running.length) return true
     const focused = BrowserWindow.getFocusedWindow()
     const inFront = (focused && this.everyController().find((browser) => browser.isMainWindow(focused))) ?? this
     inFront.useFocused()
     inFront.focusWindow()
-    if (!(await inFront.ask(stoppingDownloads(running)))) return false
-    stopDownloads()
+    const { quittingWhileDownloading } = await import('./features/download-questions')
+    if (!(await inFront.ask(quittingWhileDownloading(running)))) return false
+    this.stopDownloads()
     return true
+  }
+
+  private stopDownloads(): void {
+    for (const { downloads } of this.everyController()) downloads.stop()
   }
 
   private toastedDownloads = new Map<ID, WindowSession>()
@@ -955,7 +987,7 @@ export class Browser implements TabHost {
   private toastOfDownload(text: string, id: ID): void {
     const first = this.toastedDownloads.get(id)
     const window = first?.open ? first : this.cur
-    const state = this.downloads.items.find((item) => item.id === id)?.state
+    const state = this.downloads.find(id)?.state
     if (state === 'progressing') this.toastedDownloads.set(id, window)
     else this.toastedDownloads.delete(id)
     const extras: Omit<ToastMessage, 'text' | 'theme'> = { key: id, press: { kind: state === 'interrupted' ? 'downloadAgain' : 'download', id } }
@@ -972,7 +1004,7 @@ export class Browser implements TabHost {
     if (press?.kind === 'openPopup') return this.openBlockedPopup(press.tabId, Number(press.id))
     if (press?.kind === 'downloadAgain') return this.downloads.resume(press.id)
     if (press?.kind !== 'download') return
-    const download = this.downloads.items.find((item) => item.id === press.id)
+    const download = this.downloads.find(press.id)
     if (download?.state === 'completed') void this.downloads.open(download.id, false, this.window.win)
     else this.setOverlay({ kind: 'library', tab: 'downloads' })
   }
@@ -1630,6 +1662,7 @@ export class Browser implements TabHost {
     mode = this.placed(mode)
     if (mode.kind === 'none') this.cur.overlayTarget.reset()
     else if (mode.kind !== current.kind && this.window.overlay) this.sendOverlayFull(this.cur, mode)
+    if (mode.kind === 'library' && current.kind !== 'library') void this.downloads.load().then((saved) => saved.lookForFiles())
     this.window.setOverlay(mode, overlayRect(mode, this.frame(), !!this.cur.tabDrag))
     this.syncTrafficLights()
     if (mode.kind === 'none' && refocus) this.focusWhatIsShown()
@@ -1976,9 +2009,11 @@ export class Browser implements TabHost {
     })
   }
 
-  private pageToAskAboutDownloads(page: WebContents): WebContents | undefined {
-    const tab = this.allTabs().find((open) => open.wc === page)
-    if (!tab || tab.userActivated) return undefined
+  private pageToAskAboutDownloads(page: WebContents, file: DownloadItem): WebContents | undefined {
+    const tabs = this.allTabs()
+    const tab = tabs.find((open) => open.wc === page)
+    const clicked = file.hasUserGesture() && !tabs.some((open) => open.savesWhileLeft(file))
+    if (!tab || tab.userActivated || clicked) return undefined
     if (!tab.openedByClick) return tab.waitsForFirstPage ? tab.openedBy : page
     tab.openedByClick = false
     return undefined
@@ -2235,7 +2270,7 @@ export class Browser implements TabHost {
   shutdown(): void {
     this.quitting = true
     runEvery([
-      stopDownloads,
+      () => this.stopDownloads(),
       () => this.historySync?.shutdown(),
       () => this.agent?.shutdown(),
       () => this.ownBends?.flush(),
