@@ -75,6 +75,7 @@ import { Peek, sameSite } from './features/peek'
 import { buildContextMenu, installPageFirstKeys } from './features/menus'
 import { Profiles, type ProfileRuntime } from './core/profiles'
 import { runEvery } from './core/run-every'
+import { onShareRequest, type ShareReply, type ShareRequest } from './core/share-requests'
 import type { SiteDecisions } from './core/site-permissions'
 import { overlayRect, peekRects, promptAnchor, trafficLightsAt, type WindowFrame } from './features/overlay-layout'
 import { PageSwipe, type SwipeTarget } from './features/page-swipe'
@@ -84,7 +85,6 @@ import { QuestionView } from './core/question-view'
 import type { Running } from './features/download-questions'
 import type { Question } from './features/questions'
 import { ToastView } from './core/toast-view'
-import { SharePicker } from './core/share-picker'
 import { setSwipeStage } from './core/swipe-nav'
 import { incognitoState, newId, Store } from './core/store'
 import { HistorySync } from './sync'
@@ -93,6 +93,7 @@ import { becomeDefaultBrowser, defaultBrowserState, type DefaultBrowserResult } 
 import { registerIpc } from './ipc'
 import { dispatch, handleDevtoolsInput, handleInput, runCommand, zoomTab } from './features/commands'
 import { Agent } from './features/agent'
+import type { Sharing } from './features/sharing'
 import { Spaces } from './features/spaces'
 import { PageSearch } from './features/page-search'
 import { Splits } from './features/splits'
@@ -182,6 +183,8 @@ export class Browser implements TabHost {
   readonly tabs = new Tabs(this)
   readonly splits = new Splits(this)
   readonly spaces = new Spaces(this)
+  /** Loaded when a site first asks for the screen. */
+  sharing: Sharing | undefined
   readonly whatsNew = new WhatsNew(this)
   readonly practice = new Practice(this)
   readonly liveFolders = new LiveFolders(this)
@@ -552,6 +555,7 @@ export class Browser implements TabHost {
       if (!this.quitting && !window.replaced) this.state.windows = this.state.windows.filter((view) => view !== window.view)
       if (this.cur === window) this.use(this.wins[this.wins.length - 1])
       for (const other of this.wins) if (this.waitsForPage(other)) this.inWin(other, () => this.layout())
+      if (this.sharing) this.relayoutAll()
       if (this.extensions.activeDebuggers().length > 0) this.scheduleDebuggerRelayout()
       this.syncMirrors()
       this.store.save()
@@ -678,26 +682,21 @@ export class Browser implements TabHost {
     }
   }
 
-  private sharePickerPage: WebContents | undefined
+  private async askWhatToShare(request: ShareRequest, reply: ShareReply, profileId: ID): Promise<void> {
+    const { Sharing } = await import('./features/sharing')
+    this.sharing ??= new Sharing(this)
+    this.sharing.picker.ask(request, reply, profileId)
+  }
 
-  readonly sharePicker = new SharePicker((mode, page) => {
-    this.sharePickerPage = page
-    const tab = page && [...this.live.values()].find((live) => live.wc === page)
+  showSharePicker(mode: OverlayMode, asker: WebContents | undefined): void {
+    const tab = asker && [...this.live.values()].find((live) => live.wc === asker)
     if (tab) this.use(this.winOf(tab))
     this.setOverlay(mode)
-  })
-
-  answerSharePick(id: string, sourceId?: string, systemAudio = false): boolean {
-    const page = this.sharePickerPage
-    if (!this.sharePicker.answer(id, sourceId, systemAudio)) return false
-    this.sharePickerPage = undefined
-    if (sourceId && page && !page.isDestroyed()) this.profiles.markCapturing(page)
-    return true
   }
 
   private onProfileCreated(runtime: ProfileRuntime): void {
     this.downloads.watch(runtime)
-    this.sharePicker.answerFor(runtime.session)
+    onShareRequest(runtime.session, (request, reply) => this.askWhatToShare(request, reply, runtime.id))
     this.adblock.attach(runtime.session)
     if (!this.incognito) void this.extensions.setup(runtime)
   }
@@ -818,6 +817,7 @@ export class Browser implements TabHost {
       info.aiListed = this.aiHints.hinted(info.url, this.state.settings) || undefined
       Object.assign(info, this.bends.summaryOf(tab.wc))
       info.agent = this.agent?.actedOn(id)
+      info.sharedWith = this.sharing?.sitesSeeing(id)
       live[id] = info
     }
     return live
@@ -1186,7 +1186,7 @@ export class Browser implements TabHost {
   }
 
   private mayKeepOnceClosed(tab: LiveTab): boolean {
-    return tab.mayHoldText && !this.incognito && !tab.destroyed && !this.profiles.mayStillCapture(tab.wc.id)
+    return tab.mayHoldText && !this.incognito && !tab.destroyed && !this.profiles.mayStillCapture(tab.wc.id) && !this.sharing?.needs(tab.itemId)
   }
 
   private async keepClosedPage(id: ID, tab: LiveTab, window: WindowSession): Promise<ClosedPages> {
@@ -1533,6 +1533,10 @@ export class Browser implements TabHost {
     return this.wins.some((other) => other !== this.cur && other.open && other.main.isShown(view))
   }
 
+  private heldElsewhere(view: View): boolean {
+    return this.media.floating.view === view || this.wins.some((other) => other !== this.cur && other.open && other.main.holds(view))
+  }
+
   private visibleDebuggerWcIds(): Set<number> {
     const ids = new Set<number>()
     for (const window of this.wins) {
@@ -1610,9 +1614,13 @@ export class Browser implements TabHost {
     this.media.takeBackFloating(slots.map((slot) => slot.view))
     for (const other of this.wins) {
       if (other === this.cur || !other.open) continue
-      for (const { view } of slots) if (other.main.isShown(view)) this.lend(other, view)
+      for (const { view } of slots) {
+        if (other.main.isShown(view)) this.lend(other, view)
+        else other.main.detach(view)
+      }
     }
-    this.window.show(slots)
+    const outOfSight = this.sharing?.views().filter((view) => !slots.some((slot) => slot.view === view) && !this.heldElsewhere(view))
+    this.window.show(slots, outOfSight)
     this.canvases.showing((view) => this.wins.some((window) => window.open && window.main.isShown(view)))
   }
 
@@ -1667,7 +1675,7 @@ export class Browser implements TabHost {
     const current = this.window.overlayMode
     if (mode.kind === 'tour') this.tour ??= startTour()
     else if (this.tour && mode.kind === 'none') mode = { kind: 'tour' }
-    if (current.kind === 'share-picker' && mode.kind !== 'share-picker') this.sharePicker.answer(current.id)
+    if (current.kind === 'share-picker' && mode.kind !== 'share-picker') this.sharing?.picker.answer(current.id)
     if (mode.kind !== 'settings') this.recordingShortcut = false
     if (mode.kind !== 'peek') this.dropPeek()
     this.bends.screenLeft(this, current, mode)

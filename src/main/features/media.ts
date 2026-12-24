@@ -88,6 +88,10 @@ export class Media implements FloatingHost {
     this.browser.activate(id)
   }
 
+  takeFromWindows(view: View): void {
+    this.browser.detachEverywhere(view)
+  }
+
   minimizeFloating(): void {
     this.change(mediaState.minimize(this.state))
   }
@@ -153,7 +157,8 @@ export class Media implements FloatingHost {
     const playing: LeftWith = found === null ? (tab.wc.isCurrentlyAudible() ? 'audio' : 'nothing') : found === 'audio' ? 'audio' : 'video'
     if (playing === 'video') this.videoTabs.add(id)
     else this.videoTabs.delete(id)
-    const next = () => mediaState.left(this.state, id, playing, this.browser.state.settings.floatVideos)
+    const mayFloat = () => this.browser.state.settings.floatVideos && !this.browser.sharing?.sitesSeeing(id)
+    const next = () => mediaState.left(this.state, id, playing, mayFloat())
     if (next().floating === id) return this.floatTab(tab, stillOutOfSight)
     await this.askSong(tab)
     if (stillOutOfSight()) this.change(next())
@@ -184,12 +189,18 @@ export class Media implements FloatingHost {
     return { win, sidebarRight: this.browser.state.settings.sidebarRight }
   }
 
+  private letGoOfFloating(): void {
+    this.floating.release()
+    // Soon, as a layout may be what takes the page back: while a site is shown it, it needs a place in a window again.
+    if (this.browser.sharing) setImmediate(() => this.browser.relayoutAll())
+  }
+
   private change(next: MediaState): void {
     const before = this.state
     if (next === before) return
     this.state = next
     for (const id of next.cards) if (!before.cards.includes(id)) void this.askSong(this.browser.live.get(id))
-    if (before.floating && before.floating !== next.floating && this.floating.tabId === before.floating) this.floating.release()
+    if (before.floating && before.floating !== next.floating && this.floating.tabId === before.floating) this.letGoOfFloating()
     this.browser.emitSoon()
   }
 }

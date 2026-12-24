@@ -118,7 +118,7 @@ Settings and Library cards use `--radius-xl`; a switch and the notice are pills.
 
 Spacing (padding, margin, gap) is `--spacing-4xs` to `--spacing-9xl`: 1, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 64. A value between two steps takes the smaller. A length that is geometry rather than spacing gets a custom property named for what it is, beside its use: `--traffic-lights-room` (70, the Little Window 83), `--grip` and `--thumb` (a negative margin is `calc(var(--thumb) / -2)`), `--empty-drop`, `--welcome-top`, `--lift-above-middle` (8vh of bottom padding on the question's backdrop, so the centred card sits 4vh above the middle). A negative step is `calc(-1 * var(--spacing-xs))`.
 
-Shadows: `--active-shadow` for a selected row or tab, `--shadow-lg` for every floating panel, `--agent-edge` for the ring around a page an AI app works in, `--shadow-toast` for a toast, `--shadow-sm` for pills and media cards, `--shadow-md` for things lifted off the page (Peek buttons, split drop zones, the boards button), `--shadow-knob` for a switch or slider knob, `--shadow-art` (a `filter`) for an illustration, `--text-shadow` for text on a picture. `--edge` / `--edge-strong` are the thin dark rings around a swatch or knob.
+Shadows: `--active-shadow` for a selected row or tab, `--shadow-lg` for every floating panel, `--agent-edge` for the ring around a page an AI app works in or a site is being shown, `--shadow-toast` for a toast, `--shadow-sm` for pills and media cards, `--shadow-md` for things lifted off the page (Peek buttons, split drop zones, the boards button), `--shadow-knob` for a switch or slider knob, `--shadow-art` (a `filter`) for an illustration, `--text-shadow` for text on a picture. `--edge` / `--edge-strong` are the thin dark rings around a swatch or knob.
 
 ## The Sea
 
@@ -193,7 +193,7 @@ One icon, one meaning: `sidebar` shows and hides the sidebar, `spaces` stands fo
 - Focused field: `--accent` border. Focused button, link, row or switch: a 2px outline in `--ring` (`--space-strong` in light, `--accent` in dark), inside rows and buttons, 2px outside a switch. Tabs, tiles and space icons in the sidebar have the same ring, only when the keyboard is on them: a click leaves the keyboard with the page.
 - Drop target: 2px `--accent` line or outline.
 - Selected row in a list you type into (the command bar, Capture's Send to…): `--space-strong` with white text.
-- Picking one of a few (History's devices, the share picker's Entire Screen and Window): a row of pills; the chosen one is the space's colour at 22%, `--text` / 600.
+- Picking one of a few (History's devices, the share picker's Tab, Window and Entire Screen): a row of pills; the chosen one is the space's colour at 22%, `--text` / 600.
 - A choice of one option (segments, pills, tiles, swatches, the icon grid) is `Choice` in `panels/Choice.tsx`, whatever its look: one Tab stop on the chosen option, the arrow keys move and choose (Up and Down go a row in a grid), Home and End jump.
 - A list to choose from is a `select` with a chevron `Icon` right after it; `styles.css` then hides the platform's own arrow.
 - Popover title: `--type-sm` / 600 in `--text-2`.
@@ -203,6 +203,7 @@ One icon, one meaning: `sidebar` shows and hides the sidebar, `spaces` stands fo
 
 - The sidebar's tab lists are trees (`RovingGroup` with `role="tree"`): a screen reader hands a tree the arrow keys, and says a folder's level and whether it is open. Favorites and space icons, flat rows of tiles, are tab lists. Each is one Tab stop.
 - A row's name is `spokenTab()`: its title and what its marks mean (muted, in Split View). A new mark on a row gets its words there.
+- What a button in a row does is in the tab's menu as well (Mute, Stop Sharing with a site): the row's buttons are no Tab stops.
 - A panel or popover is a `Dialog` (`panels/Dialog.tsx`) with an `aria-label`.
 
 ## Searching Settings
@@ -290,6 +291,10 @@ An article without the rest of its page (`src/main/core/reader-style.ts`). It is
 - **The end.** A boat at rest on a waterline. Print and Save as PDF leave it out, with the colours and the bar.
 - **Videos and sounds.** One that plays in the article stops on the page, and its copy in the reader goes on from the same second, as loud or as muted as it was. Closing the reader hands it back the same way. A film whose server only sends it whole can't go on at another moment, so the page's own is left as it is. A player elsewhere on the page just goes on.
 - **Whose words.** A site is named by its address, never by the name it gives itself: `lkea.com` could sign as lKEA, which reads as IKEA. Nothing you could type into or press is copied from the page, and the reader closes the moment the page puts something in it or moves it.
+
+## A shared tab
+
+While a site is being shown a tab, that tab carries the `screen` icon in `--ring` at the end of its row (in the corner of a favorite) with "Stop Sharing with" and every site that sees it as its tooltip: a click stops them all. A closed folder shows the row, as it does for a tab that plays. While the page is in sight it has the ring of a page an AI app works in: someone besides you is in it. The picker (`panels/SharePicker.tsx`) opens with the tabs and picks nothing for you, except the screen when there is only one. Windows and screens are looked up when you go to them, with a 24px `.spinner` in the middle until they are there. Where macOS doesn't allow it, that place says what to turn on, with a button that opens the right page of System Settings.
 
 ## AI hints
 

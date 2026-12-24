@@ -43,7 +43,7 @@ test('Not Now lasts until the page loads again: the site may then ask again, and
 
 test('the buttons of the screen picker sit together at its right, clear of its edges', async () => {
   await app.evaluate(() =>
-    (globalThis as any).arcBrowser.setOverlay({ kind: 'share-picker', id: 'asked', site: 'meet.example', sources: [{ id: 'screen:1', name: 'Screen 1', screen: true }], systemAudio: false })
+    (globalThis as any).arcBrowser.setOverlay({ kind: 'share-picker', id: 'asked', site: 'meet.example', tabs: [], withSound: [] })
   )
   const picker = (await overlay()).getByRole('dialog', { name: 'Choose what to share with meet.example' })
   const measure = async (part: Locator) => (await part.boundingBox())!

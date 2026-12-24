@@ -33,6 +33,7 @@ export function spokenTab(item: TabItem, live: LiveInfo | undefined, inSplit = f
     live?.muted ? 'muted' : live?.audible && 'playing sound',
     inSplit && 'in Split View',
     live?.agent && 'an AI app is reading it',
+    live?.sharedWith && `shared with ${live.sharedWith}`,
     live?.aiListed && 'listed as written by AI'
   ]
   return { 'aria-label': [liveTabTitle(item, live?.title), ...marks].filter(Boolean).join(', '), 'aria-description': displayHost(live?.url ?? item.url) }
@@ -150,6 +151,23 @@ export function TabRename({ item, title, setEdit }: { item: TabItem; title: stri
         if (newTitle !== undefined) dispatch({ type: 'rename', id: item.id, title: newTitle })
       }}
     />
+  )
+}
+
+export function StopSharing({ id, live }: { id: ID; live: LiveInfo | undefined }) {
+  if (!live?.sharedWith) return null
+  return (
+    <button
+      className="icon-btn stop-sharing"
+      tabIndex={-1}
+      title={`Stop Sharing with ${live.sharedWith}`}
+      onClick={(event) => {
+        event.stopPropagation()
+        dispatch({ type: 'stopSharing', id })
+      }}
+    >
+      <Icon name="screen" size={14} />
+    </button>
   )
 }
 
@@ -279,6 +297,7 @@ export const TabRow = memo(function TabRow({
           <Icon name="sparkle" size={13} />
         </span>
       )}
+      <StopSharing id={item.id} live={live} />
       {status}
       {(dropPos === 'split-left' || dropPos === 'split-right') && dragTab ? (
         <SplitPreview liveById={{ [item.id]: live, [dragTab.id]: dragLive }} items={[item]} beside={item.id} dragged={dragTab} side={dropPos === 'split-left' ? 'left' : 'right'} />

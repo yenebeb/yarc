@@ -55,6 +55,7 @@ export function registerIpc(browsers: Iterable<Browser>): void {
   handleUi(IPC.historyDelete, (event, url: string) => historyOf(browserOf(event)).deleteUrl(String(url)))
   handleUi(IPC.clearable, async (event, range: ClearRange) => (await import('./features/clear-data')).clearable(browserOf(event), range))
   handleUi(IPC.clearData, async (event, range: ClearRange, kinds: ClearKind[]) => (await import('./features/clear-data')).clearData(browserOf(event), range, kinds))
+  handleUi(IPC.shareSources, (event, kind: 'window' | 'screen') => browserOf(event).sharing?.picker.systemSources(kind))
   handleUi(IPC.focus, (event) => event.sender.focus())
   onUi(IPC.downloadDrag, (event, id: string) => browserOf(event).downloads.drag(String(id), event.sender))
   handleUi(IPC.capturePick, (event, x: number, y: number, depth: number) => {
