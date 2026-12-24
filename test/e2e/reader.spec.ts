@@ -95,6 +95,25 @@ test('the book in a narrow address field leaves the site’s name as much room a
   expect(await roomForTheName()).toBe(without)
 })
 
+test('while the reader is open, the command bar and the menu say that they close it', async () => {
+  await openTab('/one')
+  const readerInMenu = async () => {
+    await captureNextMenu('appMenu')
+    await dispatch({ type: 'appMenu', x: 0, y: 0 })
+    return (await capturedMenuLabels('appMenu')).filter((label) => label.includes('Read'))
+  }
+  expect(await readerInMenu(), 'a page without an article').toEqual(['Read This Page'])
+
+  await openInReader('news')
+  expect(await readerInMenu()).toEqual(['Close Reader'])
+  const bar = await openCommandBar()
+  await bar.locator('.command input').fill('exit reader')
+  await expect(bar.locator('.result.sel')).toContainText('Close Reader')
+  await bar.locator('.command input').press('Enter')
+  await expect.poll(reader).toBe('offered')
+  expect(await readerInMenu()).toEqual(['Read This Page'])
+})
+
 test('F9 opens the reader and closes it, and stays the page’s own where the page uses it, as an editor does', async () => {
   test.skip(process.platform === 'darwin', 'Windows and Linux only: a Mac’s menu bar ignores keys sent by a test')
   await openTab('/article/news')

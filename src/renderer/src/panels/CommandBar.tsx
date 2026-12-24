@@ -3,7 +3,7 @@ import { commandBarRows } from '../../../shared/command-bar-rows'
 import { WORTH_KNOWING } from '../../../shared/get-started'
 import type { CommandId } from '../../../shared/keymap'
 import { matchSiteSearch, siteSearchUrl, type SiteSearch } from '../../../shared/site-search'
-import type { AppState, OverlayMode, SearchResult, SettingsSection } from '../../../shared/types'
+import type { AppState, OverlayMode, SearchResult } from '../../../shared/types'
 import { arc, cx, dispatch, displayHost, isMac, shortcutLabel } from '../api'
 import { Favicon, Icon, type IconName } from '../icons'
 import { usePointerMoved } from '../pointer-moved'
@@ -23,6 +23,7 @@ const KIND_ICON: Partial<Record<SearchResult['kind'], IconName>> = {
   canvas: 'canvas'
 }
 
+const ENTER = isMac ? '↩' : 'Enter'
 const REMOVE_KEYS = isMac ? '⌥⌘⌫' : 'Shift+Delete'
 // ⇧⌫ on a Mac only deletes a letter: its ⌫ is the key other keyboards call Backspace.
 const removesRow = ({ key, shiftKey, altKey, metaKey }: React.KeyboardEvent) => (key === 'Delete' && shiftKey) || (isMac && key === 'Backspace' && altKey && metaKey)
@@ -122,15 +123,11 @@ export function CommandBar({ state, mode, close }: { state: AppState; mode: Extr
       dispatch({ type: 'activate', id: result.target })
       return
     }
-    if (result.kind === 'command' && result.target) {
-      if (result.target.startsWith('space:')) {
-        close()
-        dispatch({ type: 'switchSpace', id: result.target.slice(6) })
-      } else if (result.target.startsWith('settings:')) {
-        dispatch({ type: 'overlay', mode: { kind: 'settings', section: result.target.slice(9) as SettingsSection } })
-      } else dispatch({ type: 'command', id: result.target })
-      return
+    if (result.action) {
+      if (result.action.type !== 'overlay') close()
+      return dispatch(result.action)
     }
+    if (result.kind === 'command' && result.target) return dispatch({ type: 'command', id: result.target })
     if (result.kind === 'canvas' && result.target) {
       close()
       dispatch({ type: 'activate', id: result.target })
@@ -310,9 +307,9 @@ function WorthKnowing() {
   )
 }
 
-function hintFor(result: SearchResult, activeSpaceId: string) {
+function hintFor(result: SearchResult, selected: boolean, activeSpaceId: string) {
   if (isTabResult(result)) return result.spaceId && result.spaceId !== activeSpaceId ? 'Switch to Space & Tab' : 'Switch to Tab'
-  if (result.kind === 'command' && result.target && !result.target.startsWith('space:')) return shortcutLabel(result.target as CommandId)
+  if (result.kind === 'command') return (result.target && shortcutLabel(result.target as CommandId)) || (selected ? ENTER : '')
   if (result.kind === 'canvas') return result.spaceId && result.spaceId !== activeSpaceId ? 'Switch to Space & Canvas' : 'Open Canvas'
   if (result.kind === 'archive') return 'Restore'
   return ''
@@ -337,14 +334,14 @@ function ResultRow({
   onClick: (event: React.MouseEvent) => void
   onRemove?: () => void
 }) {
-  const icon = result.kind === 'history' && result.favicon ? undefined : KIND_ICON[result.kind]
+  const icon = result.kind === 'history' && result.favicon ? undefined : (result.icon ?? KIND_ICON[result.kind])
   const isTab = isTabResult(result)
-  const hint = isTab && opensBeside ? 'Open Beside' : hintFor(result, activeSpaceId)
+  const hint = isTab && opensBeside ? 'Open Beside' : hintFor(result, selected, activeSpaceId)
   const subtitle = isTab ? '' : result.kind === 'history' && result.url ? <bdi>— {displayHost(result.url)}</bdi> : result.subtitle
   return (
     <div
       id={id}
-      className={cx('result', selected && 'sel')}
+      className={cx('result', selected && 'sel', result.kind === 'command' && 'does')}
       role="option"
       aria-selected={selected}
       aria-keyshortcuts={onRemove && (isMac ? 'Alt+Meta+Backspace' : 'Shift+Delete')}
@@ -353,7 +350,9 @@ function ResultRow({
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
     >
-      <span className="ico">{icon ? <Icon name={icon} /> : <Favicon url={result.url ?? ''} favicon={result.favicon} />}</span>
+      <span className="ico">
+        {result.space ? result.space.emoji || <span className="dot" style={{ background: result.space.color }} /> : icon ? <Icon name={icon} /> : <Favicon url={result.url ?? ''} favicon={result.favicon} />}
+      </span>
       <span className="text">
         <span className="t">{result.title}</span>
         {subtitle ? <span className="s">{subtitle}</span> : null}

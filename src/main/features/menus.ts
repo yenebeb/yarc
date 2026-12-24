@@ -1,7 +1,7 @@
 import { app, BrowserWindow, clipboard, Menu, type ContextMenuParams, type MenuItemConstructorOptions } from 'electron'
 import { IPC, type EditRequest } from '../../shared/ipc'
 import { paneIds, splitMenuModel } from '../../shared/split'
-import { findCanvas, findFolder, findItem, isAwayFromSaved, spaceCanvases, walkPinned } from '../../shared/tree'
+import { findCanvas, findFolder, findItem, foldersTakingTabs, isAwayFromSaved, spaceCanvases } from '../../shared/tree'
 import { THEMES } from '../../shared/settings'
 import { SEARCH_ENGINES, searchUrl } from '../../shared/url'
 import { bindingLabel, commandTitle, effectiveKeymap, PAGE_FIRST, pageComesFirst, type CommandId } from '../../shared/keymap'
@@ -12,7 +12,7 @@ import type { LiveTab } from '../core/tab'
 import type { PinnedFolder, Settings } from '../../shared/types'
 import { mediaMenuItems } from './media-menu'
 import { canRun, needsPage } from './can-run'
-import { savePage } from './page-actions'
+import { readerTitle, savePage } from './page-actions'
 
 const WEB_LINK = /^https?:/i
 
@@ -245,7 +245,7 @@ export function buildAppMenu(browser: Browser): Menu {
     { label: 'Import and Export', submenu: g.transfer },
     sep,
     g.fullScreen,
-    g.readPage,
+    { ...g.readPage, label: readerTitle(browser) },
     g.viewSource,
     g.devtools,
     sep,
@@ -347,7 +347,7 @@ export function buildItemMenu(browser: Browser, id: string): Menu | undefined {
 const labelShowing = (name: string): string => name.replaceAll('&', '&&')
 
 function moveToFolderItem(browser: Browser, tabId: string, current: PinnedFolder | undefined): MenuItemConstructorOptions {
-  const folders = [...walkPinned(browser.space.pinned)].filter((node): node is PinnedFolder => node.kind === 'folder' && !node.live && node !== current)
+  const folders = foldersTakingTabs(browser.space, current)
   return {
     label: 'Move to Folder',
     submenu: [

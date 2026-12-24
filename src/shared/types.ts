@@ -1,3 +1,4 @@
+import type { Action } from './actions'
 import type { AppIconMode } from './day-cycle'
 import type { GalleryChoice } from './gallery'
 import type { Shortcuts } from './keymap'
@@ -5,6 +6,7 @@ import type { LinkRoute } from './link-routes'
 import type { PageProblem } from './page-problems'
 import type { SitePermissionRow } from './permissions'
 import type { Reader } from './reader'
+import type { SettingId } from './settings-list'
 import type { Side } from './split'
 import type { ImportSummary, OnboardingScreen } from './onboarding'
 import type { TourProgress } from './tour'
@@ -470,7 +472,7 @@ export type OverlayMode =
   /** `explained`: the pointer is on Says who?, so the view has room for what it says under the notice. */
   | { kind: 'ai-notice'; itemId: ID; site: string; explained?: boolean }
   /** `searching`: Esc clears the search first. */
-  | { kind: 'settings'; section?: SettingsSection; searching?: boolean }
+  | { kind: 'settings'; section?: SettingsSection; setting?: SettingId; searching?: boolean }
   | { kind: 'library'; tab?: 'archive' | 'history' | 'downloads' | 'spaces' | 'bends' }
   | { kind: 'bends'; anchor: Rect }
   | { kind: 'bend-editor'; bendId: ID; tab: BendEditorTab; picking?: boolean; repick?: string; height?: number }
@@ -513,13 +515,16 @@ export interface SearchResult {
   /** Typed without a scheme: YARC put https:// in front of `url`. */
   addedHttps?: boolean
   favicon?: string
-  /** For tabs and canvases: the item to activate. For commands: the command id. */
+  /** For tabs and canvases: the item to activate. For commands: the command id, or `action` instead. */
   target?: string
+  action?: Action
+  icon?: 'folder' | 'settings'
+  space?: Pick<Space, 'emoji' | 'color'>
   spaceId?: ID
   /** A heading the command bar shows above the first result of a group. */
   section?: string
-  /** Has only the typed letters, in order: "stg" in "Settings". */
-  lettersOnly?: true
+  /** Has only the typed letters, in order: "stg" in "Settings"; or is one of many a common word finds. */
+  farFetched?: true
   pickedBefore?: true
   rememberAs?: string[]
 }
