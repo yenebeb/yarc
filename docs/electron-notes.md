@@ -1235,6 +1235,15 @@ site then reads the tab's title from the track's label; `name` is what it reads 
   shared. A site whose page is busy starts when it is done, seconds after the pick, so a share that
   wasn't seen yet isn't over. Playwright counts as a capturer of every page, so in an e2e test it is
   always true.
+- Chromium 156 loses count of a capture that fails, and then sends nothing more of a page that stands
+  still, so the site may never get a first picture. One fails when the window draws the page while a site
+  already waits for it: for the first time, or because the page is back in the window. So a site gets the
+  tab only once it is drawn, which `capturePage` tells: it is refused until then, and answers once the window
+  draws. It has to be the whole page: a page of which one pixel was captured is one pixel large in full screen
+  for as long as the site sees it. Then the tab stays in the window for half a minute, for a site that starts late;
+  not for as long as the site hasn't started, because one that stops at once or reloads never does. Fixed in
+  Chromium 160 (`af45de43c371`), which Electron 46 has: `getsDrawn` and `inWindow` in `features/sharing.ts`
+  can go then.
 - There is no way to end a capture either. YARC stops the page's own tracks through DevTools' protocol,
   in every frame (`core/tab-captures.ts`): `MediaStreamTrack` has a prototype per frame, and another
   site's frame has a DevTools session of its own (`Target.setAutoAttach`). `Runtime.queryObjects` finds

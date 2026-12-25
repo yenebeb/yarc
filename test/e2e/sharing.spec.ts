@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { activeTabId, app, base, dispatch, openTab, otherSite, overlay, pageWithUrl, selectInNewWindow, serveDownloadInHalves, sidebar, space, state, useApp } from './app'
+import { activeTabId, app, askForFullScreen, base, dispatch, openTab, otherSite, overlay, pageWithUrl, selectInNewWindow, serveDownloadInHalves, sidebar, space, state, useApp } from './app'
 
 useApp()
 
@@ -18,6 +18,17 @@ const PRESENT = `
 const ONLY_PLAY = `
   navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }).then((stream) => {
     document.body.append(Object.assign(document.createElement('video'), { muted: true, autoplay: true, srcObject: stream }))
+  }); 0`
+
+/** In two places, one after the other. Chromium draws a tab anew for a site that wants it larger, which would bring a picture by itself. */
+const PRESENT_TWICE = `
+  window.answer = navigator.mediaDevices.getDisplayMedia({ video: { height: { max: 720 } } }).then(async (stream) => {
+    for (const place of ['large', 'small']) {
+      const video = Object.assign(document.createElement('video'), { muted: true, srcObject: stream, className: place })
+      document.body.append(video)
+      await video.play()
+    }
+    return 'shown'
   }); 0`
 
 /** In place of the computer's own windows and screens. They are found only once `systemAnswers()` is called. */
@@ -61,10 +72,10 @@ async function share(title: string, site = base): Promise<void> {
   await dialog.getByRole('button', { name: 'Share' }).click()
 }
 
-/** The site's page answers nothing, as one that hangs, until its download goes on. */
-function hang(meeting: Page): { goesOn: () => void } {
+/** The page answers nothing, as one that hangs, until its download goes on. */
+function hang(page: Page): { goesOn: () => void } {
   const { sendTheRest } = serveDownloadInHalves('held-up.txt', 'held up')
-  void meeting.evaluate(() => {
+  void page.evaluate(() => {
     const request = new XMLHttpRequest()
     request.open('GET', '/held-up.txt', false)
     request.send()
@@ -218,6 +229,47 @@ test('a tab that slept is shown with its sound, behind the meeting and on the ne
   await expect.poll(() => strongestColour(meeting)).toBe('green')
 })
 
+test('a page that stands still is shown too when its window first draws it while the share starts', async () => {
+  const slides = await openTab('/slides')
+  const meeting = await openMeeting()
+  const meetingId = await activeTabId()
+  await selectInNewWindow(slides)
+  await app.evaluate(() => (globalThis as any).arcBrowser.wins[1].main.win.hide())
+  await captureIsWhatTheSiteHas(slides, '/meeting')
+
+  await presentIn('/meeting', PRESENT_TWICE)
+  await share('Page slides')
+  // Chromium's fault needs a site that already waits for the picture when the window draws: looking at another page gives it that time.
+  await openTab('/agenda')
+  await dispatch({ type: 'activate', id: meetingId })
+  await paint(await pageWithUrl('/slides'), 'red')
+  await app.evaluate(() => (globalThis as any).arcBrowser.wins[1].main.win.showInactive())
+
+  expect(await answerTo(meeting)).toBe('shown')
+  await expect.poll(() => strongestColour(meeting)).toBe('red')
+})
+
+test('a video in a tab you share still fills the whole screen', async () => {
+  const clip = await openTab('/clip')
+  const meeting = await openMeeting()
+  await present()
+  await share((await state()).live[clip].title)
+  expect(await answerTo(meeting)).toBe('shown')
+
+  await dispatch({ type: 'activate', id: clip })
+  await askForFullScreen('video')
+
+  const page = await pageWithUrl('/clip')
+  // A shared page is as large as the screen in full screen, and the window isn't always: the Linux runner has nothing that makes it so.
+  await expect
+    .poll(async () => {
+      const { inFullScreen, width, height } = await page.evaluate(() => ({ inFullScreen: !!document.fullscreenElement, width: innerWidth, height: innerHeight }))
+      const window = await app.evaluate(() => (globalThis as any).arcBrowser.cur.fullscreenTab?.view.getBounds())
+      return inFullScreen && width >= window?.width && height >= window?.height
+    })
+    .toBe(true)
+})
+
 test('a video in a tab you never looked at plays, with its sound, for those you share it with', async () => {
   await dispatch({ type: 'open', url: `${base}/clip`, where: 'background' })
   const clip = await pageWithUrl('/clip')
@@ -310,11 +362,11 @@ test('stopping also ends the share while the site hangs', async () => {
   await expect.poll(() => trackStates(meeting)).toEqual(['ended', 'ended'])
 })
 
-test('a site that only starts to show your tab long after you picked it still gets the tab marked', async () => {
+test('a site that only starts to show your tab long after you picked it still gets its picture, and the tab its mark', async () => {
   const slides = await openTab('/slides')
   const meeting = await openMeeting()
   await app.evaluate((_electron, id) => void ((globalThis as any).arcBrowser.live.get(id).wc.isBeingCaptured = () => (globalThis as any).siteHasStarted === true), slides)
-  await present()
+  await presentIn('/meeting', PRESENT_TWICE)
   await expect(await picker()).toBeVisible()
   const site = hang(meeting)
   await share('Page slides')
@@ -325,7 +377,40 @@ test('a site that only starts to show your tab long after you picked it still ge
   await app.evaluate(() => void ((globalThis as any).siteHasStarted = true))
 
   await expect(await stopButton()).toHaveCount(1)
-  await expect(meeting).toHaveTitle('Presenting')
+  expect(await answerTo(meeting)).toBe('shown')
+})
+
+test('a site is told at once that it can’t have a tab that has crashed, and the tab isn’t marked as shared', async () => {
+  const slides = await openTab('/slides')
+  const meeting = await openMeeting()
+  await present()
+  await expect(await picker()).toBeVisible()
+  // From outside: on the Linux runner forcefullyCrashRenderer doesn't take the page down.
+  await app.evaluate((_electron, id) => void process.kill((globalThis as any).arcBrowser.live.get(id).wc.getOSProcessId(), 'SIGKILL'), slides)
+  await expect.poll(() => app.evaluate((_electron, id) => (globalThis as any).arcBrowser.live.get(id).wc.isCrashed(), slides)).toBe(true)
+
+  await share('Page slides')
+
+  expect(await answerTo(meeting)).toBe('AbortError')
+  await expect(await stopButton()).toHaveCount(0)
+})
+
+test('a site is told that it can’t have a tab that hangs, which isn’t marked then, and gets it once the tab goes on', async () => {
+  await dispatch({ type: 'open', url: `${base}/slides`, where: 'background' })
+  const slides = await pageWithUrl('/slides')
+  const meeting = await openMeeting()
+  await present()
+  await expect(await picker()).toBeVisible()
+  const tab = hang(slides)
+
+  await share('Page slides')
+  expect(await answerTo(meeting)).toBe('AbortError')
+  await expect(await stopButton()).toHaveCount(0)
+
+  tab.goesOn()
+  await present()
+  await share('Page slides')
+  expect(await answerTo(meeting)).toBe('shown')
 })
 
 test('stopping one of the two tabs a site is shown leaves the other, whose mark names every site that sees it', async () => {
