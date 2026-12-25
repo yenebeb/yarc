@@ -113,9 +113,9 @@ test('a Little Window says whose site it is and that a page isn’t secure, howe
   const bar = await littleToolbar()
   await expect(bar.getByText('Not Secure')).toBeVisible()
 
-  await app.evaluate(() => (globalThis as any).arcBrowser.openLittles()[0].win.setSize(500, 400))
+  await app.evaluate(() => (globalThis as any).arcBrowser.openLittles()[0].win.setSize(440, 400))
 
-  await expect.poll(() => bar.evaluate(() => innerWidth)).toBeLessThan(560)
+  await expect.poll(() => bar.evaluate(() => innerWidth)).toBeLessThan(450)
   await expect(bar.locator('b', { hasText: new URL(publicSite()).host })).toBeInViewport({ ratio: 1 })
   await expect(bar.getByText('Not Secure')).toBeHidden()
   await expect(bar.getByTitle(/^Not secure: /)).toBeVisible()
