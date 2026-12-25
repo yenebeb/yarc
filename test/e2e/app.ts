@@ -14,6 +14,11 @@ import type { AppState } from '../../src/shared/types'
 import { ARTICLES } from './articles'
 import { CORNER, screenOfThisWorker } from './screen'
 
+// Playwright's own steps grow to a second, which a test then sleeps through; its config has no setting for them.
+const pollWithPlaywrightsSteps = expect.poll
+expect.poll = ((actual, messageOrOptions) =>
+  pollWithPlaywrightsSteps(actual, { intervals: [20, 30, 50, 100], ...(typeof messageOrOptions === 'string' ? { message: messageOrOptions } : messageOrOptions) })) as typeof expect.poll
+
 export let app: ElectronApplication
 export let base = ''
 /** The same pages as `base` over https, with a certificate no browser trusts. */
