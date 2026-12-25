@@ -18,7 +18,6 @@ import { logError } from '../core/log'
 import { showLogFile } from '../core/log-folder'
 import { newId } from '../core/store'
 import type { LiveTab } from '../core/tab'
-import { importChoices, runImport } from '../importers'
 import { canRun, needsPage } from './can-run'
 import { finishOnboarding, importForWelcome } from './onboarding'
 import { FLOATING_DEMO_URL } from './floating-demo'
@@ -653,7 +652,7 @@ async function perform(browser: Browser, action: Action): Promise<void> {
     case 'import': {
       if (!action.keepOverlay) browser.setOverlay({ kind: 'none' }, false)
       const window = browser.cur
-      const summary = await runImport(browser, action.source, action.path)
+      const summary = await (await import('../importers')).runImport(browser, action.source, action.path)
       browser.historySync?.profilesChanged()
       if (summary) browser.resumeIn(window, () => browser.toast(summary))
       return
@@ -667,7 +666,7 @@ async function perform(browser: Browser, action: Action): Promise<void> {
     case 'importChoices': {
       if (browser.window.overlayMode.kind === 'onboarding') return importForWelcome(browser, action.ids)
       const window = browser.cur
-      const outcomes = await importChoices(browser, browser.imports.chosen(action.ids))
+      const outcomes = await (await import('../importers')).importChoices(browser, browser.imports.chosen(action.ids))
       const summary = outcomes.map((outcome) => outcome.summary).join('. ')
       if (summary) browser.resumeIn(window, () => browser.toast(summary))
       browser.historySync?.profilesChanged()
