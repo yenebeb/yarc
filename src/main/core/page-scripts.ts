@@ -225,6 +225,9 @@ export function findPdfViewer(wc: WebContents, clickedFrame?: WebFrameMain | nul
 /** Also before its viewer is there. Asked of the frame: Electron has a page wait until it has loaded. */
 export const isPdf = async (wc: WebContents): Promise<boolean> => (await wc.mainFrame.executeJavaScript('document.contentType')) === 'application/pdf'
 
+/** Only comes once the page has time for it: one that hangs says nothing. */
+export const pageAnswers = async (wc: WebContents): Promise<void> => void (await wc.mainFrame.executeJavaScript('0'))
+
 // Not isolated: the viewer's objects are Chromium's own, and once an Electron update changes them this rejects.
 const runInPdfViewer = async (viewer: WebFrameMain, code: string) =>
   viewer.executeJavaScript(`(async () => { const viewer = document.querySelector('pdf-viewer'); ${code} })()`)

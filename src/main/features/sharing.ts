@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { findItem, spaceItems, tabTitle } from '../../shared/tree'
 import type { ID, ShareSource, TabItem } from '../../shared/types'
 import type { Browser } from '../browser'
+import { pageAnswers } from '../core/page-scripts'
 import { SharePicker, type ShareHost } from '../core/share-picker'
 import type { LiveTab } from '../core/tab'
 import { captureSource, stopCaptures } from '../core/tab-captures'
@@ -63,8 +64,8 @@ export class Sharing implements ShareHost {
     this.shares.push(share)
     this.browser.relayoutAll()
     if (!tab.wc.getURL()) await firstPage(tab.wc)
-    const isDrawn = !tab.destroyed && (await getsDrawn(tab.wc))
-    if (isDrawn) this.look(share)
+    const isReady = !tab.destroyed && (await isReadyToShow(tab.wc))
+    if (isReady) this.look(share)
     else this.end([share])
     const isOver = !this.shares.includes(share)
     if (isOver) return undefined
@@ -134,12 +135,18 @@ function firstPage(wc: WebContents): Promise<void> {
 }
 
 // Until Electron 46, a site that captures a page before a window first drew it may never get a picture of it (docs/electron-notes.md, section 15).
-async function getsDrawn(wc: WebContents): Promise<boolean> {
+async function isReadyToShow(wc: WebContents): Promise<boolean> {
   // Chromium draws nothing of a covered window, except for a page that isn't throttled or that a site captures.
   wc.setBackgroundThrottling(false)
-  const isDrawn = () => wc.capturePage(undefined, { stayHidden: true }).then(() => true, () => sleep(DRAWN_CHECK_MS, false))
+  let ready = false
+  // Chromium also gives the last picture of a page that hangs. A busy page may answer an earlier look late.
+  const look = () =>
+    wc
+      .capturePage(undefined, { stayHidden: true })
+      .then(() => pageAnswers(wc))
+      .then(() => void (ready = true))
+      .catch(() => sleep(DRAWN_CHECK_MS))
   const givesUpAt = Date.now() + DRAWN_WITHIN_MS
-  let drawn = false
-  while (!drawn && !wc.isDestroyed() && Date.now() < givesUpAt) drawn = await Promise.race([isDrawn(), sleep(LOOK_EVERY_MS, false)])
-  return drawn && !wc.isDestroyed() && !wc.isCrashed()
+  while (!ready && !wc.isDestroyed() && !wc.isCrashed() && Date.now() < givesUpAt) await Promise.race([look(), sleep(LOOK_EVERY_MS)])
+  return ready && !wc.isDestroyed() && !wc.isCrashed()
 }
