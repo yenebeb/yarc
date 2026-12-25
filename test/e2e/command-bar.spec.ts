@@ -24,7 +24,7 @@ test('the New Tab button opens a page from the command bar at the top of Today',
   await input.press('Enter')
 
   await expect.poll(async () => (await space()).today[0]?.url).toBe(`${base}/one`)
-  await expect((await sidebar()).locator('.row.active .title')).toHaveText('Page one')
+  await expect((await sidebar()).getByRole('treeitem', { selected: true }).locator('.title')).toHaveText('Page one')
 })
 
 test('Ctrl/Cmd+T on a web page opens the command bar', async () => {
