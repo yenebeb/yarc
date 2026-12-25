@@ -8,7 +8,10 @@ import type { LiveTab } from '../core/tab'
 import { captureSource, stopCaptures } from '../core/tab-captures'
 
 const LOOK_EVERY_MS = 250
+const DRAWN_WITHIN_MS = 10_000
+const DRAWN_CHECK_MS = 20
 const STARTS_WITHIN_MS = 3000
+const STARTS_LATE_WITHIN_MS = 30_000
 const STOPS_WITHIN_MS = 3000
 const STOP_CHECK_MS = 50
 
@@ -22,6 +25,7 @@ interface Share {
   /** A site that is busy when you pick may start much later: from then on its share waits without a mark. */
   startsBy: number
   marked: boolean
+  inWindow: boolean
 }
 
 export class Sharing implements ShareHost {
@@ -53,13 +57,15 @@ export class Sharing implements ShareHost {
     if (!item) return undefined
     const tab = this.browser.liveInBackground(item)
     tab.seen()
-    const share: Share = { tab, asker, site, started: false, startsBy: Infinity, marked: true }
+    const share: Share = { tab, asker, site, started: false, startsBy: Infinity, marked: true, inWindow: true }
     // Chromium tells nobody when a page starts or stops capturing another.
     share.looks = setInterval(() => this.look(share), LOOK_EVERY_MS)
     this.shares.push(share)
     this.browser.relayoutAll()
     if (!tab.wc.getURL()) await firstPage(tab.wc)
-    this.look(share)
+    const isDrawn = !tab.destroyed && (await getsDrawn(tab.wc))
+    if (isDrawn) this.look(share)
+    else this.end([share])
     const isOver = !this.shares.includes(share)
     if (isOver) return undefined
     share.source = captureSource(tab.wc)
@@ -78,14 +84,14 @@ export class Sharing implements ShareHost {
   }
 
   views(): View[] {
-    return [...new Set(this.shares.filter(({ tab, marked }) => marked && !tab.destroyed).map(({ tab }) => tab.view))]
+    return [...new Set(this.shares.filter(({ tab, inWindow }) => inWindow && !tab.destroyed).map(({ tab }) => tab.view))]
   }
 
   async stop(id: ID): Promise<void> {
     const shares = this.shares.filter(({ tab }) => tab.itemId === id)
     for (const share of shares) this.look(share)
     for (const { asker, source } of shares) if (source) void stopCaptures(asker, source)
-    const stillSeen = () => shares.some(({ tab }) => isCaptured(tab))
+    const stillSeen = () => shares.some(siteSees)
     const givesUpAt = Date.now() + STOPS_WITHIN_MS
     while (stillSeen() && Date.now() < givesUpAt) await sleep(STOP_CHECK_MS)
     // A page that hangs lets go of nothing and may still start: with a new page in the tab there is nothing to show it.
@@ -95,23 +101,29 @@ export class Sharing implements ShareHost {
 
   private look(share: Share): void {
     const { tab, asker, started, startsBy } = share
-    const seen = isCaptured(tab)
+    const seen = siteSees(share)
     if (tab.destroyed || asker.isDestroyed() || (started && !seen)) return this.end([share])
     share.started ||= seen
     const marked = seen || Date.now() < startsBy
-    if (marked === share.marked) return
-    share.marked = marked
+    // Back in the window only after the site started, a page may stay without a picture too (docs/electron-notes.md, section 15).
+    const inWindow = seen || Date.now() < startsBy + STARTS_LATE_WITHIN_MS
+    if (share.started !== started || marked !== share.marked) tab.wc.setBackgroundThrottling(true)
+    if (marked === share.marked && inWindow === share.inWindow) return
+    Object.assign(share, { marked, inWindow })
     this.browser.relayoutAll()
   }
 
   private end(over: Share[]): void {
-    for (const { looks } of over) clearInterval(looks)
+    for (const { looks, tab } of over) {
+      clearInterval(looks)
+      if (!tab.destroyed) tab.wc.setBackgroundThrottling(true)
+    }
     this.shares = this.shares.filter((share) => !over.includes(share))
     this.browser.relayoutAll()
   }
 }
 
-const isCaptured = ({ destroyed, wc }: LiveTab): boolean => !destroyed && wc.isBeingCaptured()
+const siteSees = ({ tab, source }: Share): boolean => !!source && !tab.destroyed && tab.wc.isBeingCaptured()
 
 function firstPage(wc: WebContents): Promise<void> {
   return new Promise((resolve) => {
@@ -119,4 +131,15 @@ function firstPage(wc: WebContents): Promise<void> {
     wc.once('did-fail-load', () => resolve())
     wc.once('destroyed', () => resolve())
   })
+}
+
+// Until Electron 46, a site that captures a page before a window first drew it may never get a picture of it (docs/electron-notes.md, section 15).
+async function getsDrawn(wc: WebContents): Promise<boolean> {
+  // Chromium draws nothing of a covered window, except for a page that isn't throttled or that a site captures.
+  wc.setBackgroundThrottling(false)
+  const isDrawn = () => wc.capturePage(undefined, { stayHidden: true }).then(() => true, () => sleep(DRAWN_CHECK_MS, false))
+  const givesUpAt = Date.now() + DRAWN_WITHIN_MS
+  let drawn = false
+  while (!drawn && !wc.isDestroyed() && Date.now() < givesUpAt) drawn = await Promise.race([isDrawn(), sleep(LOOK_EVERY_MS, false)])
+  return drawn && !wc.isDestroyed() && !wc.isCrashed()
 }
