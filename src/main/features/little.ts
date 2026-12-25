@@ -93,6 +93,8 @@ export class LittleWindow implements TabHost {
     )
     this.layout()
     this.win.on('resize', () => this.layout())
+    this.win.on('enter-full-screen', () => this.tab?.hearFullScreen())
+    this.win.on('leave-full-screen', () => this.tab?.hearFullScreen(true))
     this.win.on('resized', () => {
       const [width, height] = this.win.getSize()
       browser.state.littleArc.size = { width, height }
@@ -172,7 +174,8 @@ export class LittleWindow implements TabHost {
   private layout(): void {
     if (!this.tab || this.released) return
     const { width, height } = sizeOf(this.win)
-    const pageArea = { x: 0, y: TOOLBAR_HEIGHT, width, height: height - TOOLBAR_HEIGHT }
+    const y = this.tab.fullscreen ? 0 : TOOLBAR_HEIGHT
+    const pageArea = { x: 0, y, width, height: height - y }
     this.tab.view.setBounds(pageArea)
     this.toasts.place(pageArea)
   }
@@ -390,11 +393,9 @@ export class LittleWindow implements TabHost {
     if (!this.released && !this.win.isDestroyed()) this.win.close()
   }
 
-  onTabFullscreen(_tab: LiveTab, on: boolean): void {
-    this.win.setFullScreen(on)
+  onTabFullscreen(): void {
     this.browser.syncPrompts()
-    if (on && this.tab) this.tab.view.setBounds({ x: 0, y: 0, ...sizeOf(this.win) })
-    else this.layout()
+    this.layout()
   }
 
   onFoundInPage(_tab: LiveTab, result: Result): void {

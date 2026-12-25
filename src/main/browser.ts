@@ -131,6 +131,7 @@ class WindowSession {
   /** Closing because a window of the other kind took its place (`Browser.reopenWindows`). */
   replaced = false
   fullscreenTab: LiveTab | undefined
+  fullWithoutTab = false
   layout: AppState['layout'] = { windowWidth: 0, content: { x: 0, y: 0, width: 0, height: 0 }, views: [] }
   uiTarget = new StateTarget()
   overlayTarget = new StateTarget()
@@ -464,6 +465,13 @@ export class Browser implements TabHost {
       win.on(eventName as 'maximize', () =>
         this.inWin(window, () => {
           this.layout()
+          for (const { id } of window.layout.views) this.live.get(id)?.hearFullScreen()
+          // On Windows a page's own event comes just after its window's.
+          if (eventName === 'enter-full-screen') setImmediate(() => (window.fullWithoutTab = !window.fullscreenTab))
+          if (eventName === 'leave-full-screen') {
+            window.fullWithoutTab = false
+            window.fullscreenTab?.hearFullScreen(true)
+          }
           this.emit()
           this.saveBounds(window)
         })
@@ -1241,7 +1249,10 @@ export class Browser implements TabHost {
     this.live.delete(id)
     for (const window of this.wins) {
       if (window.open) window.main.detach(tab.view)
-      if (window.fullscreenTab === tab) window.fullscreenTab = undefined
+      if (window.fullscreenTab !== tab) continue
+      window.fullscreenTab = undefined
+      // Not at once: the window lays itself out as it leaves, which would open the page of this tab again before it is out of the sidebar.
+      if (!window.fullWithoutTab) setImmediate(() => window.open && window.main.win.setFullScreen(false))
     }
     return tab
   }
@@ -2140,8 +2151,6 @@ export class Browser implements TabHost {
   onTabFullscreen(tab: LiveTab, on: boolean): void {
     this.use(this.winOf(tab))
     this.cur.fullscreenTab = on ? tab : undefined
-    const win = this.window.win
-    if (on !== win.isFullScreen()) win.setFullScreen(on)
     this.layout()
     // A page in full screen could draw a fake browser or system: say whose page it is and how to leave.
     if (on && this.pageInFront()) {

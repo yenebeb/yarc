@@ -135,6 +135,9 @@ const withEachMedia = (act: string): string => `(() => {
   places.forEach(lookIn)
 })()`
 
+export const LEAVE_FULL_SCREEN = 'if (document.fullscreenElement) void document.exitFullscreen()'
+export const LEAVE_PICTURE_IN_PICTURE = 'if (document.pictureInPictureElement) void document.exitPictureInPicture()'
+
 // Each only once, or a site that answers a pause by playing again would never rest. Not while it still loads, or the site's play() fails.
 // Not a live stream, such as a call: it would miss what comes meanwhile.
 export const HOLD_MEDIA = withEachMedia(`

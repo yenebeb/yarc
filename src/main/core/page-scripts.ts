@@ -82,16 +82,14 @@ export const readerChange = (wc: WebContents) => askReader<ReaderLook | null>(wc
 export const lightReader = (wc: WebContents, light: ReaderLight) => askReader<void>(wc, (scripts) => scripts.lightingReader(light))
 export const closeReader = (wc: WebContents) => askReader<void>(wc, (scripts) => scripts.CLOSE_READER)
 
-export const leaveFullScreenAndPictureInPicture = (wc: WebContents): Promise<unknown> =>
-  askEveryFrame(wc, 'if (document.fullscreenElement) void document.exitFullscreen(); if (document.pictureInPictureElement) void document.exitPictureInPicture()')
-
-export async function holdMedia(wc: WebContents): Promise<void> {
-  await askEveryFrame(wc, (await import('./media-scripts')).HOLD_MEDIA)
+async function runInEveryFrame(wc: WebContents, choose: (scripts: MediaScripts) => string): Promise<void> {
+  await askEveryFrame(wc, choose(await import('./media-scripts'))).catch(() => {})
 }
 
-export async function playHeldMedia(wc: WebContents): Promise<void> {
-  await askEveryFrame(wc, (await import('./media-scripts')).PLAY_HELD_MEDIA)
-}
+export const leaveFullScreen = (wc: WebContents) => runInEveryFrame(wc, (scripts) => scripts.LEAVE_FULL_SCREEN)
+export const leavePictureInPicture = (wc: WebContents) => runInEveryFrame(wc, (scripts) => scripts.LEAVE_PICTURE_IN_PICTURE)
+export const holdMedia = (wc: WebContents) => runInEveryFrame(wc, (scripts) => scripts.HOLD_MEDIA)
+export const playHeldMedia = (wc: WebContents) => runInEveryFrame(wc, (scripts) => scripts.PLAY_HELD_MEDIA)
 
 /** In the frame itself, or with the reader open in the whole page: Electron offers a frame no isolated world, and has a page wait until it has loaded. */
 async function runOnClickedMedia(clickedIn: WebFrameMain | WebContents, choose: (scripts: MediaScripts) => string, userGesture = false): Promise<unknown> {

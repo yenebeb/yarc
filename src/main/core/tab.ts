@@ -25,7 +25,7 @@ import { wireChromeWebStoreTab } from './chrome-web-store'
 import { createExternalGestureTracker, isMainFrameExternalNav, openExternalLink } from './external-links'
 import { FAVICON_EXT_TO_MIME, FAVICON_MAX } from './favicon-cache'
 import { consumeExternalDebuggerInputEvent, withDebugger } from './page-devtools'
-import { closeReader, holdMedia, leaveFullScreenAndPictureInPicture, lookForReader, playHeldMedia, sentNothing, stopFrames, typedTextIn } from './page-scripts'
+import { closeReader, holdMedia, leaveFullScreen, leavePictureInPicture, lookForReader, playHeldMedia, sentNothing, stopFrames, typedTextIn } from './page-scripts'
 import { perf } from './perf'
 import { childPopupGuard, IGNORE_APP_REGIONS, isActivationInput, popupOptions, STOPPABLE_MESSAGES, USER_ACTIVATION_MS, WEB_SCHEMES, wirePopup } from './popup'
 import { isNotSecure, shownSite } from './shown-site'
@@ -192,7 +192,7 @@ export class LiveTab {
     const { muted, heldMedia } = this.unseen
     this.unseen = undefined
     this.wc.setAudioMuted(muted)
-    if (heldMedia) void playHeldMedia(this.wc).catch(() => {})
+    if (heldMedia) void playHeldMedia(this.wc)
   }
 
   get muted(): boolean {
@@ -221,8 +221,15 @@ export class LiveTab {
   }
 
   async putAway(): Promise<TypedText | undefined> {
-    await leaveFullScreenAndPictureInPicture(this.wc).catch(() => {})
+    await Promise.all([leaveFullScreen(this.wc), leavePictureInPicture(this.wc)])
     return this.lookForText()
+  }
+
+  // While a Mac's window moves to or from full screen, Electron tells its pages they fill the screen; setting the zoom has Chromium tell them anew.
+  hearFullScreen(isOver = false): void {
+    if (this.destroyed) return
+    this.wc.setZoomLevel(this.wc.getZoomLevel())
+    if (isOver && this.fullscreen) void leaveFullScreen(this.wc)
   }
 
   // Chromium takes a frozen page for hidden, so never freeze one in sight.
@@ -632,7 +639,7 @@ export class LiveTab {
       this.setPlaying(true)
       if (!this.unseen) return
       this.unseen.heldMedia = true
-      void holdMedia(wc).catch(() => {})
+      void holdMedia(wc)
     })
     wc.on('media-paused', () => this.setPlaying(false))
     wc.on('did-start-navigation', (details) => {
