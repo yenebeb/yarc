@@ -143,6 +143,12 @@ source.addEventListener('sourceopen', async () => {
 const WRITING_PAGE = `<!doctype html><title>Writing</title><div role="textbox" aria-label="Reply" contenteditable style="min-height:60px"></div>
 <textarea aria-label="Note" oninput="this.defaultValue = this.value"></textarea><input type="search" aria-label="Search"><input type="password" aria-label="Password">`
 
+/** Offers notifications the way WhatsApp Web does: only to somebody who has never answered. */
+const CHAT_PAGE = `<!doctype html><title>Chat</title><button hidden>Turn on notifications</button><script>
+const offer = document.querySelector('button'); offer.hidden = Notification.permission !== 'default'
+offer.onclick = async () => { offer.hidden = await Notification.requestPermission() === 'granted' }
+</script>`
+
 const INVOICE_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june']
 
 /** Every link opens a tab of its own, as on many sites that make invoices; under `/waits` that tab says so first and then starts the file by itself. */
@@ -278,6 +284,7 @@ function answer(req: IncomingMessage, res: ServerResponse): unknown {
     if (req.url === '/invoices-that-start-by-themselves') return res.end(invoicesPage('/waits'))
     const waitingMonth = INVOICE_MONTHS.find((month) => req.url === `/waits/${month}/invoice.pdf`)
     if (waitingMonth) return res.end(invoiceStarts(`/${waitingMonth}/invoice.pdf`))
+    if (req.url === '/chat') return res.end(CHAT_PAGE)
     if (req.url === '/album') return res.end(ALBUM_PAGE)
     if (req.url === '/with-favicon') return res.end('<!doctype html><title>With favicon</title><link rel="icon" href="/favicon.png"><h1>with-favicon</h1>')
     if (req.url === '/without-favicon') return res.end('<!doctype html><title>Without favicon</title><link rel="icon" href="/no-icon"><h1>without-favicon</h1>')
