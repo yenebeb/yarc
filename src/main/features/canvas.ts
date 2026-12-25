@@ -101,6 +101,10 @@ export class Canvases {
     return page
   }
 
+  opened(id: ID): CanvasPage | undefined {
+    return this.pages.get(id)
+  }
+
   find(id: ID, op: CanvasFindOp): void {
     const { wc } = this.page(id)
     wc.focus()

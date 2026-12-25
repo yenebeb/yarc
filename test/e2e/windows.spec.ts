@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  answerQuestion,
   app,
   base,
   captureNextMenu,
@@ -321,11 +322,11 @@ test('Traffic Control opens matching links from other apps in their space instea
   expect(await littles()).toEqual([])
 })
 
-/** For each main window: whether it shows the tab `id` live, as a still, or not at all. */
+/** For each main window: whether it shows the tab or canvas `id` live, as a still, or not at all. */
 const whereShown = (id: string) =>
   app.evaluate((_electron, tabId) => {
     const browser = (globalThis as any).arcBrowser
-    const view = browser.live.get(tabId).view
+    const { view } = browser.shownAs(tabId)
     return browser.wins.map((appWindow: any) => (appWindow.main.isShown(view) ? 'live' : appWindow.layout.views.some((entry: any) => entry.id === tabId && entry.elsewhere) ? 'still' : 'none'))
   }, id)
 
@@ -360,6 +361,69 @@ test('a tab selected in a new window moves there, the first window shows a still
 
   await expect.poll(() => whereShown(id)).toEqual(['live', 'none'])
   expect(await app.evaluate(() => (globalThis as any).arcBrowser.mirror.subs.size), 'no window is sent stills of it any more').toBe(0)
+})
+
+test('a canvas open in two windows is live in the one that opened it last and a still in the other, and deleting it empties both', async () => {
+  const other = await openTab('/other')
+  const id: string = await app.evaluate(() => {
+    const browser = (globalThis as any).arcBrowser
+    const canvas = browser.canvases.create(browser.space, 'Holiday')
+    browser.activate(canvas.id)
+    return canvas.id
+  })
+  const selectInFirstWindow = (itemId: string) =>
+    app.evaluate((_electron, chosen) => {
+      const browser = (globalThis as any).arcBrowser
+      browser.inWin(browser.wins[0], () => browser.activate(chosen))
+    }, itemId)
+
+  await selectInNewWindow(id)
+  await expect.poll(() => whereShown(id)).toEqual(['still', 'live'])
+  const still = (await pageOfWindow('index.html', 'main', 0)).getByTitle('Open in another window. Click to show it here.')
+  await expect(still.locator('img')).toBeVisible()
+
+  await still.click()
+  await expect.poll(() => whereShown(id)).toEqual(['live', 'still'])
+
+  const board = await pageWithUrl(id)
+  await board.evaluate(() => {
+    const page = window as any
+    page.told = []
+    page.arc.onCanvasShown((shown: boolean) => page.told.push(shown))
+  })
+  await selectInFirstWindow(other)
+  await expect.poll(() => whereShown(id)).toEqual(['none', 'live'])
+  expect(await board.evaluate(() => (window as any).told), 'its live cards go on').toEqual([])
+
+  await selectInFirstWindow(id)
+  await captureNextMenu('canvasMenu')
+  await dispatch({ type: 'canvasMenu', id, x: 0, y: 0 })
+  await chooseFromCapturedMenu('canvasMenu', 'Delete Canvas…')
+  await answerQuestion('Delete')
+  for (const window of [0, 1]) await expect((await pageOfWindow('index.html', 'main', window)).locator('.start-surface')).toBeVisible()
+})
+
+test('the canvas What’s New opened leaves every window that has it when another takes its place, and when it is closed', async () => {
+  const openBoardIn = (index: number, spotlight: string): Promise<string> =>
+    app.evaluate((_electron, [at, chosen]) => {
+      const browser = (globalThis as any).arcBrowser
+      browser.inWin(browser.wins[at], () => browser.whatsNew.openBoard(chosen))
+      return browser.wins[at].layout.views[0].id
+    }, [index, spotlight] as const)
+  const startSurface = async (index: number) => (await pageOfWindow('index.html', 'main', index)).locator('.start-surface')
+  await selectInNewWindow(await openTab('/other'))
+  await openBoardIn(0, 'sea')
+
+  const board = await openBoardIn(1, 'bends')
+  await expect(await startSurface(0)).toBeVisible()
+
+  await app.evaluate((_electron, id) => {
+    const browser = (globalThis as any).arcBrowser
+    browser.inWin(browser.wins[0], () => browser.activate(id))
+  }, board)
+  await expect.poll(() => whereShown(board)).toEqual(['live', 'still'])
+  await dispatch({ type: 'close', id: board })
+  for (const window of [0, 1]) await expect(await startSurface(window)).toBeVisible()
 })
 
 test('making the sidebar wider moves the page beside it in every window', async () => {

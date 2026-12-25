@@ -126,7 +126,7 @@ export class Tabs {
       // Closing a canvas only deselects it; Delete Canvas is in its menu.
       if (canvas.space.activeItemId === id) canvas.space.activeItemId = undefined
       if (canvas.canvas.temporary) this.browser.canvases.discard(id)
-      this.browser.layout()
+      this.browser.relayoutAll()
       return this.browser.changed()
     }
     const found = findItem(this.browser.state, id)
@@ -533,7 +533,7 @@ export class Tabs {
     hit.list.splice(hit.index, 1)
     target.pinned.push(hit.canvas)
     if (hit.space.activeItemId === id) hit.space.activeItemId = undefined
-    this.browser.layout()
+    this.browser.relayoutAll()
     this.browser.changed()
   }
 }
