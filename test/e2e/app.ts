@@ -14,11 +14,6 @@ import type { AppState } from '../../src/shared/types'
 import { ARTICLES } from './articles'
 import { CORNER, screenOfThisWorker } from './screen'
 
-// Playwright's own steps grow to a second, which a test then sleeps through; its config has no setting for them.
-const pollWithPlaywrightsSteps = expect.poll
-expect.poll = ((actual, messageOrOptions) =>
-  pollWithPlaywrightsSteps(actual, { intervals: [20, 30, 50, 100], ...(typeof messageOrOptions === 'string' ? { message: messageOrOptions } : messageOrOptions) })) as typeof expect.poll
-
 export let app: ElectronApplication
 export let base = ''
 /** The same pages as `base` over https, with a certificate no browser trusts. */
@@ -43,7 +38,7 @@ const downloadsInHalves = new Map<string, DownloadInHalves>()
 let newestAddress = 0
 let restOfNextPdf: Promise<void> | undefined
 const launchedApps: ElectronApplication[] = []
-const profileFolders = new Set<string>()
+const profileFolders: string[] = []
 
 /** Saved under the last part of `path`. */
 export const serveDownload = (path: string, body: string | Buffer) => downloads.set(`/${path}`, body)
@@ -326,6 +321,7 @@ function answer(req: IncomingMessage, res: ServerResponse): unknown {
 
 function newUserData(): string {
   const dir = mkdtempSync(join(tmpdir(), 'yarc-e2e-'))
+  profileFolders.push(dir)
   // Fresh, so the app doesn't download the real filter lists. The name is AdBlock's cache file in browser.ts.
   mkdirSync(join(dir, 'adblock'))
   writeFileSync(join(dir, 'adblock', 'lists.bin'), ElectronBlocker.parse("||doubleclick.net^\n||googlesyndication.com^\n/adblock-csp$csp=script-src 'self'\n/advert.png").serialize())
@@ -341,29 +337,24 @@ const OFFLINE = '--host-resolver-rules=MAP *shop.test 127.0.0.1, MAP * ~NOTFOUND
 
 /** `startWithin`: how long starting may take, for the warm-up; tests keep Playwright's defaults and 10 s for the window. */
 async function launch(env: Record<string, string> = {}, profileFolder = userData, startWithin?: number, extraArgs: string[] = []): Promise<ElectronApplication> {
-  profileFolders.add(profileFolder)
-  const launched = await start(env, profileFolder, startWithin, extraArgs)
-  await windowHasShown(launched, startWithin)
-  return launched
-}
-
-async function start(env: Record<string, string>, profileFolder: string, startWithin?: number, extraArgs: string[] = [], aheadOfItsTest = false): Promise<ElectronApplication> {
   // YARC_EXE runs the suite against a packaged app (e.g. release/win-unpacked/YARC.exe).
   const exe = process.env.YARC_EXE
   const screen = await screenOfThisWorker()
   const { WAYLAND_DISPLAY: _onlyX, ...parentEnv } = process.env
   const launched = await electron.launch({
-    ...(exe ? { executablePath: exe, args: [OFFLINE, ...extraArgs] } : { args: [...(aheadOfItsTest ? ['-r', join(process.cwd(), 'test', 'e2e', 'hold-window.cjs')] : []), 'out/main/index.js', OFFLINE, ...extraArgs] }),
+    ...(exe ? { executablePath: exe, args: [OFFLINE, ...extraArgs] } : { args: ['out/main/index.js', OFFLINE, ...extraArgs] }),
     // Playwright otherwise adds --no-sandbox on Linux, and service-worker preloads (extension APIs) don't run without the sandbox.
     chromiumSandbox: true,
     timeout: startWithin,
     env: { ...(screen ? { ...parentEnv, DISPLAY: screen } : process.env), YARC_USER_DATA: profileFolder, YARC_TEST: '1', ...env }
   })
   runEvaluateOnTheEventLoop(launched)
-  if (!aheadOfItsTest) launchedApps.push(launched)
+  launchedApps.push(launched)
   keepOutputOf(launched)
   await launched.firstWindow({ timeout: startWithin })
   await expect.poll(() => launched.evaluate(() => !!(globalThis as { arcBrowser?: unknown }).arcBrowser), { timeout: startWithin ?? 10_000 }).toBe(true)
+  // The window shows on ready-to-show, and Chromium then sends a mouse move at the real cursor, which can end a test's drag or hover.
+  await expect.poll(() => launched.evaluate(() => (globalThis as any).arcBrowser.window.win.isVisible()), { message: 'the window has shown', timeout: startWithin ?? 10_000 }).toBe(true)
   // Windows Server, where CI runs, has animations switched off.
   await launched.evaluate(({ systemPreferences }) => {
     const settings = systemPreferences.getAnimationSettings()
@@ -371,10 +362,6 @@ async function start(env: Record<string, string>, profileFolder: string, startWi
   })
   return launched
 }
-
-// The window shows on ready-to-show, and Chromium then sends a mouse move at the real cursor, which can end a test's drag or hover.
-const windowHasShown = (launched: ElectronApplication, within = 10_000) =>
-  expect.poll(() => launched.evaluate(() => (globalThis as any).arcBrowser.window.win.isVisible()), { message: 'the window has shown', timeout: within }).toBe(true)
 
 // Playwright runs evaluate through Node's inspector, which can interrupt main in the middle of synchronous code: a test's
 // dispatch then ran inside a save that was half done. Starting from the event loop, it runs between tasks like a real IPC message does.
@@ -391,15 +378,12 @@ function runEvaluateOnTheEventLoop(launched: ElectronApplication): void {
 }
 
 const KEPT_OUTPUT_LINES = 300
-const outputs = new WeakMap<ElectronApplication, string[]>()
-const outputOfThisTest = () => launchedApps.flatMap((launched) => outputs.get(launched) ?? []).join('\n')
+let appOutput: string[] = []
 
 function keepOutputOf(launched: ElectronApplication): void {
-  const output: string[] = []
-  outputs.set(launched, output)
   const keep = (text: string) => {
-    output.push(...text.trimEnd().split('\n'))
-    output.splice(0, output.length - KEPT_OUTPUT_LINES)
+    appOutput.push(...text.trimEnd().split('\n'))
+    appOutput = appOutput.slice(-KEPT_OUTPUT_LINES)
   }
   const appProcess = launched.process()
   appProcess.stdout?.on('data', (chunk: Buffer) => keep(chunk.toString()))
@@ -449,40 +433,15 @@ const shutDown = (launched: ElectronApplication) =>
 async function closeEverything(): Promise<void> {
   await Promise.all(launchedApps.splice(0).map(shutDown))
   // Windows can hold a file in a just-closed profile for a moment; a folder left behind in the temp dir harms nothing.
-  for (const dir of profileFolders)
+  for (const dir of profileFolders.splice(0))
     try {
       rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
     } catch {}
-  profileFolders.clear()
 }
 
 function appLog(): string {
   const file = join(userData, 'logs', 'main.log')
   return existsSync(file) ? readFileSync(file, 'utf8').trim() : ''
-}
-
-// On Windows tests run one at a time and leave most of the machine idle, so the next test's app, on a new profile of its own, starts during the test before it.
-// Not on Linux, whose workers already use the whole machine, nor on macOS, where an app that starts takes the focus. A packaged app can't hold its window.
-const STARTS_AHEAD = process.platform === 'win32' && !process.env.YARC_EXE
-let nextApp: ReturnType<typeof startAhead> | undefined
-
-function startAhead(env: Record<string, string>): { starting: Promise<ElectronApplication>; profileFolder: string } {
-  const profileFolder = newUserData()
-  const starting = start(env, profileFolder, undefined, [], true)
-  // The test that takes it reports why it didn't start.
-  starting.catch(() => undefined)
-  return { starting, profileFolder }
-}
-
-async function takeNextApp(): Promise<{ app: ElectronApplication; userData: string }> {
-  const { starting, profileFolder } = nextApp!
-  nextApp = undefined
-  profileFolders.add(profileFolder)
-  const started = await starting
-  launchedApps.push(started)
-  await started.evaluate(() => (globalThis as any).showHeldWindows())
-  await windowHasShown(started)
-  return { app: started, userData: profileFolder }
 }
 
 /** Gives every test in the calling spec file a new app on a new profile; the file shares one web server. */
@@ -494,10 +453,9 @@ export function useApp(env: Record<string, string> = {}): void {
     downloads.clear()
     downloadsInHalves.clear()
     restOfNextPdf = undefined
-    if (!STARTS_AHEAD) return void (app = await launch(env, (userData = newUserData())))
-    nextApp ??= startAhead(env)
-    ;({ app, userData } = await takeNextApp())
-    nextApp = startAhead(env)
+    appOutput = []
+    userData = newUserData()
+    app = await launch(env)
   })
   // Playwright reports any error from the app's main process as a navigation, so a failure shows what the app itself said.
   test.afterEach(async ({}, testInfo) => {
@@ -505,16 +463,14 @@ export function useApp(env: Record<string, string> = {}): void {
       const where = await whereTheAppIs().catch((error: Error) => `the app didn't answer: ${error.message}`)
       const logged = appLog()
       // The console report cuts an attachment at 300 characters, and the console is all CI shows.
-      console.error(`\n── ${testInfo.title}: what the app printed ──\n${outputOfThisTest()}\n── what the app logged ──\n${logged}\n── where the app was ──\n${where}\n`)
+      console.error(`\n── ${testInfo.title}: what the app printed ──\n${appOutput.join('\n')}\n── what the app logged ──\n${logged}\n── where the app was ──\n${where}\n`)
       await testInfo.attach('app log', { body: logged, contentType: 'text/plain' })
-      await testInfo.attach('app output', { body: outputOfThisTest(), contentType: 'text/plain' })
+      await testInfo.attach('app output', { body: appOutput.join('\n'), contentType: 'text/plain' })
       await testInfo.attach('app state', { body: where, contentType: 'text/plain' })
     }
     await closeEverything()
   })
-  test.afterAll(async () => {
-    if (nextApp) await takeNextApp()
-    await closeEverything()
+  test.afterAll(() => {
     for (const listener of [server, secureServer]) {
       listener?.closeAllConnections()
       listener?.close()
@@ -539,7 +495,7 @@ export async function startAgain(): Promise<void> {
 /** A folder holding an unpacked extension's files; objects are written as JSON. */
 export function extensionDir(files: Record<string, unknown>): string {
   const dir = mkdtempSync(join(tmpdir(), 'yarc-ext-'))
-  profileFolders.add(dir)
+  profileFolders.push(dir)
   for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), typeof content === 'string' ? content : JSON.stringify(content))
   return dir
 }
@@ -551,7 +507,7 @@ export const encryptedTheOldWay = (text: string): Promise<string | undefined> =>
 /** A new empty folder that is removed after the test. */
 export function scratchFolder(): string {
   const dir = mkdtempSync(join(tmpdir(), 'yarc-scratch-'))
-  profileFolders.add(dir)
+  profileFolders.push(dir)
   return dir
 }
 

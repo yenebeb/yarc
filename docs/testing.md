@@ -25,7 +25,7 @@ How YARC is tested, and the rules every test follows. A pull request that adds o
    - on a page: `await expect(locator).toBeVisible()`, `toHaveText(...)`, `toHaveCount(...)`;
    - anywhere else: `await expect.poll(() => something()).toBe(value)`.
 
-   The waits retry until they pass or time out, so they are as fast as the app and as patient as a slow CI machine. `expect.poll` looks again after at most 100 ms (`app.ts` sets that), so it can see a change halfway: wait for the end of a slide or fade (`toEqual(finalPlace)`), not for a moment on the way (`toBeLessThan(20)`) with a plain `expect` after it.
+   The waits retry until they pass or time out, so they are as fast as the app and as patient as a slow CI machine. Wait for the end of a slide or a fade (`toEqual(finalPlace)`), not for a moment on the way (`toBeLessThan(20)`) with a plain `expect` after it.
 
 5. **To check that something did *not* happen, first wait for the moment it would have happened.** A check for "nothing" passes at once, before the app has had a chance to do the wrong thing. So wait for the end of the step that would have caused it (the call returned, the page finished loading, a later request arrived), and only then check.
 
@@ -91,5 +91,7 @@ Before you push a new or changed e2e test, run it several times in a row. A test
 ```bash
 pnpm exec playwright test test/e2e/tabs.spec.ts --repeat-each=5
 ```
+
+Two ways to make the suite faster were measured on CI in December 2026 and left out. Looking every 20–100 ms in `expect.poll` saved nothing there. Starting the next test's app during the test before it saved 20% of the test time on Windows, but two of six Windows jobs then failed in ways they hadn't before. About half of the time goes to starting and closing the app; on Linux the workers already use the whole machine.
 
 On Linux the tests start their own virtual screens, so they need the `xvfb` package but no screen of their own.
