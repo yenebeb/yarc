@@ -427,7 +427,7 @@ test('pressing Ctrl/Cmd+S again and again while the page still moves leaves it w
   await pressInActiveTab('S', [mod])
 
   await expect.poll(async () => (await pagePlace()).x).toBeLessThan(20)
-  expect(await pagePlace()).toEqual((await state()).layout.content)
+  await expect.poll(pagePlace).toEqual((await state()).layout.content)
   expect((await pagePlace()).width).toBeGreaterThan(besideSidebar.width)
   await expect((await sidebar()).locator('.sidebar')).toHaveCount(0)
 })

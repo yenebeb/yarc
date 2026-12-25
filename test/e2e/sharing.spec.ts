@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { activeTabId, app, askForFullScreen, base, dispatch, openTab, otherSite, overlay, pageWithUrl, selectInNewWindow, serveDownloadInHalves, sidebar, space, state, useApp } from './app'
+import { activeTabId, app, askForFullScreen, base, dispatch, hits, openTab, otherSite, overlay, pageWithUrl, selectInNewWindow, serveDownloadInHalves, sidebar, space, state, useApp } from './app'
 
 useApp()
 
@@ -73,13 +73,14 @@ async function share(title: string, site = base): Promise<void> {
 }
 
 /** The page answers nothing, as one that hangs, until its download goes on. */
-function hang(page: Page): { goesOn: () => void } {
+async function hang(page: Page): Promise<{ goesOn: () => void }> {
   const { sendTheRest } = serveDownloadInHalves('held-up.txt', 'held up')
   void page.evaluate(() => {
     const request = new XMLHttpRequest()
     request.open('GET', '/held-up.txt', false)
     request.send()
   })
+  await expect.poll(() => hits, { message: 'the page hangs' }).toContain('/held-up.txt')
   return { goesOn: sendTheRest }
 }
 
@@ -353,7 +354,7 @@ test('stopping also ends the share while the site hangs', async () => {
   await present()
   await share('Page slides')
   expect(await answerTo(meeting)).toBe('shown')
-  const site = hang(meeting)
+  const site = await hang(meeting)
 
   await (await stopButton()).click()
 
@@ -368,7 +369,7 @@ test('a site that only starts to show your tab long after you picked it still ge
   await app.evaluate((_electron, id) => void ((globalThis as any).arcBrowser.live.get(id).wc.isBeingCaptured = () => (globalThis as any).siteHasStarted === true), slides)
   await presentIn('/meeting', PRESENT_TWICE)
   await expect(await picker()).toBeVisible()
-  const site = hang(meeting)
+  const site = await hang(meeting)
   await share('Page slides')
   await expect(await stopButton()).toHaveCount(1)
   await expect(await stopButton()).toHaveCount(0)
@@ -401,7 +402,7 @@ test('a site is told that it can’t have a tab that hangs, which isn’t marked
   const meeting = await openMeeting()
   await present()
   await expect(await picker()).toBeVisible()
-  const tab = hang(slides)
+  const tab = await hang(slides)
 
   await share('Page slides')
   expect(await answerTo(meeting)).toBe('AbortError')
@@ -419,7 +420,7 @@ test('a site doesn’t get a tab that hangs either when you had it in front befo
   const meeting = await openMeeting()
   await present()
   await expect(await picker()).toBeVisible()
-  const tab = hang(slides)
+  const tab = await hang(slides)
 
   await share('Page slides')
 
