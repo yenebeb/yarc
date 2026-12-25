@@ -1,7 +1,7 @@
 // On Linux every Playwright worker draws on a screen of its own, so the apps of other workers can't take its focus or move its pointer.
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { connect } from 'node:net'
+import { connect, type Socket } from 'node:net'
 
 export const CORNER = { x: 1599, y: 999 }
 
@@ -27,7 +27,7 @@ export function screenOfThisWorker(): Promise<string | undefined> {
 async function movePointerToCorner(screen: string): Promise<void> {
   const server = connect(`/tmp/.X11-unix/X${screen}`)
   server.write(Buffer.from([0x6c, 0, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
-  const [welcome] = (await once(server, 'data')) as [Buffer]
+  const welcome = await wholeWelcome(server)
   const vendorLength = Math.ceil(welcome.readUInt16LE(24) / 4) * 4
   const pixelFormats = welcome.readUInt8(29)
   const rootWindow = welcome.readUInt32LE(40 + vendorLength + 8 * pixelFormats)
@@ -39,4 +39,15 @@ async function movePointerToCorner(screen: string): Promise<void> {
   warpPointer.writeInt16LE(CORNER.y, 22)
   server.end(warpPointer).resume()
   await once(server, 'close')
+}
+
+/** It can come in pieces; its first 8 bytes say how many words follow them. */
+async function wholeWelcome(server: Socket): Promise<Buffer> {
+  let welcome = Buffer.alloc(0)
+  while (welcome.length < 8 || welcome.length < 8 + welcome.readUInt16LE(6) * 4) {
+    const piece = server.read() as Buffer | null
+    if (piece) welcome = Buffer.concat([welcome, piece])
+    else await once(server, 'readable')
+  }
+  return welcome
 }
