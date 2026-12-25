@@ -192,16 +192,8 @@ test('an empty open folder says so and takes a tab dropped on those words, and d
   await expect.poll(async () => findFolder(await space(), folder)?.children.map((child) => 'url' in child && child.url)).toEqual([`${base}/dropped`])
   await expect(note).toHaveCount(0)
 
-  await ui.evaluate(() => {
-    const log: string[] = ((window as any).seen = [])
-    const from = performance.now()
-    for (const type of ['mousedown', 'mouseup', 'click', 'dblclick', 'focusin', 'focusout', 'dragstart'])
-      document.addEventListener(type, (event) => log.push(`${Math.round(performance.now() - from)} ${type} ${(event as MouseEvent).detail} ${(event.target as Element).className} ${(event as MouseEvent).clientY ?? ''}`), true)
-    for (const type of ['blur', 'focus']) window.addEventListener(type, () => log.push(`${Math.round(performance.now() - from)} window ${type}`))
-    new MutationObserver(() => log.push(`${Math.round(performance.now() - from)} rename ${document.querySelectorAll('input.rename').length} folder at ${Math.round(document.querySelector('.folder')!.getBoundingClientRect().top)}`)).observe(document.body, { childList: true, subtree: true })
-  })
   await doubleClick('Trips')
-  await expect(ui.locator('.folder input.rename')).toBeFocused().catch(async (error) => { console.log('RENAMELOG', JSON.stringify(await ui.evaluate(() => (window as any).seen)), await ui.locator('.folder').boundingBox()); throw error })
+  await expect(ui.locator('.folder input.rename')).toBeFocused()
   expect(findFolder(await space(), folder)?.open, 'the second click of the double-click did not open it again').toBe(false)
 })
 
