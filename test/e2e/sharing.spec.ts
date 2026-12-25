@@ -431,6 +431,24 @@ test('a site doesn’t get a tab that hangs either when you had it in front befo
   expect(await slides.evaluate(() => document.title), 'the page goes on').toBe('Page slides')
 })
 
+test('stopping before a site has the tab leaves the tab’s page as it is', async () => {
+  await openTab('/slides')
+  const slides = await pageWithUrl('/slides')
+  await slides.evaluate(() => (document.title = 'Unsaved slides'))
+  const meeting = await openMeeting()
+  await present()
+  await expect(await picker()).toBeVisible()
+  const tab = await hang(slides)
+  await share('Unsaved slides')
+
+  await (await stopButton()).click()
+
+  await expect(await stopButton()).toHaveCount(0)
+  tab.goesOn()
+  expect(await answerTo(meeting)).toBe('AbortError')
+  expect(await slides.evaluate(() => document.title)).toBe('Unsaved slides')
+})
+
 test('stopping one of the two tabs a site is shown leaves the other, whose mark names every site that sees it', async () => {
   await openTab('/slides')
   await openTab('/notes')

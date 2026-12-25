@@ -96,7 +96,7 @@ export class Sharing implements ShareHost {
     const givesUpAt = Date.now() + STOPS_WITHIN_MS
     while (stillSeen() && Date.now() < givesUpAt) await sleep(STOP_CHECK_MS)
     // A page that hangs lets go of nothing and may still start: with a new page in the tab there is nothing to show it.
-    if (stillSeen() || shares.some(({ started }) => !started)) this.browser.sleepLive(id)
+    if (stillSeen() || shares.some(({ source, started }) => source && !started)) this.browser.sleepLive(id)
     this.end(shares)
   }
 
