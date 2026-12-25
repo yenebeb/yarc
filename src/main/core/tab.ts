@@ -6,8 +6,10 @@ import {
   type DownloadItem,
   type Event,
   type Input,
+  type NativeImage,
   type NavigationEntry,
   type PostBody,
+  type Rectangle,
   type Result,
   type Session,
   type WebContents
@@ -517,8 +519,7 @@ export class LiveTab {
     setTimeout(() => {
       const { width } = this.view.getBounds()
       if (wc.isDestroyed() || width <= 0) return
-      void wc
-        .capturePage({ x: 0, y: 0, width, height: 2 })
+      void this.capturePart({ x: 0, y: 0, width, height: 2 })
         .then((image) => {
           if (image.isEmpty() || wc.isDestroyed()) return
           const color = commonColor(image.toBitmap())
@@ -528,6 +529,13 @@ export class LiveTab {
         })
         .catch(() => {})
     }, PAINT_DELAY_MS)
+  }
+
+  // Chromium gives a page of which only a part was captured that part's size once it is in full screen.
+  async capturePart({ x, y, width, height }: Rectangle): Promise<NativeImage> {
+    const whole = await this.wc.capturePage()
+    const pixels = (length: number) => Math.round((length * whole.getSize().width) / this.view.getBounds().width)
+    return whole.crop({ x: pixels(x), y: pixels(y), width: pixels(width), height: pixels(height) })
   }
 
   startWithFavicon(favicon: string, url: string): void {

@@ -256,7 +256,7 @@ export class Canvases {
       height: Math.round(Math.min(rect.height, bounds.height - rect.y))
     }
     if (r.width < 4 || r.height < 4) return
-    const image = await wc.capturePage(r)
+    const image = await tab.capturePart(r)
     if (image.isEmpty()) return this.browser.toast('Couldn’t capture this page')
     const size = { width: r.width, height: r.height }
     if (to === 'copy' || to === 'save') return this.place(origin, image.toPNG(), to, size)

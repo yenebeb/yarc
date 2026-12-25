@@ -534,6 +534,16 @@ export async function selectInNewWindow(id: string): Promise<void> {
 /** Runs `code` in the main frame of the tab in front, from main, and gives its result. */
 export const inActiveTab = <T>(code: string): Promise<T> => app.evaluate((_electron, source) => (globalThis as any).arcBrowser.activeTab().wc.mainFrame.executeJavaScript(source), code)
 
+export const askForFullScreen = (selector: string) =>
+  app.evaluate((_electron, asked) => void (globalThis as any).arcBrowser.activeTab().wc.executeJavaScript(`void document.querySelector('${asked}').requestFullscreen()`, true), selector)
+
+/** Not compared with the screen: below a Mac's notch, a full-screen window is less high than that. */
+export async function fillsWindow(page: Page): Promise<boolean> {
+  const { inFullScreen, width, height } = await page.evaluate(() => ({ inFullScreen: !!document.fullscreenElement, width: innerWidth, height: innerHeight }))
+  const view = await app.evaluate(() => (globalThis as any).arcBrowser.cur.fullscreenTab?.view.getBounds())
+  return inFullScreen && width === view?.width && height === view?.height
+}
+
 export const overlayKind = (): Promise<string> => app.evaluate(() => (globalThis as any).arcBrowser.window.overlayMode.kind)
 export const closeOverlay = () => dispatch({ type: 'overlay', mode: { kind: 'none' } })
 
