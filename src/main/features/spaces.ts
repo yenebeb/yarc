@@ -202,11 +202,13 @@ export class Spaces {
       space.gallery = space.background === 'gallery' ? action.gallery ?? space.gallery : undefined
     }
     if (action.profileId && action.profileId !== space.profileId && this.browser.store.profile(action.profileId)) {
+      for (const canvas of spaceCanvases(space)) this.browser.canvases.moveFiles(canvas.id, space.profileId, action.profileId)
       for (const item of spaceItems(this.browser.state, space)) this.browser.dropLive(item.id)
       space.profileId = action.profileId
       space.splits = []
       this.browser.agent?.closeSpaceSession(space.id)
-      if (space.id === this.browser.space.id && space.activeItemId) return this.browser.activate(space.activeItemId)
+      if (space.id === this.browser.space.id && space.activeItemId) this.browser.activate(space.activeItemId)
+      this.browser.relayoutAll()
     } else if (!space.agentAccess && prevAccess) {
       this.browser.agent?.closeSpaceSession(space.id)
     } else if (prevAccess === 'act' && space.agentAccess === 'read') {
