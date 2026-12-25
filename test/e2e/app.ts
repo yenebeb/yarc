@@ -391,7 +391,7 @@ function keepOutputOf(launched: ElectronApplication): void {
   appProcess.on('exit', (code, signal) => keep(`[app exited: code ${code}, signal ${signal}]`))
 }
 
-/** What a failed test left on screen: the panel, the window's focus and the tabs, for a failure that happens once in hundreds of runs. */
+/** What a failed test left on screen: the panel, the window's focus, the tabs and the downloads, for a failure that happens once in hundreds of runs. */
 async function whereTheAppIs(): Promise<string> {
   const asked = app.evaluate(() => {
     const browser = (globalThis as any).arcBrowser
@@ -405,7 +405,8 @@ async function whereTheAppIs(): Promise<string> {
         windows: browser.wins.length,
         activeItemId: current?.activeItemId,
         today: current?.today.map(tab),
-        pinned: current?.pinned.map(tab)
+        pinned: current?.pinned.map(tab),
+        downloads: browser.downloads.all().map(({ filename, state, failure }: { filename: string; state: string; failure?: string }) => ({ filename, state, failure }))
       },
       null,
       2
@@ -539,7 +540,19 @@ export async function selectInNewWindow(id: string): Promise<void> {
 }
 
 /** Runs `code` in the main frame of the tab in front, from main, and gives its result. */
-export const inActiveTab = <T>(code: string): Promise<T> => app.evaluate((_electron, source) => (globalThis as any).arcBrowser.activeTab().wc.mainFrame.executeJavaScript(source), code)
+export const inActiveTab = <T>(code: string): Promise<T> =>
+  app.evaluate((_electron, source) => {
+    const { wc } = (globalThis as any).arcBrowser.activeTab()
+    return new Promise<T>((resolve, reject) => {
+      // Electron never answers for a page that made way for the next one meanwhile, and a poll would wait for that answer until its time is up.
+      const pageIsGone = () => resolve(undefined as T)
+      wc.once('did-navigate', pageIsGone)
+      wc.mainFrame
+        .executeJavaScript(source)
+        .then(resolve, reject)
+        .finally(() => wc.off('did-navigate', pageIsGone))
+    })
+  }, code)
 
 export const askForFullScreen = (selector: string) =>
   app.evaluate((_electron, asked) => void (globalThis as any).arcBrowser.activeTab().wc.executeJavaScript(`void document.querySelector('${asked}').requestFullscreen()`, true), selector)

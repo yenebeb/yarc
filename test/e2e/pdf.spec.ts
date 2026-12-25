@@ -19,12 +19,11 @@ const runInPdfViewer = <T>(code: string): Promise<T> =>
   )
 const TOOLBAR = `document.querySelector('pdf-viewer')?.shadowRoot?.querySelector('viewer-toolbar')?.shadowRoot`
 const percentInToolbar = () => runInPdfViewer<string>(`${TOOLBAR}.querySelector('#zoom-controls input').value`)
-/** Of what a scroll bar leaves free: a Mac without a trackpad always shows one. */
+/** With the room Chromium's viewer keeps free for a scroll bar, also where it then shows none. */
 const partOfTheWidth = () =>
   runInPdfViewer<number>(`{
     const { viewport } = document.querySelector('pdf-viewer')
-    const scrollBar = viewport.documentHasScrollbars().vertical ? viewport.scrollbarWidth : 0;
-    viewport.getPageScreenRect(0).width / (viewport.size.width - scrollBar)
+    ;(viewport.getPageScreenRect(0).width + viewport.scrollbarWidth) / viewport.size.width
   }`)
 
 async function pdfIsShown(): Promise<void> {

@@ -801,6 +801,8 @@ test('a new Gallery space keeps the same daily picture through tab and space cha
   await expect(picture).toHaveCount(1)
   const coast = (await picture.getAttribute('src'))!
   const tab = await openTab('/reading')
+  await expect(ui.getByRole('treeitem', { name: 'Page reading' })).toBeVisible()
+  await expect(ui.locator('.scene')).toHaveCount(1)
   await dispatch({ type: 'close', id: tab })
   await dispatch({ type: 'switchSpace', id: original })
   await expect(ui.locator('.sea')).toBeVisible()
