@@ -583,7 +583,19 @@ export async function selectInNewWindow(id: string): Promise<void> {
 }
 
 /** Runs `code` in the main frame of the tab in front, from main, and gives its result. */
-export const inActiveTab = <T>(code: string): Promise<T> => app.evaluate((_electron, source) => (globalThis as any).arcBrowser.activeTab().wc.mainFrame.executeJavaScript(source), code)
+export const inActiveTab = <T>(code: string): Promise<T> =>
+  app.evaluate((_electron, source) => {
+    const { wc } = (globalThis as any).arcBrowser.activeTab()
+    return new Promise<T>((resolve, reject) => {
+      // Electron never answers for a page that made way for the next one meanwhile, and a poll would wait for that answer until its time is up.
+      const pageIsGone = () => resolve(undefined as T)
+      wc.once('did-navigate', pageIsGone)
+      wc.mainFrame
+        .executeJavaScript(source)
+        .then(resolve, reject)
+        .finally(() => wc.off('did-navigate', pageIsGone))
+    })
+  }, code)
 
 export const askForFullScreen = (selector: string) =>
   app.evaluate((_electron, asked) => void (globalThis as any).arcBrowser.activeTab().wc.executeJavaScript(`void document.querySelector('${asked}').requestFullscreen()`, true), selector)
