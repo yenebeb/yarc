@@ -346,7 +346,11 @@ export class Browser implements TabHost {
     const saved = this.state.windows
     if (!saved.length) saved.push({ ...viewFromState(this.state, newId()), ...this.legacyBounds() })
     const lastFocused = saved[saved.length - 1]
-    if (!this.incognito) this.followTheSea()
+    if (!this.incognito) {
+      this.followTheSea()
+      // Before the windows open, or one opens on a canvas that is about to go.
+      this.canvases.discardTemporary()
+    }
     saved.forEach((view) => this.openWindow(view, view !== lastFocused))
     if (this.incognito) return
     setInterval(() => {
@@ -1521,6 +1525,7 @@ export class Browser implements TabHost {
     this.emitSoon()
     laidOut()
     for (const other of this.wins) if (other !== this.cur && this.waitsForPage(other)) this.inWin(other, () => this.layout())
+    this.canvases.showing((view) => this.wins.some((window) => window.open && window.main.isShown(view)))
     if (activeDebuggers.length === 0) {
       this.lastDebuggerVisibility = undefined
     } else {
@@ -1536,10 +1541,15 @@ export class Browser implements TabHost {
     }
   }
 
+  private shownAs(id: ID): { view: View; wc: WebContents } | undefined {
+    const canvas = this.canvases.opened(id)
+    return canvas ? { view: canvas.stage, wc: canvas.wc } : this.live.get(id)
+  }
+
   private waitsForPage(window: WindowSession): boolean {
     if (!window.open) return false
     return window.layout.views.some((pane) => {
-      const view = pane.elsewhere ? this.live.get(pane.id)?.view : undefined
+      const view = pane.elsewhere ? this.shownAs(pane.id)?.view : undefined
       return !!view && !this.wins.some((other) => other.open && other.main.isShown(view))
     })
   }
@@ -1673,7 +1683,6 @@ export class Browser implements TabHost {
     }
     const outOfSight = this.sharing?.views().filter((view) => !slots.some((slot) => slot.view === view) && !this.heldElsewhere(view))
     this.window.show(slots, outOfSight, slide)
-    this.canvases.showing((view) => this.wins.some((window) => window.open && window.main.isShown(view)))
   }
 
   private lend(window: WindowSession, view: View): void {
@@ -1688,13 +1697,12 @@ export class Browser implements TabHost {
       window.layout.sidePanel = undefined
       return this.emitSoon()
     }
-    const pane = window.layout.views.find((shown) => this.live.get(shown.id)?.view === view)
+    const pane = window.layout.views.find((shown) => this.shownAs(shown.id)?.view === view)
     if (!pane) return
     pane.elsewhere = true
-    const tab = this.live.get(pane.id)!
     // The mirror only sends a frame when the page paints again; a still page needs one now.
-    void tab.wc
-      .capturePage()
+    void this.shownAs(pane.id)!
+      .wc.capturePage()
       .then((image) => {
         if (window.open && !image.isEmpty()) window.main.ui.send(IPC.still, { id: pane.id, image: stillOf(image) })
       })
@@ -1707,15 +1715,15 @@ export class Browser implements TabHost {
     for (const window of this.wins) {
       if (!window.open) continue
       for (const pane of window.layout.views) {
-        const tab = pane.elsewhere ? this.live.get(pane.id) : undefined
-        if (tab && !tab.destroyed) pages.add(tab.wc)
+        const page = pane.elsewhere ? this.shownAs(pane.id) : undefined
+        if (page && !page.wc.isDestroyed()) pages.add(page.wc)
       }
     }
     this.mirror.watch(pages)
   }
 
   private sendStill(wc: WebContents, image: string): void {
-    const id = this.itemIdFor(wc)
+    const id = this.itemIdFor(wc) ?? this.canvases.pageOf(wc)?.id
     if (!id) return
     for (const window of this.wins) {
       if (window.open && window.layout.views.some((pane) => pane.id === id && pane.elsewhere)) window.main.ui.send(IPC.still, { id, image })

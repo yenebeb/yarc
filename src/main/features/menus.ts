@@ -421,11 +421,10 @@ export function buildCanvasMenu(browser: Browser, id: string): Menu | undefined 
     {
       label: 'Delete Canvas…',
       click: async () => {
-        const window = browser.cur
         const yes = await browser.ask({ message: `Delete the canvas “${hit.canvas.name}”?`, detail: 'Its files stay in the profile’s trash folder for 30 days.', button: 'Delete' })
         if (!yes) return
         browser.canvases.delete(id)
-        browser.resumeIn(window, () => browser.layout())
+        browser.relayoutAll()
         browser.changed()
       }
     }
