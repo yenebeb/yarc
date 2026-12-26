@@ -769,6 +769,10 @@ are what catch them.
      start of the wait is kept in `state.json` (`waitingUpdate`), so a restart that didn't install
      doesn't reset it. While an update is ready, no newer release is downloaded, so a newer one
      never causes a second notice; it arrives with the next check after the restart.
+     *Restart to Update* runs the installer without `/S`: with it nothing showed for the whole install,
+     and a failed one said nothing. Its window is drawn as a YARC card (`build/installer-window.nsh`) and
+     stays until the new version's own window shows: that first start took 20 s once, with Windows scanning the files.
+     An install on quit stays silent and doesn't reopen YARC.
      After the install, the first check empties electron-updater's `pending` folder
      (`src/main/update/installed-download.ts`). `installer.exe` and `current.blockmap` next to it stay: the
      next update downloads only what differs from them.
