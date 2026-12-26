@@ -70,7 +70,7 @@
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 
   ${ifNot} ${Silent}
-    !insertmacro openYarcBehindCard
+    !insertmacro openYarcBehindVoyage
   ${endIf}
 !macroend
 

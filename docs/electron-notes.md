@@ -770,8 +770,9 @@ are what catch them.
      doesn't reset it. While an update is ready, no newer release is downloaded, so a newer one
      never causes a second notice; it arrives with the next check after the restart.
      *Restart to Update* runs the installer without `/S`: with it nothing showed for the whole install,
-     and a failed one said nothing. Its window is drawn as a YARC card (`build/installer-window.nsh`) and
-     stays until the new version's own window shows: that first start took 20 s once, with Windows scanning the files.
+     and a failed one said nothing. `build/installer-window.nsh` turns its window into YARC's ship sailing
+     in from the horizon, and keeps it until the new version's own window shows: that first start took 20 s once, with Windows
+     scanning the files. A second copy of the installer does the drawing, since an NSIS script can't draw during a long step.
      An install on quit stays silent and doesn't reopen YARC.
      After the install, the first check empties electron-updater's `pending` folder
      (`src/main/update/installed-download.ts`). `installer.exe` and `current.blockmap` next to it stay: the
