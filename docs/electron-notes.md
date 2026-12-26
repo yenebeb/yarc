@@ -1242,8 +1242,10 @@ site then reads the tab's title from the track's label; `name` is what it reads 
   draws. It has to be the whole page: a page of which one pixel was captured is one pixel large in full screen
   for as long as the site sees it. Then the tab stays in the window for half a minute, for a site that starts late;
   not for as long as the site hasn't started, because one that stops at once or reloads never does. Fixed in
-  Chromium 160 (`af45de43c371`), which Electron 46 has: `getsDrawn` and `inWindow` in `features/sharing.ts`
-  can go then.
+  Chromium 160 (`af45de43c371`), which Electron 46 has: `capturePage` in `isReadyToShow` and `inWindow` in
+  `features/sharing.ts` can go then.
+- `capturePage` also answers for a page that hangs, with its last picture, when the page was drawn before (macOS and
+  Linux). So YARC also asks the page itself something before a site gets it (`pageAnswers`).
 - There is no way to end a capture either. YARC stops the page's own tracks through DevTools' protocol,
   in every frame (`core/tab-captures.ts`): `MediaStreamTrack` has a prototype per frame, and another
   site's frame has a DevTools session of its own (`Target.setAutoAttach`). `Runtime.queryObjects` finds
