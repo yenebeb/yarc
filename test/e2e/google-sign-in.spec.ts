@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { app, base, dispatch, openTab, pageWithUrl, useApp } from './app'
+import { answerLeavingWith, app, base, dispatch, openTab, pageWithUrl, useApp } from './app'
 
 useApp()
 
@@ -81,6 +81,7 @@ test('cancelling a navigation leaves the sign-in page’s identity unchanged', a
     return navigator.userAgent
   })
   expect(before).toContain(' YARC ')
+  await answerLeavingWith('Stay')
   // Chromium only honors a page's request to stay after a user gesture.
   await page.getByRole('heading').click()
   await app.evaluate((_electron, url) => {
