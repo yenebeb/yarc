@@ -618,7 +618,6 @@ export const answerOpenDialogWith = (path: string) =>
     dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog
   }, path)
 
-/** The card YARC asks a question with, over the window. */
 /** What it was asked is in `askedBeforeLeaving`. */
 export const answerLeavingWith = (answer: 'Leave' | 'Stay') =>
   app.evaluate(({ dialog }, button) => {
@@ -630,6 +629,7 @@ export const answerLeavingWith = (answer: 'Leave' | 'Stay') =>
     }) as typeof dialog.showMessageBoxSync
   }, answer)
 
+/** The card YARC asks a question with, over the window. */
 export const question = async () => (await pageWithUrl('question.html')).getByRole('alertdialog')
 
 /** Presses the button of this name on the question YARC is asking, and waits until the card is gone. */
