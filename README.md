@@ -94,7 +94,7 @@ Download from the **[Releases page](https://github.com/yenebeb/yarc/releases/lat
 | Windows 10 / 11 | `YARC-Setup-<version>-x64.exe` (`-arm64.exe` on ARM) |
 | Linux | `YARC-<version>-x86_64.AppImage`, or `YARC-<version>-amd64.deb` for Debian and Ubuntu |
 
-YARC isn't signed by Apple or Microsoft yet, so the first launch needs one extra click:
+YARC isn't signed by Apple or Microsoft yet ([code signing policy](#code-signing-policy)), so the first launch needs one extra click:
 
 - **macOS:** drag YARC to Applications and open it once. Then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 - **macOS, with Homebrew:** `brew install --cask yenebeb/yarc/yarc` installs the same app; the first launch still needs **Open Anyway**.
@@ -329,6 +329,18 @@ One person, in their spare time. YARC is independent and not affiliated with The
 | Error log | `logs\main.log` | `~/Library/Logs/YARC/main.log` |
 
 </details>
+
+## Code signing policy
+
+YARC has applied to SignPath Foundation for a certificate to sign its Windows installers. Until that is granted, they are unsigned.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- **What is signed:** the Windows installers of a release (`YARC-Setup-<version>-x64.exe` and `-arm64.exe`), and only as [the release workflow](.github/workflows/release.yml) built them from this repository on GitHub's own runners. Nothing built anywhere else is signed.
+- **Committers and reviewers:** [@yenebeb](https://github.com/yenebeb). `main` changes only through pull requests, and a contributor's change merges only after a maintainer has reviewed and signed off that exact commit ([docs/security-review.md](docs/security-review.md)).
+- **Approvers:** [@yenebeb](https://github.com/yenebeb) approves each release before it is signed.
+- **Privacy:** YARC collects nothing and has no servers. By itself it only goes online to check GitHub for updates and to download its ad-blocking lists; everything else happens when you ask for it. The whole [privacy policy](https://yenebeb.github.io/yarc/privacy.html).
+- **Something wrong with a signed file?** Report it as [SECURITY.md](SECURITY.md) says.
 
 ## License
 
