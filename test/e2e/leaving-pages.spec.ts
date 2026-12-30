@@ -21,16 +21,16 @@ async function openPageWithUnsavedChanges(): Promise<Page> {
   return page
 }
 
-const waysToLeave: { way: string; leave: () => Promise<unknown>; arrivesAt: string }[] = [
+const waysToLeave: { way: string; leave: () => Promise<unknown>; arrivesAt: string; shows?: string }[] = [
   { way: 'reloading', leave: () => dispatch({ type: 'reload' }), arrivesAt: '/writing' },
   { way: 'going back', leave: () => dispatch({ type: 'back' }), arrivesAt: '/before' },
   { way: 'opening another address', leave: () => dispatch({ type: 'open', url: `${base}/typed`, where: 'current' }), arrivesAt: '/typed' },
   { way: 'clicking a link', leave: clickInPage('a'), arrivesAt: '/linked' },
   // Only answers with this PDF when it gets the form.
-  { way: 'sending a form', leave: clickInPage('form button'), arrivesAt: '/made-for-you' }
+  { way: 'sending a form', leave: clickInPage('form button'), arrivesAt: '/made-for-you', shows: 'application/pdf' }
 ]
 
-for (const { way, leave, arrivesAt } of waysToLeave) {
+for (const { way, leave, arrivesAt, shows = 'text/html' } of waysToLeave) {
   test(`${way} asks first when a page has unsaved changes: Stay keeps them, Leave goes on`, async () => {
     await openPageWithUnsavedChanges()
     const hitsBefore = hits.length
@@ -47,8 +47,45 @@ for (const { way, leave, arrivesAt } of waysToLeave) {
     }).toPass()
     await answerQuestion('Leave')
     await inPage(`location.pathname + (document.querySelector('form') ? ' still there' : '')`).toBe(arrivesAt)
+    await inPage('document.contentType').toBe(shows)
   })
 }
+
+test('a site that works offline also asks before its page with unsaved changes is left', async () => {
+  const page = await openPageWithUnsavedChanges()
+  await page.evaluate(async () => {
+    const answersThisPage = new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve))
+    await navigator.serviceWorker.register('/works-offline.js')
+    await answersThisPage
+  })
+
+  await dispatch({ type: 'reload' })
+  await answerQuestion('Stay')
+  await inPage(`document.querySelector('textarea')?.value`).toBe('not saved yet')
+
+  await expect(async () => {
+    await dispatch({ type: 'reload' })
+    await expect(await question()).toBeVisible({ timeout: 500 })
+  }).toPass()
+  await answerQuestion('Leave')
+  await inPage(`document.querySelector('textarea')?.value`).toBe('')
+  await dispatch({ type: 'reload' })
+  await inPage('document.title').toBe('From the worker')
+})
+
+test('a page reached by leaving another asks about its own unsaved changes right away', async () => {
+  await openPageWithUnsavedChanges()
+  await dispatch({ type: 'open', url: `${base}/writing?second`, where: 'current' })
+  await answerQuestion('Leave')
+  const second = await pageWithUrl('/writing?second')
+  await second.evaluate(() => addEventListener('beforeunload', (event) => event.preventDefault()))
+  await second.getByLabel('Note').click()
+  await pressInActiveTab('A', [])
+
+  await dispatch({ type: 'reload' })
+
+  await expect(await question()).toContainText('Leave 127.0.0.1?')
+})
 
 test('leaving a page with unsaved changes also asks with ad blocking off', async () => {
   await dispatch({ type: 'settings', patch: { adblock: false } })

@@ -1002,13 +1002,17 @@ export class Browser implements TabHost {
 
   private smallWindowQuestions = new WeakMap<BrowserWindow, QuestionView>()
 
+  asksOver(win: BrowserWindow): boolean {
+    return !!this.smallWindowQuestions.get(win)?.waiting
+  }
+
   /** In the window that shows the page: a main one, a Little Window or a popup. */
   private askOver(page: WebContents | null, question: Question): Promise<boolean> {
     const win = page && BrowserWindow.fromWebContents(page)
     if (!win) return Promise.resolve(false)
     const window = this.wins.find((candidate) => candidate.main.win === win)
     if (window) return new Promise((resolve) => this.inWin(window, () => resolve(this.ask(question))))
-    const questions = this.smallWindowQuestions.get(win) ?? new QuestionView(win, { waitingChanged: () => {}, failed: () => {} })
+    const questions = this.smallWindowQuestions.get(win) ?? new QuestionView(win, { waitingChanged: () => this.syncPrompts(), failed: () => {} })
     this.smallWindowQuestions.set(win, questions)
     return questions.ask({ ...question, theme: themeForSpace(this.space, this.seaIsDark()) })
   }
