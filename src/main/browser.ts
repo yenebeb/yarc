@@ -50,6 +50,7 @@ import { galleryDay } from '../shared/gallery'
 import { appearanceOf, INCOGNITO_HOUR, seaNow, STILL_HOUR, themeForSpace, type SpaceTheme } from '../shared/sea'
 import type { ImportSummary } from '../shared/onboarding'
 import { AdBlock } from './net/adblock'
+import { Requests } from './net/requests'
 import { AiHints } from './features/ai-hints'
 import { BEND_SCREENS, Bends } from './features/bends'
 import { Canvases } from './features/canvas'
@@ -156,6 +157,7 @@ export class Browser implements TabHost {
   readonly profiles: Profiles
   readonly extensions: Extensions
   readonly adblock: AdBlock
+  readonly requests: Requests
   readonly aiHints: AiHints
   readonly updater: Updater
   /** History sync; only the main controller has it, so incognito windows never sync. */
@@ -240,6 +242,7 @@ export class Browser implements TabHost {
       this.favicons = undefined
       this.store = new Store(undefined, incognitoState(main.state.settings))
       this.adblock = main.adblock
+      this.requests = main.requests
       this.aiHints = main.aiHints
       this.updater = main.updater
       this.historySync = undefined
@@ -254,6 +257,7 @@ export class Browser implements TabHost {
     // engine.bin was built from Ghostery's stale copies of the lists.
     void rm(join(userData, 'adblock', 'engine.bin'), { force: true })
     this.adblock = new AdBlock(join(userData, 'adblock', 'lists.bin'), () => this.emitSlowly())
+    this.requests = new Requests(this.adblock)
     this.aiHints = new AiHints(join(userData, 'ai-hints', 'sites.txt'), () => this.emitAll())
     this.updater = new Updater(this)
     this.historySync = new HistorySync({
@@ -670,6 +674,7 @@ export class Browser implements TabHost {
     for (const little of this.openLittles()) little.discard()
     for (const runtime of this.profiles.all()) {
       this.adblock.detach(runtime.session)
+      this.requests.detach(runtime.session)
       void runtime.session.clearData()
     }
     this.profiles.closeAll()
@@ -712,6 +717,7 @@ export class Browser implements TabHost {
     this.downloads.watch(runtime)
     onShareRequest(runtime.session, (request, reply) => this.askWhatToShare(request, reply, runtime.id))
     this.adblock.attach(runtime.session)
+    this.requests.attach(runtime.session)
     askToLeaveWith(runtime.session, (page) => this.askOver(page, leavingPage(hostOf(page.getURL()))))
     if (!this.incognito) void this.extensions.setup(runtime)
   }
