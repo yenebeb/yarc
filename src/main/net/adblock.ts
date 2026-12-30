@@ -8,6 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { Settings } from '../../shared/types'
 import { PAGE_IPC } from '../../shared/ipc'
 import { hostOf } from '../../shared/url'
+import { mayLeaveFor } from '../core/leave-page'
 import { handlePage, onPage } from '../core/page-ipc'
 import { perf } from '../core/perf'
 import { netRulesFor } from './declarative-net-request'
@@ -20,7 +21,7 @@ const LONGEST_WAIT_FOR_SAVED_LISTS = 1000
 const FRAME_TYPES = ['mainFrame', 'subFrame'] as const
 
 interface SessionHooks {
-  before: boolean
+  before: 'frames' | 'all' | undefined
   headers: 'none' | 'frames' | 'all'
   preloads: string[]
 }
@@ -98,7 +99,7 @@ export class AdBlock {
   attach(session: Session): void {
     if (this.sessions.has(session)) return
     const state: SessionHooks = {
-      before: false,
+      before: undefined,
       headers: 'none',
       preloads: [
         session.registerPreloadScript({ type: 'frame', filePath: PRELOAD }),
@@ -129,24 +130,23 @@ export class AdBlock {
 
   private refreshSession(session: Session, state: SessionHooks): void {
     const rules = netRulesFor(session)?.ruleState
-    const wantBefore = this.enabled || !!rules?.hasRules
+    // Frames always: leaving a page may have to wait for an answer.
+    const wantBefore = this.enabled || rules?.hasRules ? 'all' : 'frames'
     // Ghostery's onHeadersReceived only adds CSP directives on frames.
     const wantHeaders: SessionHooks['headers'] = rules?.hasResponseHeaders ? 'all' : this.enabled ? 'frames' : 'none'
 
     if (wantBefore !== state.before) {
       state.before = wantBefore
-      if (!wantBefore) {
-        session.webRequest.onBeforeRequest(null)
-      } else {
-        // Electron keeps one listener per event: extensions' declarativeNetRequest rules go through this one too.
-        session.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, async (details, callback) => {
-          await this.waitForSavedLists
-          const byExtension = netRulesFor(session)?.beforeRequest(details)
-          if (byExtension) return callback(byExtension)
-          if (!this.engine || !this.activeForRequest(details)) return callback({})
-          this.engine.onBeforeRequest(details, callback)
-        })
-      }
+      const filter = wantBefore === 'frames' ? { urls: ['<all_urls>'], types: [...FRAME_TYPES] } : { urls: ['<all_urls>'] }
+      // Electron keeps one listener per event: extensions' declarativeNetRequest rules go through this one too.
+      session.webRequest.onBeforeRequest(filter, async (details, callback) => {
+        if (!(await mayLeaveFor(details))) return callback({ cancel: true })
+        await this.waitForSavedLists
+        const byExtension = netRulesFor(session)?.beforeRequest(details)
+        if (byExtension) return callback(byExtension)
+        if (!this.engine || !this.activeForRequest(details)) return callback({})
+        this.engine.onBeforeRequest(details, callback)
+      })
     }
 
     if (wantHeaders !== state.headers) {

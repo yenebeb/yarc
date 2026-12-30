@@ -618,17 +618,6 @@ export const answerOpenDialogWith = (path: string) =>
     dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog
   }, path)
 
-/** What it was asked is in `askedBeforeLeaving`. */
-export const answerLeavingWith = (answer: 'Leave' | 'Stay') =>
-  app.evaluate(({ dialog }, button) => {
-    const asked: string[] = []
-    ;(globalThis as any).askedBeforeLeaving = asked
-    dialog.showMessageBoxSync = ((_window: unknown, { message, buttons }: Electron.MessageBoxSyncOptions) => {
-      asked.push(message)
-      return buttons!.indexOf(button)
-    }) as typeof dialog.showMessageBoxSync
-  }, answer)
-
 /** The card YARC asks a question with, over the window. */
 export const question = async () => (await pageWithUrl('question.html')).getByRole('alertdialog')
 

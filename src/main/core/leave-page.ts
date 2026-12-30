@@ -1,36 +1,59 @@
-import { BrowserWindow, dialog, type WebContents } from 'electron'
-import { hostOf } from '../../shared/url'
+// Chromium wants to know at once whether a page may be left. It is told yes, and the first request for the next page waits for the real answer.
+import type { BrowserWindow, OnBeforeRequestListenerDetails, Session, WebContents } from 'electron'
 
-/** Time to close a page that keeps trying to leave: each question holds up the whole app. */
+/** Time to close a page that keeps trying to leave. */
 const QUIET_AFTER_ANSWER_MS = 2000
 
-export function askBeforeLeaving(wc: WebContents): void {
+type AskToLeave = (page: WebContents) => Promise<boolean>
+
+const askersBySession = new WeakMap<Session, AskToLeave>()
+const questionsToAsk = new WeakMap<WebContents, () => Promise<boolean>>()
+
+export function askToLeaveWith(session: Session, ask: AskToLeave): void {
+  askersBySession.set(session, ask)
+}
+
+export function letPageAskToStay(page: WebContents, popup?: BrowserWindow): void {
+  let asking = false
   let answeredAt = -Infinity
   let leaves = false
-  wc.on('will-prevent-unload', (event) => {
-    const window = BrowserWindow.fromWebContents(wc)
-    if (!window?.isVisible()) return
-    if (performance.now() - answeredAt > QUIET_AFTER_ANSWER_MS) {
-      leaves = choosesToLeave(window, hostOf(wc.getURL()))
-      answeredAt = performance.now()
-    }
-    // Electron's way to say the page may be left.
-    if (leaves) event.preventDefault()
+  let windowIsClosing = false
+
+  const ask = async (): Promise<boolean> => {
+    asking = true
+    leaves = (await askersBySession.get(page.session)?.(page)) ?? false
+    asking = false
+    answeredAt = performance.now()
+    return leaves
+  }
+
+  popup?.on('close', () => (windowIsClosing = true))
+  // Also after a navigation that never asked for anything: a link that opened in another tab instead.
+  page.on('did-stop-loading', () => questionsToAsk.delete(page))
+  page.on('will-prevent-unload', (event) => {
+    const closesWindow = windowIsClosing
+    windowIsClosing = false
+    const answeredJustNow = performance.now() - answeredAt < QUIET_AFTER_ANSWER_MS
+    if (asking || (answeredJustNow && !leaves)) return
+    if (!answeredJustNow && closesWindow) return void ask().then((yes) => yes && popup?.destroy())
+    const userAgent = page.getUserAgent()
+    if (!answeredJustNow) questionsToAsk.set(page, async () => (await ask()) || stay(page, userAgent))
+    event.preventDefault()
   })
 }
 
-// Chromium waits for the answer, and doesn't say where a clicked link or a sent form was going, so it can't be asked later.
-function choosesToLeave(window: BrowserWindow, site: string): boolean {
-  const LEAVE = 0
-  const STAY = 1
-  const answer = dialog.showMessageBoxSync(window, {
-    type: 'warning',
-    message: site ? `Leave ${site}?` : 'Leave this page?',
-    detail: 'Changes you made may not be saved.',
-    buttons: ['Leave', 'Stay'],
-    defaultId: STAY,
-    cancelId: STAY,
-    noLink: true
-  })
-  return answer === LEAVE
+export async function mayLeaveFor({ webContents: page, resourceType }: OnBeforeRequestListenerDetails): Promise<boolean> {
+  const ask = page && /^(main|sub)Frame$/.test(resourceType) && questionsToAsk.get(page)
+  if (!ask) return true
+  questionsToAsk.delete(page)
+  return ask()
+}
+
+function stay(page: WebContents, userAgent: string): false {
+  if (page.isDestroyed()) return false
+  // Refusing only the request would put an error page over this one.
+  page.stop()
+  // The next page's was set when the navigation started.
+  if (page.getUserAgent() !== userAgent) page.setUserAgent(userAgent)
+  return false
 }
