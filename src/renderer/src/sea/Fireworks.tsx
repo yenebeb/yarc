@@ -9,7 +9,8 @@ export function Fireworks({ horizon, onWater = false }: { horizon: number; onWat
   useEffect(() => {
     const canvas = ref.current
     const context = canvas?.getContext('2d')
-    if (!canvas || !context || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!canvas || !context) return
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
     const tokens = getComputedStyle(canvas)
     const colors = new Map<string, string>()
     const color = (hue: string) => colors.get(hue) ?? colors.set(hue, tokens.getPropertyValue(hue)).get(hue)!
@@ -25,7 +26,7 @@ export function Fireworks({ horizon, onWater = false }: { horizon: number; onWat
       // Setting its size also clears a canvas.
       canvas.width = width * devicePixelRatio
       canvas.height = height * devicePixelRatio
-      if (second > lastSecond(rocket)) {
+      if (reducedMotion.matches || second > lastSecond(rocket)) {
         wait = setTimeout(draw, TURN_MS - (now % TURN_MS))
         return
       }

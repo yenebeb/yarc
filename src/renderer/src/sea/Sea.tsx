@@ -117,7 +117,7 @@ export function Sea({ view, fireworks, moving, water, sky, sidebar = 0 }: SeaPro
           </svg>
         )
       })}
-      {fireworks && moving && <div className="sea-sky"><Fireworks horizon={HORIZON / 100} onWater /></div>}
+      {fireworks && moving && <div className="sea-fireworks"><Fireworks horizon={HORIZON / 100} onWater /></div>}
       {source && (
         <div className="sea-reflection">
           <div className="sea-glow" style={{ left: percent(source.centerX) }}>
