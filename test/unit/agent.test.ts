@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { ALL_SPACES, agentConnectFormat, agentConnectSnippet, agentTabs, approvalNeeded, axLines, axNoticeSecretCandidates, axSecretCandidates, axWaitSecretCandidates, hasSecretIdentifier, isSecretAttributes, nodeHasSecretAttributes, siteOf, findInPage, historyReadable, matchesRoleAndText, nodeHasUnexpandedChildren, nodeNeedsDeepSecretCheck, readableArchive, rowLimit, noteBlocks, pageNotices, pageText, pageTree, readableItem, secretRefsFrom, untrusted, type AxNode } from '../../src/shared/agent.ts'
+import { ALL_SPACES, agentConnectFormat, agentConnectSnippet, agentTabs, approvalNeeded, axLines, siteAddress, axNoticeSecretCandidates, axSecretCandidates, axWaitSecretCandidates, hasSecretIdentifier, isSecretAttributes, nodeHasSecretAttributes, siteOf, findInPage, historyReadable, matchesRoleAndText, nodeHasUnexpandedChildren, nodeNeedsDeepSecretCheck, readableArchive, rowLimit, noteBlocks, pageNotices, pageText, pageTree, readableItem, secretRefsFrom, untrusted, type AxNode } from '../../src/shared/agent.ts'
 import { LIVE_SECRET_PREAMBLE, SECRET_DESCENDANT_SELECTOR } from '../../src/shared/agent-secrets.ts'
 import { isSupportedProtocolVersion, negotiatedProtocolVersion, PROTOCOL_VERSIONS, readOrCreateToken, refusal } from '../../src/main/net/agent-server.ts'
 import type { PersistedState, Space } from '../../src/shared/types.ts'
@@ -466,4 +466,11 @@ test('a frame the page marks as presentation, as a payment field’s often is, i
     { nodeId: '2:1', parentId: '2', role: { value: 'textbox' }, name: { value: 'Coupon' }, backendDOMNodeId: 2147483655 }
   ]
   assert.equal(pageTree(page, 10_000, new Set()), '- frame "Pay"\n  - textbox "Coupon" [ref=2147483655]')
+})
+
+test('a document made from a blob goes by the site that made it, and one with no site of its own by none', () => {
+  assert.equal(siteAddress('blob:https://embed.example/3f1c'), 'https://embed.example/3f1c')
+  assert.equal(siteAddress('https://embed.example/form'), 'https://embed.example/form')
+  assert.equal(siteAddress('about:srcdoc'), undefined)
+  assert.equal(siteAddress('blob:null/3f1c'), undefined)
 })

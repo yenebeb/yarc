@@ -60,9 +60,9 @@ It can't close pinned tabs, run JavaScript, change settings, or see favorites (t
 A page's frames are read with it: what an `<iframe>` shows comes under a `frame` line in `read_page`'s tree, in its text, and in `find` and `wait_for`, whether the frame is of the page's own site or another one (a form, a payment field, a comment box that a page embeds). Their refs work in `click`, `drag`, `type` and `inspect` like any other, and `press_key` goes to whatever has the focus, in a frame too. A ref in a frame of another site is a longer number: it carries which frame it is in.
 
 - A frame the page hides (`display:none`, `aria-hidden`) is left out, like any hidden element, and so are frames past the first 30 of a page.
-- What a frame says is fenced like the rest of the page, and its password, payment and secret-named fields are redacted and asked about in the same way. The question before typing into one names the frame's own site, since that is where the keystrokes go, and *Allow on* that site doesn't cover the page around it. (A frame of the same site as the document around it, such as another subdomain, goes by that document's address: Chromium keeps the two in one process.)
+- What a frame says is fenced like the rest of the page, and its password, payment and secret-named fields are redacted and asked about in the same way. The question before typing into one names the frame's own site, since that is where the keystrokes go, and *Allow on* that site doesn't cover the page around it. (A frame of the same site as the document around it, such as another subdomain, goes by that document's address: Chromium keeps the two in one process. A frame showing a blob goes by the site that made the blob.)
 - The requests of a frame are held and asked about like the page's own (below), and a frame that appears later is held from its first request.
-- `inspect` gives no selectors for an element in a frame, and its ancestors end at the frame's own document: a Bend changes only the page itself, never a frame in it.
+- `inspect` gives no selectors for an element in a frame, and its ancestors end at the frame's own document: a Bend's styles, zaps and script reach only the page itself, never a frame in it (a wash over the page still tints what its frames show).
 
 ## When it asks first
 

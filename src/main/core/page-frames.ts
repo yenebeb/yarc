@@ -1,6 +1,6 @@
 // A page's frames, for what YARC asks through the DevTools protocol: a frame of another site runs in a process of its own and answers only on a session of its own.
 import type { WebContents } from 'electron'
-import { FRAME_ROLES, isWebUrl, type AxNode } from '../../shared/agent'
+import { FRAME_ROLES, siteAddress, type AxNode } from '../../shared/agent'
 
 export type Send = (method: string, params?: object) => ReturnType<Electron.Debugger['sendCommand']>
 
@@ -156,8 +156,8 @@ export async function nodeAt(wc: WebContents, ref: number): Promise<PageNode> {
   return { ref, backendNodeId: ref % REF_SPAN, send: sendTo(wc, frame), frame }
 }
 
-/** The address of the document a node is in, to the nearest frame with a process of its own; one without an address (a srcdoc, a blob) has its parent's. */
-export const documentUrl = (wc: WebContents, frame?: FrameSession): string => (!frame ? wc.getURL() : isWebUrl(frame.url) ? frame.url : documentUrl(wc, frame.parent))
+/** The address of the document a node is in, to the nearest frame with a process of its own; one with no site of its own (a srcdoc) has its parent's. */
+export const documentUrl = (wc: WebContents, frame?: FrameSession): string => (frame ? (siteAddress(frame.url) ?? documentUrl(wc, frame.parent)) : wc.getURL())
 
 interface FrameBox {
   content: number[]

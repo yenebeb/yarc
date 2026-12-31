@@ -400,6 +400,12 @@ export const rowLimit = (asked: unknown): number => Math.max(1, Math.min(Math.fl
 
 export const isWebUrl = (url: string): boolean => /^https?:\/\//i.test(url)
 
+/** The web address a document's site goes by, a blob's being that of the site that made it; undefined for one with no site of its own (a srcdoc, about:blank, a data: URL). */
+export function siteAddress(url: string): string | undefined {
+  const address = url.replace(/^blob:/i, '')
+  return isWebUrl(address) ? address : undefined
+}
+
 /** Keys an app may press: moving and submitting, never a shortcut that could reach YARC or the system. */
 export const AGENT_KEYS: Record<string, { code: string; keyCode: number; text?: string }> = {
   Enter: { code: 'Enter', keyCode: 13, text: '\r' },
