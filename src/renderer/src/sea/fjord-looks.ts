@@ -1,53 +1,73 @@
 export type Paint = Record<string, string | number>
 export const LOOKS: Record<'dawn' | 'day' | 'sunset' | 'dusk' | 'night' | 'lights' | 'golden' | 'blueHour', Paint> = {
   dawn: {
-    sky0: '#7683b8', sky1: '#a8a2cb', sky2: '#e3c0cb', sky3: '#fae0cc', haze: '#f3d6d0', cloud: '#f4d3d0', cloudS: 0.34, stars: 0, dark: 0,
-    glowC: '#ffe3bd', glowS: 0.8, sunC: '#fff3d3', glint: '#ffeedd', glintS: 0, far: '#cbb7d0', spur0: '#bfabc6', spur1: '#9790bd', rock0: '#8f8cb8', rock1: '#5a5c90', wall0: '#8f8cb8', wall1: '#7072a3',
-    snow0: '#f2dbdd', snow1: '#bcb5d6', fall: 0.6, grass: '#6d7099', shore: '#474b78', tree: '#3b3f6b', water1: '#a3a0c8', deep: '#4a5188', rip0: '#fdeee6',
-    cabin: '#a45a68', ochre: '#b98d78', trim: '#ead7dc', roof: '#454670', pane: '#54557f', window: '#ffd27a', lit: 0.5, lampS: 0, deck: '#b39298', lip: '#dcbcb9',
-    side: '#4c4e7c', plank: '#866a80', post: '#393d69', postHi: '#626591', beak: '#d99a5a', hull0: '#a0707f', hull1: '#65507a',
-    ship0: '#7f5a70', ship1: '#544568', band: '#7a62b4', gilt: '#e6c59f', sail: '#f5e0dc', mark: '#7459b4', mast: '#444370'
+    dim0: '#bca0ca', dim1: '#8983bf', paleSnow0: '#edcbd0', paleSnow1: '#919ad0', ice0: '#ecc6d1', ice1: '#a7a3d5', mistS: 0.7, grass0: '#5a5c86',
+    grass1: '#3b3a6c', turf0: '#77708c', turf1: '#4f4a7a', ochre0: '#c98a66', ochre1: '#965f62', cobble0: '#9a86b0', cobble1: '#544a80', white1: '#b5a0c6',
+    pane: '#4a4580', wood0: '#a5808f', wood1: '#54436c', depthS: 0.85, ship0: '#7f4e63', ship1: '#3f2a56', band: '#7654c4', gilt: '#f9cf96', sail0: '#ffe6e0',
+    sail1: '#c7a3c6', mark0: '#6d4cc0', mark1: '#553a9c', mast: '#2a2350', sky0: '#34509a', sky1: '#8a8fcd', sky2: '#efafc0', sky3: '#ffdcb8', far0: '#d9b4cf',
+    far1: '#a99bcf', mid0: '#a08cc4', mid1: '#6a6cae', wall0: '#6570a8', wall1: '#3b4684', shore0: '#272551', shore1: '#3d3a70', snow0: '#ffd9d2',
+    snow1: '#a3aede', tree0: '#1e1d48', tree1: '#45427c', forest: '#34306a', haze: '#f8cfd0', water1: '#8f93c8', deep: '#1f2052', rip0: '#fff0e0',
+    rip1: '#2a2a60', glint: '#ffe6d0', cloud: '#e8b6cb', cloudLit: '#ffd3c6', cabin: '#a4435a', cabinSh: '#7f3350', trim: '#f6e3e4',
+    roof: '#2b2650', window: '#ffce62', deck: '#b08a93', lip: '#e4bdb7', side: '#35305f', plank: '#7a5b74', post: '#241f4c', postHi: '#4a437c',
+    boatIn: '#c58f8f', hull0: '#a4687a', hull1: '#553a5f', beak: '#e5983f', glowC: '#ffd9a0',
+    sunC: '#fff0c0', glass: '#c9b6c9', hazeS: 0.6, cloudS: 0.85, lit: 0.8, stars: 0.3, smoke: 0.5, glowS: 0.85, fall: 0.85, lampS: 0, glintS: 0, dark: 0
   },
   day: {
-    sky0: '#7fb0d6', sky1: '#9fc8e0', sky2: '#c9e1e6', sky3: '#f3eeda', haze: '#ebecec', cloud: '#ffffff', cloudS: 0.36, stars: 0, dark: 0,
-    glowC: '#fff0d4', glowS: 0.75, sunC: '#fff6cf', glint: '#fffbe8', glintS: 0.5, far: '#bcd4dc', spur0: '#b4c9d2', spur1: '#8aaec2', rock0: '#8ba5b6', rock1: '#48698a', wall0: '#9ab2bd', wall1: '#6d8ca6',
-    snow0: '#fdf9ef', snow1: '#b8cfe3', fall: 0.7, grass: '#648f82', shore: '#3f6c78', tree: '#33606d', water1: '#76b1ba', deep: '#1c506d', rip0: '#f4fbf4',
-    cabin: '#b5554a', ochre: '#d3a45c', trim: '#f4eee2', roof: '#3f5b6b', pane: '#507486', window: '#ffd27a', lit: 0, lampS: 0, deck: '#c7a17e', lip: '#e8ceae',
-    side: '#3f6878', plank: '#9a755c', post: '#2d5264', postHi: '#557c8b', beak: '#e3a04c', hull0: '#a9745a', hull1: '#6b5257',
-    ship0: '#8f655a', ship1: '#5a4657', band: '#7a62be', gilt: '#ebc981', sail: '#fbf6ea', mark: '#7459c0', mast: '#40506a'
+    dim0: '#94bcd1', dim1: '#6697b9', paleSnow0: '#e8eff4', paleSnow1: '#94b8d4', ice0: '#d4e7f1', ice1: '#96bfda', mistS: 0.5, grass0: '#4f8a74',
+    grass1: '#2f6a66', turf0: '#7fa05a', turf1: '#557f52', ochre0: '#e0a03e', ochre1: '#b97a2f', cobble0: '#8fa9b0', cobble1: '#55788a', white1: '#b9cfdd',
+    pane: '#3b6684', wood0: '#b08a68', wood1: '#6f5a55', depthS: 0.95, ship0: '#96594a', ship1: '#4d2e46', band: '#7249d0', gilt: '#f7c860', sail0: '#fff9ec',
+    sail1: '#c0c8df', mark0: '#6d43d0', mark1: '#5233a8', mast: '#2b3150', sky0: '#1c68bd', sky1: '#4a9cdd', sky2: '#9ed3ee', sky3: '#f7f1d8', far0: '#a9cfe2',
+    far1: '#82b2d0', mid0: '#7fa9c0', mid1: '#4a7da2', wall0: '#6c94ac', wall1: '#275276', shore0: '#1d4059', shore1: '#2f5a70', snow0: '#ffffff',
+    snow1: '#b4d2ea', tree0: '#16364e', tree1: '#2d6170', forest: '#27506a', haze: '#e4f2f2', water1: '#3d8ea0', deep: '#0e3554', rip0: '#f4fff6',
+    rip1: '#123a57', glint: '#fffbe0', cloud: '#d8edf8', cloudLit: '#ffffff', cabin: '#c0392b', cabinSh: '#96281f', trim: '#fff4e3',
+    roof: '#22384d', window: '#27506a', deck: '#c79a72', lip: '#ecc9a2', side: '#26536a', plank: '#8e5d42', post: '#173758', postHi: '#2f6079',
+    boatIn: '#d8a678', hull0: '#a9673d', hull1: '#5c3a36', beak: '#f09a1c', glowC: '#f4fbf2',
+    sunC: '#fff2ac', glass: '#9fc4cf', hazeS: 0.5, cloudS: 0.85, lit: 0, stars: 0, smoke: 0.4, glowS: 0.8, fall: 0.85, lampS: 0, glintS: 0.8, dark: 0
   },
   sunset: {
-    sky0: '#66709f', sky1: '#a98ca9', sky2: '#e6ad94', sky3: '#f9d9a2', haze: '#f6cfa4', cloud: '#f5c0a4', cloudS: 0.34, stars: 0.1, dark: 0,
-    glowC: '#ffcf8e', glowS: 0.8, sunC: '#fff0c4', glint: '#ffeac2', glintS: 0.75, far: '#d3a096', spur0: '#d6a08f', spur1: '#9b7488', rock0: '#946c84', rock1: '#483f6a', wall0: '#94708a', wall1: '#6c5a7f',
-    snow0: '#f0cdb4', snow1: '#b195aa', fall: 0.55, grass: '#6f5f78', shore: '#433f63', tree: '#383659', water1: '#b98b98', deep: '#454071', rip0: '#ffe9cb',
-    cabin: '#974e54', ochre: '#b17f58', trim: '#ecccb7', roof: '#3e3a5d', pane: '#544c70', window: '#ffd27a', lit: 0.75, lampS: 0.8, deck: '#b08373', lip: '#deb090',
-    side: '#453f64', plank: '#835d62', post: '#35325a', postHi: '#5f547c', beak: '#d8924f', hull0: '#9b6560', hull1: '#5d465f',
-    ship0: '#80565f', ship1: '#4d3d58', band: '#7056a6', gilt: '#eebd84', sail: '#f7d9bb', mark: '#694fa4', mast: '#3f3a5e'
+    dim0: '#da8b6c', dim1: '#a05a7a', paleSnow0: '#f5c296', paleSnow1: '#9c6892', ice0: '#f8ba88', ice1: '#b9748c', mistS: 0.5, grass0: '#7d6a58',
+    grass1: '#463a5c', turf0: '#b08a55', turf1: '#6b5060', ochre0: '#f0a048', ochre1: '#a8603f', cobble0: '#c08a80', cobble1: '#5e4468', white1: '#b98a9c',
+    pane: '#4a3a64', wood0: '#c08660', wood1: '#5a3c58', depthS: 0.85, ship0: '#824551', ship1: '#3a2347', band: '#6c49b8', gilt: '#ffbe6e', sail0: '#ffd9b2',
+    sail1: '#c98a9c', mark0: '#6541b4', mark1: '#4d3190', mast: '#271f44', sky0: '#3f5099', sky1: '#b56c9a', sky2: '#ff8d4c', sky3: '#ffd973', far0: '#f0a070',
+    far1: '#c4707e', mid0: '#c47668', mid1: '#7d4474', wall0: '#a8586a', wall1: '#43305f', shore0: '#211d42', shore1: '#3d3160', snow0: '#ffd3a0',
+    snow1: '#a9789f', tree0: '#1b183a', tree1: '#654062', forest: '#33284f', haze: '#ffd080', water1: '#b26c88', deep: '#1e1d4a', rip0: '#ffe9b8',
+    rip1: '#2a2558', glint: '#fff0c0', cloud: '#f08c74', cloudLit: '#ffcf7e', cabin: '#9c3b3b', cabinSh: '#74303c', trim: '#ffe3c4',
+    roof: '#241f45', window: '#ffce62', deck: '#b9805f', lip: '#f0b98a', side: '#33284f', plank: '#7c4a3f', post: '#1f1b40', postHi: '#4f3b66',
+    boatIn: '#d08f6c', hull0: '#a85d46', hull1: '#50304c', beak: '#ec8f38', glowC: '#ffb347',
+    sunC: '#fff0a4', glass: '#ffe08a', hazeS: 0.42, cloudS: 0.85, lit: 0.7, stars: 0.25, smoke: 0.45, glowS: 0.9, fall: 0.85, lampS: 0.85, glintS: 1, dark: 0
   },
   night: {
-    sky0: '#0d1735', sky1: '#152549', sky2: '#213a60', sky3: '#3f5f80', haze: '#3d5b7b', cloud: '#5b7796', cloudS: 0.15, stars: 1, dark: 1,
-    glowC: '#ffe9b4', glowS: 0, sunC: '#ffe9b4', glint: '#ffecc4', glintS: 0, far: '#38547a', spur0: '#3a5577', spur1: '#263d60', rock0: '#243b5c', rock1: '#13243f', wall0: '#2c4467', wall1: '#1d3350',
-    snow0: '#8098b4', snow1: '#4c6785', fall: 0.3, grass: '#182c45', shore: '#0f1f36', tree: '#0c1a2f', water1: '#1b3253', deep: '#0c1833', rip0: '#a5bfd4',
-    cabin: '#4a3442', ochre: '#54493f', trim: '#6e8093', roof: '#223653', pane: '#1c3049', window: '#ffcb70', lit: 1, lampS: 1, deck: '#4b566c', lip: '#76879c',
-    side: '#13233b', plank: '#333f57', post: '#0f1d34', postHi: '#2d4059', beak: '#8c7655', hull0: '#38435f', hull1: '#1f2b45',
-    ship0: '#333853', ship1: '#1e2440', band: '#4a4684', gilt: '#a5957c', sail: '#8696b4', mark: '#403c80', mast: '#17233b'
+    dim0: '#2b5c82', dim1: '#173d5f', paleSnow0: '#b3cce1', paleSnow1: '#3d638a', ice0: '#7d9fba', ice1: '#30597d', mistS: 0.22, grass0: '#123248',
+    grass1: '#0a2036', turf0: '#1c3f4c', turf1: '#102c3e', ochre0: '#5a4a3c', ochre1: '#3a3034', cobble0: '#2c4c68', cobble1: '#14304c', white1: '#4f6a82',
+    pane: '#14283f', wood0: '#3e4860', wood1: '#1c2840', depthS: 0.8, ship0: '#302f54', ship1: '#151b3a', band: '#453d96', gilt: '#b09a78', sail0: '#8396c1',
+    sail1: '#48598a', mark0: '#372f8c', mark1: '#231e62', mast: '#0a1328', sky0: '#040b22', sky1: '#0b1f45', sky2: '#173a66', sky3: '#2c578a', far0: '#2a5c80',
+    far1: '#1b4567', mid0: '#2c5c84', mid1: '#143658', wall0: '#28547c', wall1: '#0b2140', shore0: '#06142b', shore1: '#0e2742', snow0: '#d2e6f6',
+    snow1: '#4f78a0', tree0: '#040f20', tree1: '#122e48', forest: '#0b2139', haze: '#2f6f96', water1: '#0f2c50', deep: '#030c20', rip0: '#a9d6f0',
+    rip1: '#020a1a', glint: '#fff0c0', cloud: '#2f5680', cloudLit: '#5f8db4', cabin: '#552b3a', cabinSh: '#381f31', trim: '#8fa5b5',
+    roof: '#081626', window: '#ffce62', deck: '#4d5a78', lip: '#8ea4c0', side: '#0a1830', plank: '#2c3855', post: '#07132a', postHi: '#22395a',
+    boatIn: '#56708c', hull0: '#37456a', hull1: '#16223f', beak: '#8f7448', glowC: '#ffe9a8',
+    sunC: '#ffe7ad', glass: '#ffe08a', hazeS: 0.25, cloudS: 0.4, lit: 1, stars: 1, smoke: 0.35, glowS: 0, fall: 0.5, lampS: 1, glintS: 0, dark: 1
   },
   dusk: {
-    sky0: '#3b4478', sky1: '#6d6798', sky2: '#b090a8', sky3: '#e6b8a8', haze: '#c39aa4', cloud: '#c090a6', cloudS: 0.28, stars: 0.4, dark: 0.3,
-    glowC: '#ffba94', glowS: 0.4, far: '#a5839c', rock0: '#5f5884', rock1: '#393b66', wall0: '#655f88', wall1: '#4c4b74', snow0: '#c3abc0', snow1: '#837ea4',
-    water1: '#776f98', deep: '#353962', lit: 1, lampS: 0.95
+    sky0: '#1d2560', sky1: '#54488f', sky2: '#b96a9c', sky3: '#f8a69c', haze: '#b67f95', water1: '#4f4673', snow0: '#d8b6dc', snow1: '#7672b4',
+    glowC: '#ff9a72', glowS: 0.5, stars: 0.6, lit: 1, lampS: 0.95, dark: 0.3, cloud: '#b06a9a', cloudLit: '#8a5f9f', cloudS: 0.7,
+    far0: '#c583a2', far1: '#90669e', mid0: '#86649e', mid1: '#534883', wall0: '#574b8a', wall1: '#2b2b60'
   },
   golden: {
-    sky0: '#7aa3cc', sky1: '#adbdd8', sky2: '#efd8cd', sky3: '#fce3c6', haze: '#f3ddcb', cloud: '#fdebd6', far: '#d3c3bd', spur0: '#d0bcb3', spur1: '#9ca3b4', rock0: '#b7a5a0', rock1: '#535f86', wall0: '#bbadab',
-    wall1: '#747f99', snow0: '#faeeda', snow1: '#c8cad8', water1: '#a5aec4', glowC: '#ffe6cc', sunC: '#fff4cb', stars: 0
+    sky0: '#2f6fc0', sky1: '#78abe0', sky2: '#f6d3b8', sky3: '#ffe6a4', far0: '#e6c4b0', far1: '#b0aecb', mid0: '#c9a79c', mid1: '#7584ae', wall0: '#ad8f98',
+    wall1: '#3b5080', snow0: '#fff0d2', snow1: '#a9bbe2', haze: '#ffe2ba', cloud: '#f3cfc0', cloudLit: '#fff0cc', glowC: '#ffeab0',
+    sunC: '#fff2b4', water1: '#7f97b8', stars: 0
   },
   blueHour: {
-    sky0: '#26325f', sky1: '#424f80', sky2: '#75749d', sky3: '#b49bae', haze: '#8d83a2', cloud: '#8a80a4', cloudS: 0.22, stars: 0.7, dark: 0.6,
-    glowC: '#eab3ac', glowS: 0.25, far: '#737198', rock0: '#445079', rock1: '#293358', wall0: '#48537d', wall1: '#353f66', snow0: '#9d9dbd', snow1: '#646d95',
-    water1: '#4c5580', deep: '#20294d'
+    sky0: '#101c4e', sky1: '#2b3c80', sky2: '#7566a6', sky3: '#e79bae', far0: '#8279ad', far1: '#5c5c98', mid0: '#565a94', mid1: '#353c74', wall0: '#3a4682',
+    wall1: '#1b2450', snow0: '#c3bfe4', snow1: '#626cac', haze: '#a383ab', cloud: '#5b5895', cloudLit: '#7a72ac', cloudS: 0.6,
+    glowC: '#f0a0a8', glowS: 0.35, water1: '#38427c', stars: 0.75, dark: 0.55
   },
   lights: {
-    sky1: '#142a47', sky2: '#1f4458', sky3: '#3f7674', haze: '#3a6c6b', far: '#32616b', spur0: '#356069', spur1: '#1f414f', rock0: '#234856', rock1: '#122c3c', wall0: '#29505f', wall1: '#1b384c',
-    snow0: '#83a8ac', snow1: '#4a727f', water1: '#1c3e50', rip0: '#a6d0c4'
+    dim0: '#256774', dim1: '#133d50', paleSnow0: '#a8d7cd', paleSnow1: '#3b7084', ice0: '#77adac', ice1: '#2d6274', mistS: 0.2, depthS: 0.45, ship0: '#234054',
+    ship1: '#0f2338', band: '#35529a', gilt: '#93c6a4', sail0: '#8ac0b8', sail1: '#437884', mark0: '#263e86', mark1: '#1a2c62', mast: '#081a2a',
+    sky1: '#0a1d3c', sky2: '#0f3a54', sky3: '#1f6a6c', far0: '#286c78', far1: '#174858', mid0: '#226270', mid1: '#103248', wall0: '#1c5263', wall1: '#0a2138',
+    shore1: '#0e2a40', snow0: '#c6f2e2', snow1: '#4f8ca0', tree1: '#123245', forest: '#0b2437', haze: '#2f8f86', water1: '#0f3350', rip0: '#9ff5d0',
+    cloud: '#2c5f78', cloudLit: '#5fa99c', hazeS: 0.3
   }
 }

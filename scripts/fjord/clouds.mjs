@@ -1,16 +1,25 @@
-import { stop } from './draw.mjs'
+import { outlines, stop } from './draw.mjs'
 
-/** Long thin streaks that taper off toward the middle. */
-const CLOUDS = [
-  'M930 150L1180 118 1330 112 1600 74V104L1420 124 1300 126 1352 134 1160 134Z',
-  'M-20 70L130 56 270 58 400 38 330 56 250 70 300 76 120 78-20 94Z'
-]
+const CLOUDS = {
+  cloud: [
+    '1586,22 1478,52 1376,66 1290,100 1140,138 1232,132 1036,192 1216,160 1330,118 1420,100 1388,118 1500,94 1586,84',
+    '0,112 96,110 206,122 318,158 424,172 552,218 462,208 610,262 414,226 300,190 196,158 236,178 92,146 0,140'
+  ],
+  cloudLit: [
+    '1586,-4 1490,24 1420,34 1338,64 1226,92 1300,88 1196,118 1330,92 1428,62 1586,40',
+    '0,58 84,60 176,70 268,108 366,128 306,128 430,170 288,146 186,110 90,92 150,110 0,94'
+  ]
+}
 
-const LIGHTS = '<defs>' +
-  `<radialGradient id="clouds-moonlight">${stop(0, '#ffeec4', 0.2)}${stop(0.35, '#dfe3e6', 0.08)}${stop(1, '#a8c4ee', 0)}</radialGradient></defs>`
+const MOONLIGHT = '<defs>' +
+  `<radialGradient id="clouds-moonlight">${stop(0, '#ffeebb', 0.34)}${stop(0.3, '#cfdcea', 0.15)}${stop(1, '#a8c4ee', 0)}</radialGradient>` +
+  `<linearGradient id="clouds-moon" x2="0" y2="1">${stop(0, '#fffae0')}${stop(1, '#ffdc90')}</linearGradient></defs>`
 
-const MOON = '<g transform="translate({moonX} {moonY})" opacity="{moonS}"><circle r="190" fill="url(#clouds-moonlight)"/>' +
-  '<path d="M-31 9A32 32 0 0 0 27-18A37 37 0 0 1-31 9" fill="#ffe9b4"/></g>'
+const MOON = '<g transform="translate({moonX} {moonY})" opacity="{moonS}"><circle r="210" fill="url(#clouds-moonlight)"/>' +
+  '<circle r="38" fill="{sky1/snow1/34}"/><path d="M-4-27 6-30 17-23 15-14 3-12-6-18ZM-16-8-8-10-3-2-9 5-18 2ZM14-3 23-6 27 2 19 7Z" fill="{sky1/snow1/22}"/>' +
+  '<path transform="rotate(118)" d="M0-38A38 38 0 0 1 0 38A44.5 44.5 0 0 0 0-38" fill="url(#clouds-moon)"/></g>'
 
-/** The moon and the clouds, apart from the sky so that the northern lights pass behind them. */
-export const draw = () => `${LIGHTS}${MOON}<path d="${CLOUDS.join('')}" fill="{cloud}" opacity="{cloudS}"/>`
+export function draw() {
+  const clouds = Object.entries(CLOUDS).map(([paint, shapes]) => `<path d="${outlines(shapes)}" fill="{${paint}}"/>`).join('')
+  return `${MOONLIGHT}${MOON}<g opacity="{cloudS}">${clouds}</g>`
+}

@@ -18,7 +18,7 @@ interface Props {
 
 const DRAWINGS = ['sky', 'clouds', 'mountains', 'fall', 'shores', 'water', 'near', 'boat', 'ship'] as const
 const FRAME_MS = 80
-const TWINKLING = [[700, 180], [1508, 122]]
+const TWINKLING = [[1307, 162], [772, 236], [446, 92], [1512, 128]]
 type Pictures = Record<(typeof DRAWINGS)[number], string>
 
 async function loadDrawing(name: string) {
@@ -69,7 +69,6 @@ export default function Fjord({ clock, localDay, moving, home, sidebar }: Props)
   const { stage, lights, mirror } = useLivingLight(pictures, view, voyage, play)
   if (!pictures) return null
   const layer = (name: keyof Pictures) => <img className="fjord-layer" alt="" src={pictures[name]} />
-  const watching = voyage !== undefined && view.sunIsUp
   const captain = (pose: string, opacity: number) => opacity > 0 && <img className="fjord-captain" alt="" src={`./harbour/${pose}.svg`} style={{ ...place(1190, 726, 182), opacity }} />
   return (
     <div className="fjord" aria-hidden="true" style={{ '--sidebar': sidebar + 'px' } as CSSProperties}>
@@ -79,18 +78,18 @@ export default function Fjord({ clock, localDay, moving, home, sidebar }: Props)
           {layer('sky')}
           {view.aurora > 0 && <canvas ref={lights} className="fjord-lights" {...LIGHTS_SIZE} style={{ opacity: view.aurora }} />}
           {layer('clouds')}
-          {view.twinkle > 0 && TWINKLING.map(([left, top], index) => <span key={left} className="fjord-star" style={{ ...place(left, top, 12), '--turn': index, '--shine': view.twinkle } as CSSProperties} />)}
+          {view.twinkle > 0 && TWINKLING.map(([left, top], index) => <span key={left} className="fjord-star" style={{ ...place(left, top, 26), '--turn': index, '--shine': view.twinkle } as CSSProperties} />)}
           {home && view.gulls > 0 && <img className="fjord-gulls" alt="" src="./harbour/gulls.svg" style={{ ...place(view.crossed < 0.5 ? 880 : 520, 236, 190), '--seen': view.gulls } as CSSProperties} />}
           {layer('mountains')}
-          <div className="fjord-fall" style={{ ...place(590.6, 440, 16), opacity: view.look.fall }}><img alt="" src={pictures.fall} /></div>
+          <div className="fjord-fall" style={{ ...place(413, 446, 46), opacity: view.look.fall }}><img alt="" src={pictures.fall} /></div>
           {layer('shores')}
-          {layer('water')}
           <canvas ref={mirror} className="fjord-mirror" {...MIRROR_SIZE} />
+          {layer('water')}
           {home && <>
             {voyage !== undefined && <Ship picture={pictures.ship} voyage={voyage} play={play} />}
             {layer('near')}
-            <img className="fjord-boat" alt="" src={pictures.boat} style={place(996, 850, 180)} />
-            {watching ? captain('watch', 1) : <>{view.nightfall < 1 && captain('rest-day', 1)}{captain('rest-lit', view.nightfall)}</>}
+            <img className="fjord-boat" alt="" src={pictures.boat} style={place(988, 828, 210)} />
+            {voyage !== undefined ? captain('watch', 1) : <>{view.nightfall < 1 && captain('rest-day', 1)}{captain('rest-lit', view.nightfall)}</>}
           </>}
         </div>
       </div>

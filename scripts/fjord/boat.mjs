@@ -1,17 +1,48 @@
-import { fill, line, ripple } from './draw.mjs'
+import { lerp, seeded } from './draw.mjs'
+import { along, band, brokenReflection, facets, fill, placed, smooth, stroke, tongue } from './strokes.mjs'
 
-const FAR_EDGE = 'Q152 18 128 20.5Q88 25 48 21Q22 17 3-1'
-const NEAR_EDGE = 'M3-1Q16 26 42 32Q90 41 138 31Q166 23 177-5'
-const HULL = NEAR_EDGE + 'Q178 31 148 51Q92 61 36 52Q6 38 3-1Z'
-const STRAKES = 'M5 12Q16 35 40 40.5Q91 49 142 39Q168 29 176 9M9 25Q20 43 42 48Q92 56 144 47Q166 37 173 24'
+const STERN = [[-93, -45], [-90, -28], [-83, -11], [-71, 2]]
+const BOW = [[99, -58], [96, -36], [89, -15], [75, 1]]
+const NEAR_RAIL = [STERN[0], [-74, -28], [-44, -15], [-3, -9], [38, -13], [74, -32], BOW[0]]
+const FAR_RAIL = [STERN[0], [-68, -36], [-38, -29], [-2, -26], [34, -29], [72, -40], BOW[0]]
+const WATERLINE = [STERN[3], [-60, 5], [-34, 8], [2, 10], [38, 8], [62, 5], BOW[3]]
 
-export const draw = () => fill('deep', ripple(4, 54, 174, 20), ' opacity="0.55"') +
-  fill('hull1', NEAR_EDGE + FAR_EDGE + 'Z') +
-  fill('hull0/hull1/45', 'M3-1Q22 17 48 21Q88 25 128 20.5Q152 18 177-5Q162 22 136 26Q88 32 44 27.5Q18 21 3-1Z') +
-  fill('hull0/lip/45', 'M53 22L63 23 61 36.6 48 34.6ZM112 22.7L123 21.6 129 34 115 36Z') +
-  line('lip', 2, 'M34 24L104 34.6M72 31L146 22.6') +
-  fill('hull0', HULL) +
-  fill('hull1', 'M9 25Q20 43 42 48Q92 56 144 47Q166 37 173 24Q168 41 148 51Q92 61 36 52Q15 42 9 25Z', ' opacity="0.6"') +
-  line('hull1', 1.2, STRAKES, ' opacity="0.7"') +
-  line('lip', 2.4, NEAR_EDGE) + line('hull1', 3.4, 'M3-1L1.6-4M177-5L178-9') +
-  fill('rip0', ripple(-2, 56, 60, 2) + ripple(84, 60, 90, 2), ' opacity="0.35"')
+const strakeEdge = (down) => [along(STERN, down), ...NEAR_RAIL.slice(1, -1).map((point, index) => lerp(point, WATERLINE[index + 1], down)), along(BOW, down)]
+const STRAKES = [[0, 0.26, 'trim', 'trim/side/38'], [0.26, 0.53, 'hull0', 'hull0/hull1/60'], [0.53, 0.78, 'hull0/hull1/42', 'hull1'], [0.78, 1, 'hull1', 'hull1/deep/45']]
+
+const strakes = () => STRAKES.map(([top, bottom, lit, shade]) => {
+  const upper = strakeEdge(top), lower = strakeEdge(bottom)
+  return fill(lit, band(upper, lower)) + fill(shade, band(strakeEdge(bottom - 0.07), lower)) + fill(shade, band([lower[3], ...upper.slice(5)], lower.slice(3)))
+}).join('')
+
+const inside = () => {
+  const floor = FAR_RAIL.map(([x, y], index) => [x, y + [0, 5, 9, 10, 9, 5, 0][index]])
+  return fill('boatIn/plank/35', band(FAR_RAIL, NEAR_RAIL)) + fill('hull1', band(floor, NEAR_RAIL)) +
+    stroke('plank', 0.9, smooth(FAR_RAIL.map(([x, y], index) => [x, y + [0, 2.5, 4.5, 5, 4.5, 2.5, 0][index]])), 0.7) + stroke('lip', 1.8, smooth(FAR_RAIL))
+}
+
+const ribs = () => stroke('boatIn/plank/75', 1.8, [1.2, 2.1, 3.3, 4.5, 5.1].map((place) => {
+  const [x, y] = along(FAR_RAIL, place)
+  return `M${x} ${y}q-3 5-4 13`
+}).join(''))
+
+const thwart = (place, width) => {
+  const far = along(FAR_RAIL, place), near = along(NEAR_RAIL, place - 0.1), seat = [far, near].map(([x, y]) => [x, y + 2])
+  return facets('hull1/deep/50', [[seat[0], [seat[0][0] - 3, seat[0][1] + 6], [seat[1][0] - 5, seat[1][1] + 4], seat[1]]]) +
+    facets('lip/plank/22', [[seat[0], [seat[0][0] + width, seat[0][1]], [seat[1][0] + width * 1.2, seat[1][1]], seat[1]]])
+}
+
+const oar = ([fromX, fromY], [toX, toY]) => stroke('hull1/deep/40', 2.4, `M${fromX + 6} ${fromY + 2}L${toX} ${toY + 2}`, 0.6) + stroke('lip/plank/18', 2, `M${fromX} ${fromY}L${toX} ${toY}`) +
+  fill('lip/sail0/50', `M${fromX + 3} ${fromY - 0.7}l-10-3.6-15-1.7q-5 .6-3.5 3.8l15 3 13 .7Z`)
+
+const TIMBER = [['hull1', STERN, -1], ['hull1/deep/40', BOW, 1]]
+const stems = () => TIMBER.map(([paint, line, outward]) => {
+  const [top, upper, lower, foot] = line
+  return fill(paint, band([[top[0] + outward * 1.5, top[1] - 7], [upper[0] + outward * 3, upper[1]], [lower[0] + outward * 2.4, lower[1]], [foot[0] + outward, foot[1] + 1]],
+    [[top[0] - outward * 2.5, top[1] - 5], [upper[0] - outward * 2, upper[1]], [lower[0] - outward * 2.6, lower[1]], [foot[0] - outward * 2, foot[1] + 1]]))
+}).join('') + stroke('lip', 1.6, 'M-95-51.5L-91-50M97-62.5L101-64.5')
+
+export const draw = () => placed(100, 80, 1, fill('deep', brokenReflection(2, 9, 148, 18, seeded(9)) + tongue(-82, 7, 168, 7), 0.5) +
+  inside() + ribs() + thwart(1.9, 9) + thwart(3.1, 10) + thwart(4.3, 8) + oar([-58, -31], [50, -21]) + oar([-49, -24.5], [57, -26]) +
+  fill('hull1/deep/40', band(NEAR_RAIL, strakeEdge(1))) + strakes() + stroke('lip', 2.2, smooth(NEAR_RAIL)) + stems() +
+  stroke('rip0', 1.4, 'M-66 7Q-34 14 4 14M24 13.5Q52 11 70 5M-88 9h16M80 6h16M-24 21h32M36 19h12', 0.6))

@@ -1,6 +1,6 @@
 import { HEIGHT, HORIZON, WIDTH } from './fjord-light.ts'
 
-const LIGHTS_SCALE = 0.125
+const LIGHTS_SCALE = 0.25
 export const MIRROR_SCALE = 0.5
 export const LIGHTS_SIZE = { width: Math.round(WIDTH * LIGHTS_SCALE), height: HORIZON * LIGHTS_SCALE }
 export const MIRROR_SIZE = { width: WIDTH * MIRROR_SCALE, height: (HEIGHT - HORIZON) * MIRROR_SCALE }
@@ -12,146 +12,150 @@ export function drawingBoard(width: number, height: number) {
   return canvas
 }
 
-const VEILS = [
-  { from: 240, to: 1500, foot: 350, slope: -0.05, height: 330, strength: 0.62, pace: 0.05 },
-  { from: 900, to: 1900, foot: 400, slope: -0.1, height: 300, strength: 0.46, pace: 0.037 }
-]
-const VEIL_COLOURS: [offset: number, colour: string][] = [
-  [0, 'rgb(110 150 190 / 0)'], [0.4, 'rgb(96 176 180 / 0.28)'], [0.72, 'rgb(118 210 168 / 0.85)'], [0.84, 'rgb(140 220 176 / 0.8)'], [1, 'rgb(118 210 168 / 0)']
-]
+const RAY_HEIGHT = 64
+let ray: HTMLCanvasElement | undefined
 
-function veilColours(paint: CanvasRenderingContext2D) {
-  const colours = paint.createLinearGradient(0, 0, 0, 1)
-  for (const [offset, colour] of VEIL_COLOURS) colours.addColorStop(offset, colour)
-  return colours
+function rayPicture() {
+  if (ray) return ray
+  ray = drawingBoard(1, RAY_HEIGHT)
+  const paint = ray.getContext('2d')!
+  const colours = paint.createLinearGradient(0, 0, 0, RAY_HEIGHT)
+  colours.addColorStop(0, 'rgb(150 80 255 / 0)')
+  colours.addColorStop(0.28, 'rgb(120 104 250 / 0.18)')
+  colours.addColorStop(0.55, 'rgb(48 196 200 / 0.38)')
+  colours.addColorStop(0.82, 'rgb(60 245 150 / 0.86)')
+  colours.addColorStop(0.93, 'rgb(130 255 176 / 0.8)')
+  colours.addColorStop(1, 'rgb(60 245 150 / 0)')
+  paint.fillStyle = colours
+  paint.fillRect(0, 0, 1, RAY_HEIGHT)
+  return ray
 }
+
+interface Curtain {
+  from: number
+  to: number
+  foot: number
+  slope: number
+  sway: number
+  height: number
+  strength: number
+  pace: number
+}
+
+const CURTAINS: Curtain[] = [
+  { from: -80, to: 1240, foot: 372, slope: -0.13, sway: 46, height: 300, strength: 0.62, pace: 0.05 },
+  { from: 560, to: 1700, foot: 330, slope: -0.09, sway: 40, height: 260, strength: 0.5, pace: 0.041 },
+  { from: 60, to: 980, foot: 196, slope: -0.03, sway: 26, height: 170, strength: 0.3, pace: 0.063 }
+]
+const RAYS = 130
 
 export function drawLights(canvas: HTMLCanvasElement, seconds: number) {
   const paint = canvas.getContext('2d')!
+  const picture = rayPicture()
   paint.setTransform(1, 0, 0, 1, 0, 0)
   paint.clearRect(0, 0, canvas.width, canvas.height)
-  paint.fillStyle = veilColours(paint)
-  for (const { from, to, foot, slope, height, strength, pace } of VEILS) {
-    const drift = seconds * pace
-    for (let column = Math.floor(from * LIGHTS_SCALE); column < to * LIGHTS_SCALE; column++) {
-      const along = (column / LIGHTS_SCALE - from) / (to - from)
-      if (along < 0 || along > 1) continue
-      const hem = foot + along * (to - from) * slope + 34 * Math.sin(along * 7 + drift) + 12 * Math.sin(along * 13 - drift * 1.4)
-      const breath = 0.72 + 0.28 * Math.sin(along * 8 - drift * 1.7)
-      paint.globalAlpha = strength * breath * Math.sin(Math.PI * along) ** 1.4
-      paint.setTransform(1, 0, 0, height * breath * LIGHTS_SCALE, column, (hem - height * breath) * LIGHTS_SCALE)
-      paint.fillRect(0, 0, 1, 1)
+  paint.scale(LIGHTS_SCALE, LIGHTS_SCALE)
+  paint.globalCompositeOperation = 'lighter'
+  CURTAINS.forEach((curtain, index) => {
+    const drift = seconds * curtain.pace, seed = index * 2.7
+    const step = (curtain.to - curtain.from) / RAYS
+    for (let number = 0; number < RAYS; number++) {
+      const along = number / RAYS, turn = along * 9 + seed
+      const fold = Math.sin(turn + drift * 3) * 34 + Math.sin(turn * 2.3 - drift * 4) * 18
+      const left = curtain.from + number * step + fold
+      const foot = curtain.foot + (left - curtain.from) * curtain.slope + curtain.sway * (Math.sin(turn * 0.7 + drift * 2) + 0.45 * Math.sin(turn * 1.9 - drift * 3))
+      const glow = 0.5 + 0.3 * Math.sin(along * 13 + seed * 2 - drift * 7) + 0.2 * Math.sin(along * 31 - seed + drift * 11)
+      const streak = 0.7 + 0.3 * Math.sin(along * 210 + drift * 9)
+      const height = curtain.height * (0.55 + 0.6 * glow)
+      paint.globalAlpha = Math.max(0, curtain.strength * glow * streak * Math.sin(Math.PI * along) ** 0.7)
+      paint.drawImage(picture, left, foot - height, step * 2.4, height)
     }
-  }
+  })
 }
 
-export function drawLightsOnWater(canvas: HTMLCanvasElement, lights: HTMLCanvasElement, strength: number) {
-  const paint = canvas.getContext('2d')!
-  paint.globalAlpha = 0.3 * strength
-  paint.setTransform(1, 0, 0, -1, 0, canvas.height)
-  paint.drawImage(lights, 0, 0, canvas.width, canvas.height)
-  paint.resetTransform()
-  paint.globalAlpha = 1
-}
 
 export interface Mirrored {
   picture: HTMLCanvasElement
   left: number
   waterline: number
+  above: number
 }
 
-const SLICE = 2
-const SPARE = 4
+const waves = [
+  { length: 19, pace: 0.8, share: 0.36 },
+  { length: 8.3, pace: -1.2, share: 0.36 },
+  { length: 3.7, pace: 1.7, share: 0.28 }
+]
 
-export function drawMirrored(canvas: HTMLCanvasElement, { picture, left, waterline }: Mirrored, seconds: number) {
+function swellAt(depth: number, seconds: number, pass: number) {
+  const distance = 260 / (depth + 0.12)
+  return waves.reduce((sum, { length, pace, share }) => sum + share * Math.sin(distance * (1 + pass * 0.13) / length + seconds * pace + pass * 2.1), 0)
+}
+
+export function drawMirrored(canvas: HTMLCanvasElement, { picture, left, waterline, above }: Mirrored, seconds: number, squash: number) {
   const paint = canvas.getContext('2d')!
-  const line = Math.round((waterline - HORIZON) * MIRROR_SCALE)
-  for (let row = 0; row < picture.height; row += SLICE) {
-    const sway = (0.4 + row / 60) * Math.sin(row / (4 + row / 14) - seconds * 0.5)
-    paint.drawImage(picture, 0, row, picture.width, SLICE, left * MIRROR_SCALE - SPARE + sway, line + row, picture.width + 2 * SPARE, SLICE)
+  const { height } = canvas
+  const line = Math.round((waterline - HORIZON) * MIRROR_SCALE), tall = above * MIRROR_SCALE
+  for (const pass of [0, 1]) {
+    paint.globalAlpha = pass ? 0.45 : 1
+    for (let top = line; top < height; top++) {
+      const depth = top / height
+      const swell = swellAt(depth, seconds, pass)
+      const row = tall - (top - line) * squash - 2 + swell * (0.5 + 4 * depth)
+      if (row < 0) break
+      paint.drawImage(picture, 0, Math.min(row, tall - 1), picture.width, 1, left * MIRROR_SCALE + swell * (0.5 + 2.4 * depth), top, picture.width, 1)
+    }
   }
-}
-
-interface Water {
-  squash: number
-  depth: number
-  blur: number
-  spill: number
-  strength: number
-  shade: string
-}
-
-export function reflectionOf(picture: HTMLCanvasElement, { squash, depth, blur, spill, strength, shade }: Water) {
-  const board = drawingBoard(picture.width, depth * MIRROR_SCALE)
-  const paint = board.getContext('2d')!
-  paint.filter = `blur(${blur}px)`
-  paint.setTransform(1, 0, 0, -squash, 0, picture.height * squash - blur)
-  paint.drawImage(picture, -spill, 0, picture.width + 2 * spill, picture.height)
-  paint.resetTransform()
-  paint.filter = 'none'
-  paint.globalCompositeOperation = 'source-atop'
-  paint.globalAlpha = 0.6
-  paint.fillStyle = shade
-  paint.fillRect(0, 0, board.width, board.height)
   paint.globalAlpha = 1
-  const fade = paint.createLinearGradient(0, 0, 0, board.height)
-  for (const [offset, share] of [[0, 1], [0.3, 0.75], [0.6, 0.25], [1, 0]]) fade.addColorStop(offset, `rgb(0 0 0 / ${share * strength})`)
-  paint.globalCompositeOperation = 'destination-in'
-  paint.fillStyle = fade
-  paint.fillRect(0, 0, board.width, board.height)
-  return board
 }
 
-function streak(paint: CanvasRenderingContext2D, left: number, top: number, width: number, thick: number) {
+function sliver(paint: CanvasRenderingContext2D, left: number, top: number, width: number, thick: number) {
   paint.beginPath()
   paint.moveTo(left, top)
-  paint.quadraticCurveTo(left + width * 0.5, top - thick, left + width, top)
-  paint.quadraticCurveTo(left + width * 0.5, top + thick, left, top)
+  paint.quadraticCurveTo(left + width * 0.4, top - thick * 2, left + width, top)
+  paint.quadraticCurveTo(left + width * 0.6, top + thick, left, top)
   paint.fill()
 }
 
-const GLINTS = 34
+const GLINTS = 70
 const fraction = (value: number) => value - Math.floor(value)
 const scatter = (value: number, salt: number) => fraction(Math.sin(value * 12.9898 + salt * 78.233) * 43758.5453)
 
 export function drawGlints(canvas: HTMLCanvasElement, { x, colour, strength }: { x: number; colour: string; strength: number }, seconds: number) {
-  if (!strength) return
   const paint = canvas.getContext('2d')!
-  const { height } = canvas, centre = x * MIRROR_SCALE
+  const { height } = canvas
   paint.fillStyle = colour
   for (let number = 0; number < GLINTS; number++) {
-    const life = fraction(number * 0.618) + seconds * 0.05
+    const life = fraction(number * 0.618) + seconds * (0.08 + 0.1 * fraction(number * 0.371))
     const turn = Math.floor(life) * GLINTS + number
-    const depth = (number + scatter(turn, 1)) / GLINTS
-    const width = (14 + 30 * depth) * (0.6 + 0.8 * scatter(turn, 2))
-    const across = (scatter(turn, 3) - 0.5) * (12 + 46 * depth)
-    paint.globalAlpha = strength * 0.7 * Math.sin(Math.PI * fraction(life)) * (1 - depth) ** 0.8
-    streak(paint, centre + across - width / 2, 3 + depth ** 1.5 * height * 0.8, width, 0.9 + depth)
+    const depth = scatter(turn, 1) ** 1.8
+    const across = (scatter(turn, 2) + scatter(turn, 3) - 1) * (26 + 120 * depth)
+    const width = 7 + 34 * depth * (0.3 + scatter(turn, 4)), thick = 0.55 + 0.75 * depth
+    const top = 3 + depth * height * 0.9, left = x * MIRROR_SCALE + across - width / 2
+    paint.globalAlpha = strength * Math.sin(Math.PI * fraction(life)) * (1 - 0.3 * depth)
+    sliver(paint, left, top, width, thick)
   }
-  const glow = paint.createRadialGradient(0, 0, 0, 0, 0, 1)
-  glow.addColorStop(0, colour)
-  glow.addColorStop(1, colour + '00')
-  paint.globalAlpha = strength * 0.28
-  paint.fillStyle = glow
-  paint.setTransform(44, 0, 0, height * 0.7, centre, 0)
-  paint.fillRect(-1, 0, 2, 1)
-  paint.resetTransform()
   paint.globalAlpha = 1
 }
 
-const WAKE_LINES = 14
-const BOW = -92, STERN = 100
+const WAKE_LINES = 34
+const BOW = -150, STERN = 128
 
 export function drawWake(canvas: HTMLCanvasElement, { x, waterline, colour }: { x: number; waterline: number; colour: string }, seconds: number) {
   const paint = canvas.getContext('2d')!
   const line = (waterline - HORIZON) * MIRROR_SCALE
   paint.fillStyle = colour
   for (let number = 0; number < WAKE_LINES; number++) {
-    const age = fraction(number / WAKE_LINES + seconds * 0.04)
-    paint.globalAlpha = 0.26 * Math.sin(Math.PI * age ** 0.6)
-    streak(paint, (x + BOW + age * 560) * MIRROR_SCALE, line + (2 + age * 26) * MIRROR_SCALE, (40 + age * 110) * MIRROR_SCALE, 1.2)
+    const fromBow = number % 2 === 0
+    const age = fraction(number / WAKE_LINES + seconds * 0.09)
+    const back = (fromBow ? BOW : STERN) + age * (fromBow ? 620 : 420)
+    const nearer = fromBow ? 2 + age * 62 : 1 + age * 18 * Math.sin(number)
+    const width = (fromBow ? 26 : 34) + age * 90
+    paint.globalAlpha = (1 - age) ** 1.3 * (fromBow ? 0.75 : 0.6)
+    sliver(paint, (x + back) * MIRROR_SCALE, line + nearer * MIRROR_SCALE, width * MIRROR_SCALE, 1.6 - 0.7 * age)
+    if (fromBow) sliver(paint, (x + back) * MIRROR_SCALE, line - nearer * 0.28 * MIRROR_SCALE, width * 0.8 * MIRROR_SCALE, 0.9 - 0.4 * age)
   }
-  paint.globalAlpha = 0.5
-  streak(paint, (x + BOW - 14) * MIRROR_SCALE, line + 1, (STERN - BOW + 22) * MIRROR_SCALE, 1.2)
+  paint.globalAlpha = 0.85
+  sliver(paint, (x + BOW - 14) * MIRROR_SCALE, line + 1, (STERN - BOW + 22) * MIRROR_SCALE, 1.1)
   paint.globalAlpha = 1
 }

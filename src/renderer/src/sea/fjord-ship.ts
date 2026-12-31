@@ -3,8 +3,7 @@ import { CROSSING_MINUTES, WIDTH } from './fjord-light'
 const MINUTE_MS = 60_000
 export const CROSSING_MS = CROSSING_MINUTES * MINUTE_MS
 
-/** The ship's picture: 232 of its 248 stand above the waterline, 208 of its 352 are ahead of amidships. */
-export const SHIP = { width: 352, height: 248, above: 232, amidships: 208, waterline: 696 }
+export const SHIP = { width: 440, height: 310, above: 290, amidships: 260, waterline: 716 }
 
 export const shipLeft = (voyage: number) => WIDTH + 20 - (WIDTH + SHIP.width + 40) * voyage
 

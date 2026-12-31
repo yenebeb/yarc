@@ -27,7 +27,7 @@ test('no colour jumps from one minute to the next, all day and across midnight',
   const lastMinuteYesterday = at(MINUTES.at(-1)!, 20_800).look
   for (const [minute, now] of today.entries()) {
     const before = today[minute - 1] ?? lastMinuteYesterday
-    for (const name of ['sky0', 'sky3', 'rock0', 'wall0', 'spur0', 'snow0', 'water1', 'deep']) {
+    for (const name of ['sky0', 'sky3', 'wall0', 'snow0', 'water1', 'deep']) {
       const change = [1, 3, 5].map((start) => Math.abs(parseInt(String(now[name]).slice(start, start + 2), 16) - parseInt(String(before[name]).slice(start, start + 2), 16)))
       assert.ok(Math.max(...change) <= 8, `${name} at ${MINUTES[minute]}`)
     }

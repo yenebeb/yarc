@@ -1,75 +1,83 @@
 import { useEffect, useRef, useState } from 'react'
-import { drawGlints, drawingBoard, drawLights, drawLightsOnWater, drawMirrored, drawWake, MIRROR_SCALE, MIRROR_SIZE, reflectionOf } from './fjord-canvas'
+import { drawGlints, drawingBoard, drawLights, drawMirrored, drawWake, MIRROR_SCALE, MIRROR_SIZE } from './fjord-canvas'
 import { HEIGHT, HORIZON, WIDTH, type FjordView } from './fjord-light'
 import { SHIP, shipLeft, voyageNow } from './fjord-ship'
 
 const FRAMES_PER_SECOND = 10
-const SHIP_BLUR_MARGIN = 30
+const FRAMES_PER_DRAWING = 2
+const OVERLAP = 12
 const STILL_MOMENT = 18
 
-async function rasterized(sources: string[], width: number, height: number, shownHeight: number, margin = 0) {
+async function rasterized(sources: string[], width: number, height: number, shownHeight: number) {
   const images = await Promise.all(sources.map(async (source) => {
     const image = new Image()
     image.src = source
     await image.decode()
     return image
   }))
-  const board = drawingBoard((width + 2 * margin) * MIRROR_SCALE, shownHeight * MIRROR_SCALE)
-  for (const image of images) board.getContext('2d')!.drawImage(image, margin * MIRROR_SCALE, 0, width * MIRROR_SCALE, height * MIRROR_SCALE)
+  const board = drawingBoard(width * MIRROR_SCALE, shownHeight * MIRROR_SCALE)
+  for (const image of images) board.getContext('2d')!.drawImage(image, 0, 0, width * MIRROR_SCALE, height * MIRROR_SCALE)
   return board
 }
 
-interface Reflections {
+interface Boards {
+  sky: HTMLCanvasElement
+  clouds: HTMLCanvasElement
   land: HTMLCanvasElement
   ship?: HTMLCanvasElement
 }
 
-export function useLivingLight(pictures: { mountains: string; shores: string; ship: string } | undefined, view: FjordView, voyage: number | undefined, play: boolean) {
+export function useLivingLight(pictures: { sky: string; clouds: string; mountains: string; shores: string; ship: string } | undefined, view: FjordView, voyage: number | undefined, play: boolean) {
   const stage = useRef<HTMLDivElement>(null), lights = useRef<HTMLCanvasElement>(null), mirror = useRef<HTMLCanvasElement>(null)
   const seconds = useRef(STILL_MOMENT)
-  const [reflections, setReflections] = useState<Reflections>()
-  const sails = voyage !== undefined, shade = String(view.look.deep)
+  const [boards, setBoards] = useState<Boards>()
+  const sails = voyage !== undefined
 
   useEffect(() => {
     if (!pictures) return
     let stale = false
     void Promise.all([
+      rasterized([pictures.sky], WIDTH, HEIGHT, HORIZON),
+      rasterized([pictures.clouds], WIDTH, HEIGHT, HORIZON),
       rasterized([pictures.mountains, pictures.shores], WIDTH, HEIGHT, HORIZON),
-      sails ? rasterized([pictures.ship], SHIP.width, SHIP.height, SHIP.above, SHIP_BLUR_MARGIN) : undefined
-    ]).then(([land, ship]) => stale || setReflections({
-      land: reflectionOf(land, { squash: 0.72, depth: 260, blur: 7, spill: 10, strength: 0.75, shade }),
-      ship: ship && reflectionOf(ship, { squash: 0.72, depth: 150, blur: 5, spill: 0, strength: 0.7, shade })
-    }))
+      sails ? rasterized([pictures.ship], SHIP.width, SHIP.height, SHIP.above) : undefined
+    ]).then(([sky, clouds, land, ship]) => stale || setBoards({ sky, clouds, land, ship }))
     return () => void (stale = true)
-  }, [pictures, sails, shade])
+  }, [pictures, sails])
 
   useEffect(() => {
-    if (!reflections) return
+    if (!boards) return
+    const above = drawingBoard(MIRROR_SIZE.width + 2 * OVERLAP, HORIZON * MIRROR_SCALE)
+    const paint = above.getContext('2d')!
+    const compose = () => {
+      if (lights.current) drawLights(lights.current, seconds.current)
+      for (const board of [boards.sky, lights.current, boards.clouds, boards.land]) {
+        if (!board) continue
+        paint.globalAlpha = board === lights.current ? view.aurora : 1
+        paint.drawImage(board, 0, 0, above.width, above.height)
+      }
+    }
     const draw = () => {
       if (!mirror.current) return
-      mirror.current.getContext('2d')!.clearRect(0, 0, MIRROR_SIZE.width, MIRROR_SIZE.height)
-      if (lights.current) {
-        drawLights(lights.current, seconds.current)
-        drawLightsOnWater(mirror.current, lights.current, view.aurora)
-      }
-      drawMirrored(mirror.current, { picture: reflections.land, left: 0, waterline: HORIZON }, seconds.current)
+      if (lights.current) compose()
+      drawMirrored(mirror.current, { picture: above, left: -OVERLAP / MIRROR_SCALE, waterline: HORIZON, above: HORIZON }, seconds.current, 1.25)
       drawGlints(mirror.current, view.sunIsUp ? view.sun : view.moon, seconds.current)
-      if (!reflections.ship || voyage === undefined) return
+      if (!boards.ship || voyage === undefined) return
       const left = shipLeft(voyageNow(voyage))
-      drawMirrored(mirror.current, { picture: reflections.ship, left: left - SHIP_BLUR_MARGIN, waterline: SHIP.waterline }, seconds.current)
+      drawMirrored(mirror.current, { picture: boards.ship, left, waterline: SHIP.waterline, above: SHIP.above }, seconds.current, 1.15)
       drawWake(mirror.current, { x: left + SHIP.amidships, waterline: SHIP.waterline, colour: String(view.look.rip0) }, seconds.current)
     }
+    compose()
     draw()
     if (!play) return
-    const framesPerDrawing = sails ? 2 : 4
     let frame = 0
     const frames = setInterval(() => {
       seconds.current += 1 / FRAMES_PER_SECOND
       stage.current?.style.setProperty('--seconds', seconds.current.toFixed(2))
-      if (++frame % framesPerDrawing === 0) draw()
+      if (++frame % FRAMES_PER_DRAWING === 0) draw()
     }, 1000 / FRAMES_PER_SECOND)
     return () => clearInterval(frames)
-  }, [reflections, view, voyage, sails, play])
+  }, [boards, view, voyage, play])
 
   return { stage, lights, mirror }
 }

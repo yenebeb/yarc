@@ -1,8 +1,14 @@
-import { fill } from './draw.mjs'
+import { tenth, hundredth, seeded } from './draw.mjs'
 
-const LOOP = 210
-const STREAKS = [[7.6, 0, 60], [8.8, 92, 70], [6.6, 150, 48]]
+const LOOP = 193
 
-/** Streaks of falling water, twice the waterfall's height so they can slide down half of it without a seam. */
-export const draw = () => fill('snow1', STREAKS.flatMap(([left, top, long]) => [-LOOP, 0, LOOP].map((turn) =>
-  `M${left} ${top + turn}q1.6 ${long / 2} 0 ${long}q-1.6 ${-long / 2} 0 ${-long}Z`)).join(''), ' opacity="0.7"')
+export function draw() {
+  const random = seeded(5)
+  let streaks = ''
+  for (let streak = 0; streak < 26; streak++) {
+    const left = tenth(1 + random() * 43), top = tenth(random() * LOOP), long = tenth(16 + random() * 42), wide = tenth(0.7 + random() * 1.3)
+    const drop = (from) => `M${left} ${from}l${wide} ${tenth(long * 0.6)}l${tenth(-wide * 0.6)} ${tenth(long * 0.4)}l${tenth(-wide * 0.8)} ${tenth(-long * 0.5)}Z`
+    streaks += `<path d="${drop(top)}${drop(top + LOOP)}${drop(top - LOOP)}" fill="${streak % 3 ? '{snow0}' : '{wall0/snow1/50}'}" opacity="${hundredth(0.35 + random() * 0.5)}"/>`
+  }
+  return streaks
+}
