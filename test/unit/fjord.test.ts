@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { fjordAt, light, northernLights, voyageAt } from '../../src/renderer/src/sea/fjord-light.ts'
 import { FIXED_DAY } from '../../src/shared/sun.ts'
@@ -32,13 +34,13 @@ test('no colour jumps from one minute to the next, all day and across midnight',
   }
 })
 
-test('the ship passes about one day in twelve, once, between nine in the morning and ten at night, and never two days running', () => {
+test('the ship passes about one day in eleven, once, sailing in from the edge, between nine in the morning and ten at night, and never two days running', () => {
   const sailings = DAYS.filter((day) => MINUTES.some((hours) => voyageAt(day, hours) !== undefined))
   assert.ok(sailings.length > DAYS.length / 16 && sailings.length < DAYS.length / 9)
   assert.ok(sailings.every((day, index) => day - 1 !== sailings[index - 1]))
   for (const day of sailings) {
     const minutes = MINUTES.filter((hours) => voyageAt(day, hours) !== undefined)
-    assert.equal(minutes.length, 4)
+    assert.deepEqual(minutes.map((hours) => voyageAt(day, hours)), [0, 0.25, 0.5, 0.75])
     assert.ok(minutes[0] >= 9 && minutes[3] < 22.2)
   }
 })
@@ -52,4 +54,20 @@ test('the northern lights keep their strength through one night, midnight includ
 test('the northern lights only show once it is dark', () => {
   assert.equal(at(13, 20_803).aurora, 0)
   assert.ok(at(23, 20_803).aurora > 0.9)
+})
+
+test('the path of light on the water fades out with the sun and in with the moon', () => {
+  const strengths = MINUTES.map((hours) => at(hours)).map(({ sunIsUp, sun, moon }) => (sunIsUp ? sun : moon).strength)
+  assert.ok(strengths.every((strength, minute) => Math.abs(strength - strengths.at(minute - 1)!) < 0.06))
+})
+
+test('every picture of the fjord is filled in completely at every hour, on the shortest and the longest day', () => {
+  const folder = join(import.meta.dirname, '../../src/renderer/public/fjord')
+  const drawings = readdirSync(folder).map((name) => readFileSync(join(folder, name), 'utf8'))
+  for (const day of [{ sunrise: 9.5, sunset: 14.5 }, FIXED_DAY, { sunrise: 2, sunset: 22 }]) {
+    for (let hours = 0; hours < 24; hours++) {
+      const view = fjordAt({ hours, day }, 20_803)
+      for (const drawing of drawings) assert.doesNotMatch(light(drawing, view), /undefined|NaN|[{}]/)
+    }
+  }
 })

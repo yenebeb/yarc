@@ -4,7 +4,7 @@ import type { Space } from './types'
 
 export type SeaTime = 'night' | 'dawn' | 'sunrise' | 'day' | 'sunset' | 'dusk'
 
-export const hasLandscape = (background: Space['background']) => !!background
+export const hasLandscape = (background: Space['background']) => background === 'sea' || background === 'harbour' || background === 'gallery' || background === 'fjord'
 
 export function appearanceOf(space: Pick<Space, 'appearance' | 'background' | 'gallery'>, seaIsDark: boolean, galleryDay?: number): Space['appearance'] {
   if (space.background === 'gallery') return galleryIsDark(space.gallery, galleryDay) ? 'dark' : 'light'

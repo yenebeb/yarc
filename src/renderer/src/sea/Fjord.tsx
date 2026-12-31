@@ -18,17 +18,24 @@ interface Props {
 
 const DRAWINGS = ['sky', 'clouds', 'mountains', 'fall', 'shores', 'water', 'near', 'boat', 'ship'] as const
 const FRAME_MS = 80
-/** A few bright stars in the sky's picture slowly swell and fade. */
-const TWINKLING = [[158, 108], [700, 180], [1508, 122]]
+const TWINKLING = [[700, 180], [1508, 122]]
 type Pictures = Record<(typeof DRAWINGS)[number], string>
 
+async function loadDrawing(name: string) {
+  const response = await fetch(`./fjord/${name}.svg`)
+  if (!response.ok) throw new Error(`${name} didn't load`)
+  return [name, await response.text()]
+}
+
 let loading: Promise<Pictures> | undefined
-const loadDrawings = () => (loading ??= Promise.all(DRAWINGS.map(async (name) => [name, await (await fetch(`./fjord/${name}.svg`)).text()]))
+const loadDrawings = () => (loading ??= Promise.all(DRAWINGS.map(loadDrawing))
   .then((drawings) => Object.fromEntries(drawings)))
 
 function usePictures(view: FjordView) {
   const [drawings, setDrawings] = useState<Pictures>()
-  useEffect(() => void loadDrawings().then(setDrawings), [])
+  useEffect(() => {
+    if (!drawings) void loadDrawings().then(setDrawings, () => (loading = undefined))
+  }, [drawings, view])
   return useMemo(() => drawings && (Object.fromEntries(DRAWINGS.map((name) => [name, asPicture(light(drawings[name], view))])) as Pictures), [drawings, view])
 }
 
@@ -37,13 +44,14 @@ const place = (left: number, top: number, width: number): CSSProperties => ({ le
 function Ship({ picture, voyage, play }: { picture: string; voyage: number; play: boolean }) {
   const ship = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    if (!ship.current || !play) return
+    if (!ship.current) return
     const from = shipLeft(0), to = shipLeft(1), here = shipLeft(voyage)
     const crossing = ship.current.animate(
       [from, to].map((left) => ({ translate: (left - here) * 100 / SHIP.width + '%' })),
       { duration: CROSSING_MS, easing: `steps(${CROSSING_MS / FRAME_MS})`, fill: 'both' }
     )
     crossing.currentTime = voyageNow(voyage) * CROSSING_MS
+    if (!play) crossing.pause()
     return () => crossing.cancel()
   }, [voyage, play])
   return (
@@ -57,30 +65,32 @@ export default function Fjord({ clock, localDay, moving, home, sidebar }: Props)
   const play = useMotion(moving && !!home)
   const view = useMemo(() => fjordAt(clock, localDay), [clock, localDay])
   const pictures = usePictures(view)
-  const { stage, lights, mirror } = useLivingLight(pictures, view, play)
+  const voyage = home && view.voyage
+  const { stage, lights, mirror } = useLivingLight(pictures, view, voyage, play)
   if (!pictures) return null
   const layer = (name: keyof Pictures) => <img className="fjord-layer" alt="" src={pictures[name]} />
-  const seated = !view.sunIsUp ? 'rest-lit' : view.voyage === undefined ? 'rest-day' : 'watch'
+  const watching = voyage !== undefined && view.sunIsUp
+  const captain = (pose: string, opacity: number) => opacity > 0 && <img className="fjord-captain" alt="" src={`./harbour/${pose}.svg`} style={{ ...place(1190, 726, 182), opacity }} />
   return (
     <div className="fjord" aria-hidden="true" style={{ '--sidebar': sidebar + 'px' } as CSSProperties}>
-      {sidebar > 0 && <div className="fjord-sidebar"><div className="fjord-stage">{layer('sky')}{layer('clouds')}{layer('mountains')}{layer('shores')}{layer('water')}</div></div>}
+      {sidebar > 0 && <div className="fjord-sidebar"><div className="fjord-stage">{layer('sky')}{layer('clouds')}{layer('mountains')}{layer('water')}</div></div>}
       <div className="fjord-scene">
         <div ref={stage} className="fjord-stage" data-moving={play || undefined}>
           {layer('sky')}
           {view.aurora > 0 && <canvas ref={lights} className="fjord-lights" {...LIGHTS_SIZE} style={{ opacity: view.aurora }} />}
           {layer('clouds')}
-          {view.look.stars === 1 && TWINKLING.map(([left, top], index) => <span key={left} className="fjord-star" style={{ ...place(left, top, 12), '--turn': index } as CSSProperties} />)}
-          {home && view.gulls && <img className="fjord-gulls" alt="" src="./harbour/gulls.svg" style={place(view.crossed < 0.5 ? 880 : 520, 236, 190)} />}
+          {view.twinkle > 0 && TWINKLING.map(([left, top], index) => <span key={left} className="fjord-star" style={{ ...place(left, top, 12), '--turn': index, '--shine': view.twinkle } as CSSProperties} />)}
+          {home && view.gulls > 0 && <img className="fjord-gulls" alt="" src="./harbour/gulls.svg" style={{ ...place(view.crossed < 0.5 ? 880 : 520, 236, 190), '--seen': view.gulls } as CSSProperties} />}
           {layer('mountains')}
-          <div className="fjord-fall" style={{ ...place(521, 440, 16), opacity: view.look.fall }}><img alt="" src={pictures.fall} /></div>
+          <div className="fjord-fall" style={{ ...place(590.6, 440, 16), opacity: view.look.fall }}><img alt="" src={pictures.fall} /></div>
           {layer('shores')}
           {layer('water')}
           <canvas ref={mirror} className="fjord-mirror" {...MIRROR_SIZE} />
           {home && <>
-            {view.voyage !== undefined && <Ship picture={pictures.ship} voyage={view.voyage} play={play} />}
+            {voyage !== undefined && <Ship picture={pictures.ship} voyage={voyage} play={play} />}
             {layer('near')}
             <img className="fjord-boat" alt="" src={pictures.boat} style={place(996, 850, 180)} />
-            <img className="fjord-captain" alt="" src={`./harbour/${seated}${play ? '-breeze' : ''}.svg`} style={place(1190, 726, 182)} />
+            {watching ? captain('watch', 1) : <>{view.nightfall < 1 && captain('rest-day', 1)}{captain('rest-lit', view.nightfall)}</>}
           </>}
         </div>
       </div>

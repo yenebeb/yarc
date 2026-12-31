@@ -5,7 +5,7 @@ export const SCENES: Record<'day' | 'night', Record<string, SkyAndHorizon>> = {
   day: {
     sea: ['color-mix(in oklab, var(--space) 45%, #9fbcf9)', '#f9cdb8'],
     harbour: ['#6aa9d8', '#f8c795'],
-    fjord: ['#6fa8dc', '#f0c3a0'],
+    fjord: ['#93bedb', '#f5dec0'],
     seto: ['#9999c8', '#f0aca6'],
     nordland: ['#7cc4dc', '#7fbfb4'],
     amalfi: ['#6f9cc6', '#e0976c'],
@@ -15,7 +15,7 @@ export const SCENES: Record<'day' | 'night', Record<string, SkyAndHorizon>> = {
   night: {
     sea: ['color-mix(in oklab, var(--space) 40%, #19164c)', 'color-mix(in oklab, var(--space) 60%, #262c96)'],
     harbour: ['#2447a0', '#4f78b8'],
-    fjord: ['#143c72', '#1f7f7c']
+    fjord: ['#1e3259', '#32586a']
   }
 }
 

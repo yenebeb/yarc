@@ -12,7 +12,6 @@ export function drawingBoard(width: number, height: number) {
   return canvas
 }
 
-/** Two broad veils, each softer at its hem and its top than in between. */
 const VEILS = [
   { from: 240, to: 1500, foot: 350, slope: -0.05, height: 330, strength: 0.62, pace: 0.05 },
   { from: 900, to: 1900, foot: 400, slope: -0.1, height: 300, strength: 0.46, pace: 0.037 }
@@ -46,7 +45,6 @@ export function drawLights(canvas: HTMLCanvasElement, seconds: number) {
   }
 }
 
-/** All the still water gives back of the northern lights: a faint wash of their colour. */
 export function drawLightsOnWater(canvas: HTMLCanvasElement, lights: HTMLCanvasElement, strength: number) {
   const paint = canvas.getContext('2d')!
   paint.globalAlpha = 0.3 * strength
@@ -59,15 +57,12 @@ export function drawLightsOnWater(canvas: HTMLCanvasElement, lights: HTMLCanvasE
 export interface Mirrored {
   picture: HTMLCanvasElement
   left: number
-  /** Where the thing meets the water. */
   waterline: number
 }
 
 const SLICE = 2
-/** How much wider a reflection is drawn, so that its swaying never shows a gap at the scene's edge. */
 const SPARE = 4
 
-/** Something seen in the water: slices of its picture that lean slowly to and fro, further apart toward the viewer. */
 export function drawMirrored(canvas: HTMLCanvasElement, { picture, left, waterline }: Mirrored, seconds: number) {
   const paint = canvas.getContext('2d')!
   const line = Math.round((waterline - HORIZON) * MIRROR_SCALE)
@@ -81,13 +76,11 @@ interface Water {
   squash: number
   depth: number
   blur: number
-  /** How far the picture is drawn past the board's sides, so that the blur doesn't fade it there. */
   spill: number
   strength: number
   shade: string
 }
 
-/** The picture of something above the water as the water shows it: upside down, squashed, blurred and gone after a while. */
 export function reflectionOf(picture: HTMLCanvasElement, { squash, depth, blur, spill, strength, shade }: Water) {
   const board = drawingBoard(picture.width, depth * MIRROR_SCALE)
   const paint = board.getContext('2d')!
@@ -121,7 +114,6 @@ const GLINTS = 34
 const fraction = (value: number) => value - Math.floor(value)
 const scatter = (value: number, salt: number) => fraction(Math.sin(value * 12.9898 + salt * 78.233) * 43758.5453)
 
-/** The narrow path of light under the sun or moon: a soft glow, and a few streaks that slowly come and go. */
 export function drawGlints(canvas: HTMLCanvasElement, { x, colour, strength }: { x: number; colour: string; strength: number }, seconds: number) {
   if (!strength) return
   const paint = canvas.getContext('2d')!
@@ -148,17 +140,16 @@ export function drawGlints(canvas: HTMLCanvasElement, { x, colour, strength }: {
 }
 
 const WAKE_LINES = 14
-const BOW = -150, STERN = 128
+const BOW = -92, STERN = 100
 
-/** Waves that run off the bow and fold out behind the ship, which sails to the left. */
 export function drawWake(canvas: HTMLCanvasElement, { x, waterline, colour }: { x: number; waterline: number; colour: string }, seconds: number) {
   const paint = canvas.getContext('2d')!
   const line = (waterline - HORIZON) * MIRROR_SCALE
   paint.fillStyle = colour
   for (let number = 0; number < WAKE_LINES; number++) {
     const age = fraction(number / WAKE_LINES + seconds * 0.04)
-    paint.globalAlpha = 0.45 * Math.sin(Math.PI * age ** 0.6)
-    streak(paint, (x + BOW + age * 560) * MIRROR_SCALE, line + (2 + age * 44) * MIRROR_SCALE, (40 + age * 110) * MIRROR_SCALE, 1.2)
+    paint.globalAlpha = 0.26 * Math.sin(Math.PI * age ** 0.6)
+    streak(paint, (x + BOW + age * 560) * MIRROR_SCALE, line + (2 + age * 26) * MIRROR_SCALE, (40 + age * 110) * MIRROR_SCALE, 1.2)
   }
   paint.globalAlpha = 0.5
   streak(paint, (x + BOW - 14) * MIRROR_SCALE, line + 1, (STERN - BOW + 22) * MIRROR_SCALE, 1.2)

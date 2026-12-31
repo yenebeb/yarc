@@ -1,5 +1,4 @@
 export type Paint = Record<string, string | number>
-/** Hand-picked colours for each light, and how strong the stars, lamps and so on are in it. */
 export const LOOKS: Record<'dawn' | 'day' | 'sunset' | 'dusk' | 'night' | 'lights' | 'golden' | 'blueHour', Paint> = {
   dawn: {
     sky0: '#7683b8', sky1: '#a8a2cb', sky2: '#e3c0cb', sky3: '#fae0cc', haze: '#f3d6d0', cloud: '#f4d3d0', cloudS: 0.34, stars: 0, dark: 0,
@@ -7,7 +6,7 @@ export const LOOKS: Record<'dawn' | 'day' | 'sunset' | 'dusk' | 'night' | 'light
     snow0: '#f2dbdd', snow1: '#bcb5d6', fall: 0.6, grass: '#6d7099', shore: '#474b78', tree: '#3b3f6b', water1: '#a3a0c8', deep: '#565b91', rip0: '#fdeee6',
     cabin: '#a45a68', trim: '#ead7dc', roof: '#454670', pane: '#54557f', window: '#ffd27a', lit: 0.5, lampS: 0, deck: '#b39298', lip: '#dcbcb9',
     side: '#4c4e7c', plank: '#866a80', post: '#393d69', postHi: '#626591', beak: '#d99a5a', hull0: '#a0707f', hull1: '#65507a',
-    ship0: '#7f5a70', ship1: '#544568', band: '#7a62b4', gilt: '#e6c59f', sail0: '#f5e0dc', sail1: '#c5abc6', mark0: '#7459b4', mark1: '#5c4799', mast: '#444370'
+    ship0: '#7f5a70', ship1: '#544568', band: '#7a62b4', gilt: '#e6c59f', sail: '#f5e0dc', mark: '#7459b4', mast: '#444370'
   },
   day: {
     sky0: '#7fb0d6', sky1: '#9fc8e0', sky2: '#c9e1e6', sky3: '#f3eeda', haze: '#e6ede6', cloud: '#ffffff', cloudS: 0.36, stars: 0, dark: 0,
@@ -15,7 +14,7 @@ export const LOOKS: Record<'dawn' | 'day' | 'sunset' | 'dusk' | 'night' | 'light
     snow0: '#f7f8f4', snow1: '#cbdce4', fall: 0.7, grass: '#6b978f', shore: '#3f6c78', tree: '#33606d', water1: '#76b1ba', deep: '#2f6b82', rip0: '#f4fbf4',
     cabin: '#b5554a', trim: '#f4eee2', roof: '#3f5b6b', pane: '#507486', window: '#ffd27a', lit: 0, lampS: 0, deck: '#c7a17e', lip: '#e8ceae',
     side: '#3f6878', plank: '#9a755c', post: '#2d5264', postHi: '#557c8b', beak: '#e3a04c', hull0: '#a9745a', hull1: '#6b5257',
-    ship0: '#8f655a', ship1: '#5a4657', band: '#7a62be', gilt: '#ebc981', sail0: '#fbf6ea', sail1: '#c9d1df', mark0: '#7459c0', mark1: '#5c469c', mast: '#40506a'
+    ship0: '#8f655a', ship1: '#5a4657', band: '#7a62be', gilt: '#ebc981', sail: '#fbf6ea', mark: '#7459c0', mast: '#40506a'
   },
   sunset: {
     sky0: '#66709f', sky1: '#a98ca9', sky2: '#e6ad94', sky3: '#f9d9a2', haze: '#f6cfa4', cloud: '#f5c0a4', cloudS: 0.34, stars: 0.1, dark: 0,
@@ -23,7 +22,7 @@ export const LOOKS: Record<'dawn' | 'day' | 'sunset' | 'dusk' | 'night' | 'light
     snow0: '#f0cdb4', snow1: '#b195aa', fall: 0.55, grass: '#6f5f78', shore: '#433f63', tree: '#383659', water1: '#b98b98', deep: '#4f4a78', rip0: '#ffe9cb',
     cabin: '#974e54', trim: '#ecccb7', roof: '#3e3a5d', pane: '#544c70', window: '#ffd27a', lit: 0.75, lampS: 0.8, deck: '#b08373', lip: '#deb090',
     side: '#453f64', plank: '#835d62', post: '#35325a', postHi: '#5f547c', beak: '#d8924f', hull0: '#9b6560', hull1: '#5d465f',
-    ship0: '#80565f', ship1: '#4d3d58', band: '#7056a6', gilt: '#eebd84', sail0: '#f7d9bb', sail1: '#c096a2', mark0: '#694fa4', mark1: '#553f88', mast: '#3f3a5e'
+    ship0: '#80565f', ship1: '#4d3d58', band: '#7056a6', gilt: '#eebd84', sail: '#f7d9bb', mark: '#694fa4', mast: '#3f3a5e'
   },
   night: {
     sky0: '#0d1735', sky1: '#152549', sky2: '#213a60', sky3: '#34506f', haze: '#345173', cloud: '#5b7796', cloudS: 0.15, stars: 1, dark: 1,
@@ -31,7 +30,7 @@ export const LOOKS: Record<'dawn' | 'day' | 'sunset' | 'dusk' | 'night' | 'light
     snow0: '#8098b4', snow1: '#4c6785', fall: 0.3, grass: '#182c45', shore: '#0f1f36', tree: '#0c1a2f', water1: '#1b3253', deep: '#0c1833', rip0: '#a5bfd4',
     cabin: '#4a3442', trim: '#6e8093', roof: '#132339', pane: '#1c3049', window: '#ffcb70', lit: 1, lampS: 1, deck: '#4b566c', lip: '#76879c',
     side: '#13233b', plank: '#333f57', post: '#0f1d34', postHi: '#2d4059', beak: '#8c7655', hull0: '#38435f', hull1: '#1f2b45',
-    ship0: '#333853', ship1: '#1e2440', band: '#4a4684', gilt: '#a5957c', sail0: '#8696b4', sail1: '#52638a', mark0: '#403c80', mark1: '#2e2b60', mast: '#17233b'
+    ship0: '#333853', ship1: '#1e2440', band: '#4a4684', gilt: '#a5957c', sail: '#8696b4', mark: '#403c80', mast: '#17233b'
   },
   dusk: {
     sky0: '#3b4478', sky1: '#6d6798', sky2: '#b090a8', sky3: '#e6b8a8', haze: '#c39aa4', cloud: '#c090a6', cloudS: 0.28, stars: 0.4, dark: 0.3,

@@ -9,7 +9,7 @@ type Lab = [lightness: number, greenRed: number, blueYellow: number]
 
 const clamp = (value: number, least = 0, most = 1) => Math.min(most, Math.max(least, value))
 const between = (from: number, to: number, amount: number) => from + (to - from) * amount
-export function ramp(value: number, from: number, to: number) {
+function ramp(value: number, from: number, to: number) {
   const along = clamp((value - from) / (to - from))
   return along * along * (3 - 2 * along)
 }
@@ -17,22 +17,17 @@ export function ramp(value: number, from: number, to: number) {
 const toLinear = (channel: number) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
 const toChannel = (light: number) => clamp(Math.round(255 * (light <= 0.0031308 ? 12.92 * light : 1.055 * light ** (1 / 2.4) - 0.055)), 0, 255)
 
-const labs = new Map<string, Lab>()
 function labOf(hex: string): Lab {
-  const known = labs.get(hex)
-  if (known) return known
   const number = parseInt(hex.slice(1), 16)
   const [red, green, blue] = [number >> 16, (number >> 8) & 255, number & 255].map((channel) => toLinear(channel / 255))
   const long = Math.cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue)
   const medium = Math.cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue)
   const short = Math.cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue)
-  const lab: Lab = [
+  return [
     0.2104542553 * long + 0.793617785 * medium - 0.0040720468 * short,
     1.9779984951 * long - 2.428592205 * medium + 0.4505937099 * short,
     0.0259040371 * long + 0.7827717662 * medium - 0.808675766 * short
   ]
-  labs.set(hex, lab)
-  return lab
 }
 
 function hexOf([lightness, greenRed, blueYellow]: Lab) {
@@ -47,7 +42,7 @@ function hexOf([lightness, greenRed, blueYellow]: Lab) {
 
 const mixLab = (from: Lab, to: Lab, amount: number): Lab => [between(from[0], to[0], amount), between(from[1], to[1], amount), between(from[2], to[2], amount)]
 
-export function mix(from: string, to: string, amount: number) {
+function mix(from: string, to: string, amount: number) {
   if (amount <= 0 || from === to) return from
   return amount >= 1 ? to : hexOf(mixLab(labOf(from), labOf(to), amount))
 }
@@ -55,7 +50,7 @@ export function mix(from: string, to: string, amount: number) {
 const VIOLET = [0.55, -0.75]
 const colourfulness = ([, greenRed, blueYellow]: Lab) => Math.hypot(greenRed, blueYellow)
 
-/** Between a warm hour and a cold one a colour would pass through grey; twilight goes through violet instead. */
+/** A straight blend between a warm hour and a cold one passes through grey, where a real twilight is violet. */
 function mixHours(from: string, to: string, amount: number) {
   if (amount <= 0 || from === to) return from
   if (amount >= 1) return to
@@ -80,25 +75,23 @@ const GOLDEN_MORNING = { ...goldenOf(LOOKS.dawn), glintS: 0 }
 const GOLDEN_EVENING = goldenOf(LOOKS.sunset)
 const NORTHERN_LIGHTS = { ...LOOKS.night, ...LOOKS.lights }
 
-/** The same day always draws the same number, so every window agrees without asking. */
 function drawn(localDay: number, salt: number) {
   let bits = Math.imul(localDay ^ (salt * 0x9e3779b1), 0x85ebca6b)
   bits = Math.imul(bits ^ (bits >>> 13), 0xc2b2ae35)
   return ((bits ^ (bits >>> 16)) >>> 0) / 2 ** 32
 }
 
-/** 0 is a dark night, 1 the strongest. The night after midnight still belongs to the evening before. */
 export function northernLights(localDay: number, hours: number) {
   return ramp(drawn(hours < 12 ? localDay - 1 : localDay, 1), 0.12, 0.85)
 }
 
-export const CROSSING_HOURS = 4 / 60
+export const CROSSING_MINUTES = 4
 const sails = (localDay: number) => drawn(localDay, 2) < 0.1
 
-/** How far the YARC ship has come, 0 to 1. She passes about one day in ten, once, and never two days in a row. */
 export function voyageAt(localDay: number, hours: number) {
   if (!sails(localDay) || sails(localDay - 1)) return undefined
-  const along = (hours - between(9, 22, drawn(localDay, 3))) / CROSSING_HOURS
+  const departure = Math.floor(60 * between(9, 22, drawn(localDay, 3)))
+  const along = (Math.round(hours * 60) - departure) / CROSSING_MINUTES
   return along >= 0 && along < 1 ? along : undefined
 }
 
@@ -140,12 +133,12 @@ export function fjordAt(clock: SunClock, localDay: number) {
   const lights = northernLights(localDay, clock.hours)
   const colours = lookAt(clock, lights)
   const sun = {
-    x: between(430, 822, ramp(sunCrossed, -0.15, 1)),
+    x: between(540, 822, ramp(sunCrossed, -0.15, 1)),
     y: HORIZON + 58 - 574 * sunLift ** 0.8,
     size: 30 + 10 * (1 - sunLift) ** 2,
     shown: sunIsUp ? ramp(Math.min(crossed, 1 - crossed), 0, 0.004) : 0,
     colour: String(colours.glint),
-    strength: Number(colours.glintS)
+    strength: Number(colours.glintS) * ramp(1 - crossed, 0, 0.06)
   }
   const moon = {
     x: between(950, 520, crossed),
@@ -162,7 +155,14 @@ export function fjordAt(clock: SunClock, localDay: number) {
     sunX: Math.round(sun.x), sunY: Math.round(sun.y), sunR: Math.round(sun.size), sunS: sun.shown, glowR: Math.round(150 + 170 * (1 - sunLift) ** 2),
     moonX: Math.round(moon.x), moonY: Math.round(moon.y), moonS: Math.round(moon.shown * 100) / 100
   }
-  return { look, sunIsUp, crossed, lift, sunLift, moonlight, sun, moon, aurora, gulls: sunIsUp && Math.min(crossed, 1 - crossed) < 0.25, voyage: voyageAt(localDay, clock.hours) }
+  const nearHorizon = Math.min(crossed, 1 - crossed)
+  return {
+    look, sunIsUp, crossed, sunLift, moonlight, sun, moon, aurora,
+    gulls: sunIsUp ? ramp(nearHorizon, 0, 0.02) * (1 - ramp(nearHorizon, 0.23, 0.25)) : 0,
+    twinkle: ramp(Number(colours.stars), 0.85, 1),
+    nightfall: ramp(Number(colours.dark), 0, 0.3),
+    voyage: voyageAt(localDay, clock.hours)
+  }
 }
 
 export type FjordView = ReturnType<typeof fjordAt>
@@ -171,13 +171,11 @@ const FULL_SHADE = 0.06
 const SKYLIGHT = 0.2
 const NOTCH = 822
 
-/** How squarely a face looks at a light, from 0 to 1. */
 function facing([right, up, near, x]: number[], lightX: number, height: number) {
   const across = clamp((lightX - x) / 420, -1.6, 1.6), towards = 0.5
   return ramp((right * across + up * height + near * towards) / (Math.hypot(across, height, towards) * Math.hypot(right, up, near)), -0.05, 0.85)
 }
 
-/** The sun's light climbs down the mountains as it rises, and up them again until some time after it has set. */
 function sunlight({ sun, sunLift }: FjordView, geometry: number[]) {
   const shadowTop = 420 * (1 - ramp(sunLift, 0, 0.38))
   return facing(geometry, sun.x, 0.3 + 1.1 * sunLift) * ramp(HORIZON - geometry[4], shadowTop - 110, shadowTop + 50)
@@ -194,11 +192,7 @@ function face(view: FjordView, name: string, geometry: number[]) {
   return mix(lit, WARMTH, fromSun * (1 - ramp(sunLift, 0.1, 0.5)) * (name.startsWith('snow') ? 0.2 : 0.12))
 }
 
-/**
- * Fills in a drawing's colours for this minute.
- * `{name}` is a colour or strength, `{one/other/40}` is 40% of the way from one to the other,
- * `{rock~right,up,near,x,y}` a rock face with that direction and place.
- */
+/** `{name}` is a colour or strength, `{one/other/40}` a mix, `{rock~right,up,near,x,y}` a face with that direction and place. */
 export function light(drawing: string, view: FjordView) {
   return drawing.replace(/\{([^{}]+)\}/g, (_token, inside: string) => {
     const [rock, geometry] = inside.split('~')

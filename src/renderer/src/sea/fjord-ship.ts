@@ -1,10 +1,10 @@
-import { CROSSING_HOURS, WIDTH } from './fjord-light'
+import { CROSSING_MINUTES, WIDTH } from './fjord-light'
 
-export const CROSSING_MS = CROSSING_HOURS * 3_600_000
 const MINUTE_MS = 60_000
+export const CROSSING_MS = CROSSING_MINUTES * MINUTE_MS
 
-/** The ship's picture: 290 of its 310 stand above the waterline, 260 of its 440 are ahead of amidships. */
-export const SHIP = { width: 440, height: 310, above: 290, amidships: 260, waterline: 716 }
+/** The ship's picture: 232 of its 248 stand above the waterline, 208 of its 352 are ahead of amidships. */
+export const SHIP = { width: 352, height: 248, above: 232, amidships: 208, waterline: 696 }
 
 export const shipLeft = (voyage: number) => WIDTH + 20 - (WIDTH + SHIP.width + 40) * voyage
 

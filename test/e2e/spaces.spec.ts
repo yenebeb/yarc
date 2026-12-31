@@ -640,6 +640,25 @@ test('going from the harbour at night to a light space, the frame around the pag
   await expect.poll(stepUnderThePage).toBeLessThan(12)
 })
 
+test('Fjord can be chosen in Edit Space, shows its pictures and Captain, and stands still on battery', async () => {
+  const editor = await openSpaceEditor()
+  await editor.getByRole('radio', { name: 'Fjord' }).click()
+  await saveSpaceEditor(editor)
+  const ui = await sidebar()
+  await ui.emulateMedia({ reducedMotion: 'no-preference' })
+  await app.evaluate(({ powerMonitor }) => {
+    ;(globalThis as any).arcBrowser.window.win.focus()
+    powerMonitor.emit('on-ac')
+  })
+  await expect(ui.locator('.fjord-captain')).toBeVisible()
+  await expect.poll(() => ui.locator('.fjord-layer').evaluateAll((layers) => layers.length > 0 && layers.every((layer) => (layer as HTMLImageElement).naturalWidth > 0))).toBe(true)
+  const moving = ui.locator('.fjord-stage[data-moving]')
+  await expect(moving).toHaveCount(1)
+  await app.evaluate(({ powerMonitor }) => { powerMonitor.emit('on-battery') })
+  await expect(moving).toHaveCount(0)
+  await expect(ui.locator('.fjord-captain')).toBeVisible()
+})
+
 test('Harbour stops moving on battery and with Reduce Motion', async () => {
   await dispatch({ type: 'updateSpace', id: (await space()).id, background: 'harbour' })
   const ui = await sidebar()

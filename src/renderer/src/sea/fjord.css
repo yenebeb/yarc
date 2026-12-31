@@ -7,8 +7,7 @@
   pointer-events: none;
 }
 
-.fjord-scene,
-.fjord-sidebar {
+.fjord {
   container-type: size;
 }
 
@@ -18,7 +17,6 @@
   width: var(--sidebar);
 }
 
-/* The scene runs on under a sidebar at the left. At the right it would cover Captain, so there the sidebar gets a piece of its own. */
 .sidebar-right .fjord-sidebar {
   display: block;
 }
@@ -27,7 +25,7 @@
   right: var(--sidebar);
 }
 
-/* One clock moves everything: fjord-water.ts counts --seconds up while the scene plays, so it draws once per tick and not once per part. */
+/* Chromium paints once per tick when everything moves by one clock, and once per part when each has an animation. */
 .fjord-stage {
   --seconds: 18;
   --stage-width: max(100cqw, 100cqh * 1586 / 992);
@@ -52,6 +50,12 @@
   height: 100%;
 }
 
+.fjord-sidebar .fjord-stage {
+  right: auto;
+  left: 0;
+  scale: -1 1;
+}
+
 .fjord-lights {
   --sky-height: 64.516%;
 
@@ -72,6 +76,7 @@
   position: absolute;
   aspect-ratio: 16 / 200;
   overflow: hidden;
+  mask-image: linear-gradient(transparent, var(--black) 15%);
 }
 
 .fjord-fall img {
@@ -93,7 +98,7 @@
   aspect-ratio: 1;
   translate: -50% -50%;
   background: var(--sea-star);
-  opacity: calc(sin(var(--seconds) * 0.2rad + var(--turn) * 2rad) * 0.4 + 0.4);
+  opacity: calc(var(--shine) * (sin(var(--seconds) * 0.2rad + var(--turn) * 2rad) * 0.4 + 0.4));
   clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
 }
 
@@ -113,7 +118,7 @@
   --flown: calc(mod(var(--seconds), 90) / 90);
 
   transform: translate(calc(60% - var(--flown) * 120%), calc(10% - var(--flown) * 22%));
-  opacity: min(0.85, var(--flown) * 6, (1 - var(--flown)) * 6);
+  opacity: calc(var(--seen) * min(0.85, var(--flown) * 6, (1 - var(--flown)) * 6));
 }
 
 .fjord-fall img {
@@ -124,7 +129,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(color-mix(in srgb, var(--sea-frost) 56%, transparent), transparent 10%);
+  background: linear-gradient(color-mix(in srgb, var(--sea-frost) 56%, transparent), color-mix(in srgb, var(--sea-frost) 30%, transparent) 9%, transparent 32%);
 }
 
 .start-surface .fjord::after {

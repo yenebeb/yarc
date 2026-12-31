@@ -4,7 +4,7 @@ import logo from '../../../../build/icon.svg'
 import { arc } from '../api'
 import { Icon, type IconName } from '../icons'
 import { GalleryDaily, GalleryLocal, GalleryPicture, GallerySetup } from './spotlight-gallery'
-import { SeaClockPicture, SeaPicture, SeaStartPage, SeaStill, SeaTurnItOn } from './spotlight-sea'
+import { FjordPicture, SeaClockPicture, SeaPicture, SeaStartPage, SeaStill, SeaTurnItOn } from './spotlight-sea'
 import { AiApps, AiAppsConnect, AiAppsInCharge, AiAppsReads } from './spotlight-agent'
 import './spotlights.css'
 
@@ -595,6 +595,7 @@ const PICTURES: Record<string, () => ReactNode> = {
   'gallery-setup': GallerySetup,
   'gallery-daily': GalleryDaily,
   'gallery-local': GalleryLocal,
+  fjord: FjordPicture,
   'sea-clock': SeaClockPicture,
   'extension-side-panel': ExtensionSidePanel,
   'ai-hints': AiHints,

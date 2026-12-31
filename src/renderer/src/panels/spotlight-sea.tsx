@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react'
 import { arc } from '../api'
 import { Icon, type IconName } from '../icons'
 import { seaAt, stillSea } from '../../../shared/sea'
 import { clockText, FIXED_DAY } from '../../../shared/sun'
+import Fjord from '../sea/Fjord'
 import { Sea } from '../sea/Sea'
 
 function StartPage() {
@@ -53,20 +55,29 @@ export function SeaPicture() {
 
 const HOURS_OF_THE_DAY = [13, 18.75, 23.5]
 
-export function SeaClockPicture() {
+function ThroughTheDay({ hours, scene }: { hours: number[]; scene: (hour: number) => ReactNode }) {
   return (
     <div className="sea-clock-scene">
-      {HOURS_OF_THE_DAY.map((hour) => (
+      {hours.map((hour) => (
         <figure key={hour}>
-          <span className="sea-clock-sea">
-            <Sea view={seaAt(hour, FIXED_DAY)} moving />
-          </span>
+          <span className="sea-clock-sea">{scene(hour)}</span>
           <figcaption>{clockText(hour)}</figcaption>
         </figure>
       ))}
     </div>
   )
 }
+
+export const SeaClockPicture = () => <ThroughTheDay hours={HOURS_OF_THE_DAY} scene={(hour) => <Sea view={seaAt(hour, FIXED_DAY)} moving />} />
+
+const DAY_WITH_NORTHERN_LIGHTS = 20_803
+const FJORD_HOURS = [13, 18.25, 23]
+
+export const FjordPicture = () => (
+  <ThroughTheDay hours={FJORD_HOURS} scene={(hours) => (
+    <Fjord clock={{ hours, day: FIXED_DAY }} localDay={DAY_WITH_NORTHERN_LIGHTS} moving={false} sidebar={0} home={{ x: 0, y: 0, width: 640, height: 420 }} />
+  )} />
+)
 
 const ON_THE_SEA = ['Right-click the space’s name', 'Choose Edit Space', 'Pick Background: Sea', 'Save']
 
