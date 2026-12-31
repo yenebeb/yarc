@@ -4,11 +4,11 @@ import { cx } from '../api'
 import { lazyPanel } from '../lazy-panel'
 import type { useSeaNow } from './useSeaNow'
 import { BIG_DIPPER, HORIZON, LITTLE_DIPPER, NORTH_STAR, SEA_DRAWN_HEIGHT, STAR_STAGGER_SECONDS, STARS, WAVES, wavePath, wavePhase, type Disc, type SeaView } from '../../../shared/sea'
-import { Fireworks } from './Fireworks'
 import { endFade, showScene, type Scene } from './scene-stack'
 import { seaPalette } from './sea-palette'
 import './sea.css'
 
+const Fireworks = lazyPanel(() => import('./Fireworks'), (show) => show.Fireworks)
 const Harbour = lazyPanel(() => import('./Harbour'), (scene) => scene.default)
 
 export function SpaceLandscape({ space, sea, moving, home, sidebar }: { space: Space; sea: ReturnType<typeof useSeaNow>; moving: boolean; home?: Rect; sidebar: number }) {

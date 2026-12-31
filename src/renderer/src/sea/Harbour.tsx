@@ -2,10 +2,12 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from '
 import { commandBarPlace } from '../../../shared/command-bar-place'
 import { BIG_DIPPER, LITTLE_DIPPER, type SunClock } from '../../../shared/sea'
 import type { Rect } from '../../../shared/types'
+import { lazyPanel } from '../lazy-panel'
 import { useWindowSize } from '../window-size'
-import { Fireworks } from './Fireworks'
 import { fleet, harbourAt, HEIGHT, POLARIS, skyHeight, sunScale, WIDTH, type Boat, type HarbourView } from './harbour-clock'
 import './harbour.css'
+
+const Fireworks = lazyPanel(() => import('./Fireworks'), (show) => show.Fireworks)
 
 interface Props {
   clock: SunClock
