@@ -90,12 +90,12 @@ export function reflectionOf(picture: HTMLCanvasElement, { squash, depth, blur, 
   paint.resetTransform()
   paint.filter = 'none'
   paint.globalCompositeOperation = 'source-atop'
-  paint.globalAlpha = 0.4
+  paint.globalAlpha = 0.6
   paint.fillStyle = shade
   paint.fillRect(0, 0, board.width, board.height)
   paint.globalAlpha = 1
   const fade = paint.createLinearGradient(0, 0, 0, board.height)
-  for (const [offset, share] of [[0, 1], [0.35, 0.8], [0.7, 0.3], [1, 0]]) fade.addColorStop(offset, `rgb(0 0 0 / ${share * strength})`)
+  for (const [offset, share] of [[0, 1], [0.3, 0.75], [0.6, 0.25], [1, 0]]) fade.addColorStop(offset, `rgb(0 0 0 / ${share * strength})`)
   paint.globalCompositeOperation = 'destination-in'
   paint.fillStyle = fade
   paint.fillRect(0, 0, board.width, board.height)

@@ -11,14 +11,13 @@ export const stop = (offset, paint, opacity = 1) => `<stop offset="${offset}" st
 const at = ([x, y]) => rounded(x) + ' ' + rounded(y)
 export const angular = (points) => 'M' + points.map(at).join('L') + 'Z'
 
-/** A closed shape whose corners are worn off. */
-export function worn(points, radius = 14) {
-  const towards = (corner, neighbour) => lerp(corner, neighbour, Math.min(0.5, radius / Math.hypot(neighbour[0] - corner[0], neighbour[1] - corner[1])))
-  return points.map((corner, index) => {
-    const before = points.at(index - 1), after = points[(index + 1) % points.length]
-    return `${index ? 'L' : 'M'}${at(towards(corner, before))}Q${at(corner)} ${at(towards(corner, after))}`
-  }).join('') + 'Z'
+export function slab(paint, [right, up, near], leftEdge, rightEdge) {
+  const points = [...leftEdge, ...rightEdge.toReversed()]
+  const centre = [0, 1].map((axis) => Math.round(points.reduce((sum, point) => sum + point[axis], 0) / points.length))
+  return fill(`${paint}~${[right, up, near, ...centre]}`, angular(points))
 }
 
-/** A thin streak that lies on the water. */
+export const air = (name, top, above, below) => `<linearGradient id="${name}" gradientUnits="userSpaceOnUse" x2="0" y1="${top}" y2="${HORIZON}">${stop(0, ...above)}${stop(1, ...below)}</linearGradient>`
+export const inAir = (name, outlines) => `<path fill="url(#${name})" d="${outlines.map(angular).join('')}"/>`
+
 export const ripple = (x, y, width, thick) => `M${x} ${y}q${rounded(width * 0.4)} ${-thick} ${width} 0q${rounded(-width * 0.4)} ${thick} ${-width} 0Z`

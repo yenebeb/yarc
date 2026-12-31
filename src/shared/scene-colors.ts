@@ -15,7 +15,7 @@ export const SCENES: Record<'day' | 'night', Record<string, SkyAndHorizon>> = {
   night: {
     sea: ['color-mix(in oklab, var(--space) 40%, #19164c)', 'color-mix(in oklab, var(--space) 60%, #262c96)'],
     harbour: ['#2447a0', '#4f78b8'],
-    fjord: ['#1e3259', '#32586a']
+    fjord: ['#1e3259', '#3f6b7a']
   }
 }
 

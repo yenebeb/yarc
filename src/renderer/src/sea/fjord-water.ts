@@ -37,8 +37,8 @@ export function useLivingLight(pictures: { mountains: string; shores: string; sh
       rasterized([pictures.mountains, pictures.shores], WIDTH, HEIGHT, HORIZON),
       sails ? rasterized([pictures.ship], SHIP.width, SHIP.height, SHIP.above, SHIP_BLUR_MARGIN) : undefined
     ]).then(([land, ship]) => stale || setReflections({
-      land: reflectionOf(land, { squash: 0.55, depth: 170, blur: 5, spill: 10, strength: 0.75, shade }),
-      ship: ship && reflectionOf(ship, { squash: 0.6, depth: 150, blur: 4, spill: 0, strength: 0.5, shade })
+      land: reflectionOf(land, { squash: 0.72, depth: 260, blur: 7, spill: 10, strength: 0.75, shade }),
+      ship: ship && reflectionOf(ship, { squash: 0.72, depth: 150, blur: 5, spill: 0, strength: 0.7, shade })
     }))
     return () => void (stale = true)
   }, [pictures, sails, shade])
