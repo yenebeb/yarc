@@ -104,7 +104,7 @@ test("the still seas show one moon at night, one sun at dawn and sunrise, and no
   for (const time of ['night', 'dawn', 'sunrise'] as const) assert.equal(stillSea(time).light, undefined)
 })
 
-test('fireworks light the nights from New Year's Eve through January, only once it is dark', () => {
+test('fireworks light every night of January and the one before it, only once it is dark', () => {
   const fireworks = (year: number, month: number, date: number, hours: number) => fireworksAt(new Date(year, month - 1, date, hours), { hours, day: FIXED_DAY })
   assert.ok(fireworks(2026, 12, 31, 21) && fireworks(2027, 1, 1, 0) && fireworks(2027, 1, 1, 22) && fireworks(2027, 1, 31, 22) && fireworks(2027, 2, 1, 2))
   assert.ok(!fireworks(2026, 12, 31, 2) && !fireworks(2026, 12, 30, 22) && !fireworks(2027, 2, 1, 22))
