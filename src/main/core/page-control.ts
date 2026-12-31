@@ -1,8 +1,8 @@
 // How an AI app acts on a page (features/agent.ts): input and a guard on the page's requests, all through the DevTools protocol, so it works on a tab no window shows.
 import type { WebContents } from 'electron'
 import { AGENT_KEYS } from '../../shared/agent'
-import { centerOf, describeNodeIsSecret, holdDebugger, liveNodeIsSecret, placeOf, withDebugger } from './page-devtools'
-import { documentUrl, knownFrameSessions, nodeAt, prepareFrames, type PageNode, type Point } from './page-frames'
+import { describeNodeIsSecret, holdDebugger, liveNodeIsSecret, placeOf, withDebugger } from './page-devtools'
+import { documentUrl, knownFrameSessions, nodeAt, prepareFrames, sendTo, type PageNode, type Point, type Send } from './page-frames'
 
 const send = (wc: WebContents, method: string, params?: object, sessionId?: string) => wc.debugger.sendCommand(method, params, sessionId)
 
@@ -41,18 +41,31 @@ async function clickHiddenChoice(node: PageNode): Promise<boolean> {
   }
 }
 
-async function pressAt(wc: WebContents, at: Point): Promise<void> {
-  for (const type of ['mousePressed', 'mouseReleased']) await send(wc, 'Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 })
+async function pressAt(mouse: Send, at: Point): Promise<void> {
+  for (const type of ['mousePressed', 'mouseReleased']) await mouse('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 })
+}
+
+interface Placed {
+  inFrame: Point
+  inPage: Point
+  node?: PageNode
+}
+
+async function placed(wc: WebContents, target: Target): Promise<Placed> {
+  if (typeof target !== 'number') return { inFrame: target, inPage: target }
+  const node = await nodeAt(wc, target)
+  return { ...(await placeOf(wc, node)), node }
 }
 
 export function clickAt(wc: WebContents, target: Target): Promise<void> {
   return withDebugger(wc, async () => {
-    if (typeof target !== 'number') return pressAt(wc, target)
+    if (typeof target !== 'number') return pressAt(sendTo(wc), target)
     const node = await nodeAt(wc, target)
     const place = await placeOf(wc, node)
     // A page that draws its own radio buttons and checkboxes hides the real input, so a click at its spot lands elsewhere. Anything else gets the real click, covered or not.
     if (!(await clickReaches(node, place.inFrame)) && (await clickHiddenChoice(node))) return
-    await pressAt(wc, place.inPage)
+    // Chromium sends the page's mouse events to a frame of another site by where it last drew that frame, which just after a scroll is elsewhere: the frame's own session takes them where they are meant.
+    await pressAt(node.send, place.inFrame)
   })
 }
 
@@ -61,10 +74,14 @@ const DRAG_STEPS = 12
 /** Pages that follow the pointer (sliders, sortable lists, a line drawn between two dots) need the moves in between, not just the two ends. */
 export function dragBetween(wc: WebContents, from: Target, to: Target): Promise<void> {
   return withDebugger(wc, async () => {
-    const start = typeof from === 'number' ? await centerOf(wc, from) : from
-    const end = typeof to === 'number' ? await centerOf(wc, to) : to
-    const mouse = (type: string, at: { x: number; y: number }, held: boolean) =>
-      send(wc, 'Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: held || type === 'mouseReleased' ? 'left' : 'none', buttons: held ? 1 : 0, clickCount: 1 })
+    const first = await placed(wc, from)
+    const last = await placed(wc, to)
+    // Within one frame of another site the frame's own session takes the drag, like a click; any other drag goes through the page.
+    const frame = first.node?.frame && first.node.frame === last.node?.frame ? first.node : undefined
+    const [start, end] = frame ? [first.inFrame, last.inFrame] : [first.inPage, last.inPage]
+    const sendMouse = frame?.send ?? sendTo(wc)
+    const mouse = (type: string, at: Point, held: boolean) =>
+      sendMouse('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: held || type === 'mouseReleased' ? 'left' : 'none', buttons: held ? 1 : 0, clickCount: 1 })
     await mouse('mouseMoved', start, false)
     await mouse('mousePressed', start, true)
     for (let step = 1; step <= DRAG_STEPS; step++) await mouse('mouseMoved', { x: start.x + ((end.x - start.x) * step) / DRAG_STEPS, y: start.y + ((end.y - start.y) * step) / DRAG_STEPS }, true)
