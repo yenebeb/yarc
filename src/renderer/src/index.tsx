@@ -44,9 +44,9 @@ function useUndoKey(): void {
   }, [])
 }
 
-/** Every space on Harbour shows the same one; a sea has its space's colours, and a gallery its picture. */
+/** Every space on Harbour or Fjord shows the same one; a sea has its space's colours, and a gallery its picture. */
 function sceneId({ id, background }: Space): string | undefined {
-  return background === 'harbour' ? background : background && `${background}-${id}`
+  return background === 'harbour' || background === 'fjord' ? background : background && `${background}-${id}`
 }
 
 function App() {

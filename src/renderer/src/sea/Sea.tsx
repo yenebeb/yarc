@@ -9,11 +9,12 @@ import { seaPalette } from './sea-palette'
 import './sea.css'
 
 const Harbour = lazyPanel(() => import('./Harbour'), (scene) => scene.default)
+const Fjord = lazyPanel(() => import('./Fjord'), (scene) => scene.default)
 
 export function SpaceLandscape({ space, sea, moving, home, sidebar }: { space: Space; sea: ReturnType<typeof useSeaNow>; moving: boolean; home?: Rect; sidebar: number }) {
   if (space.background === 'sea') return <Sea view={sea.view} moving={moving} water={space.color} sky={space.color2} sidebar={sidebar} />
-  if (space.background !== 'harbour') return null
-  return <Harbour clock={sea.clock} localDay={sea.localDay} moving={moving} home={home} sidebar={sidebar} />
+  const Landscape = space.background === 'harbour' ? Harbour : space.background === 'fjord' ? Fjord : undefined
+  return Landscape && <Landscape clock={sea.clock} localDay={sea.localDay} moving={moving} home={home} sidebar={sidebar} />
 }
 
 export function SceneFade({ id, background, children }: { id: string | undefined; background?: Space['background']; children: ReactNode }) {

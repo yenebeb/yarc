@@ -21,12 +21,12 @@ function rayPicture() {
   ray = drawingBoard(1, RAY_HEIGHT)
   const paint = ray.getContext('2d')!
   const colours = paint.createLinearGradient(0, 0, 0, RAY_HEIGHT)
-  colours.addColorStop(0, 'rgb(122 92 255 / 0)')
-  colours.addColorStop(0.3, 'rgb(98 120 240 / 0.16)')
-  colours.addColorStop(0.6, 'rgb(52 208 190 / 0.4)')
-  colours.addColorStop(0.86, 'rgb(84 255 170 / 0.85)')
-  colours.addColorStop(0.95, 'rgb(190 255 214 / 0.8)')
-  colours.addColorStop(1, 'rgb(190 255 214 / 0)')
+  colours.addColorStop(0, 'rgb(150 80 255 / 0)')
+  colours.addColorStop(0.28, 'rgb(120 104 250 / 0.18)')
+  colours.addColorStop(0.55, 'rgb(48 196 200 / 0.38)')
+  colours.addColorStop(0.82, 'rgb(60 245 150 / 0.86)')
+  colours.addColorStop(0.93, 'rgb(130 255 176 / 0.8)')
+  colours.addColorStop(1, 'rgb(60 245 150 / 0)')
   paint.fillStyle = colours
   paint.fillRect(0, 0, 1, RAY_HEIGHT)
   return ray
@@ -48,7 +48,7 @@ const CURTAINS: Curtain[] = [
   { from: 560, to: 1700, foot: 330, slope: -0.09, sway: 40, height: 260, strength: 0.5, pace: 0.041 },
   { from: 60, to: 980, foot: 196, slope: -0.03, sway: 26, height: 170, strength: 0.3, pace: 0.063 }
 ]
-const RAYS = 170
+const RAYS = 130
 
 export function drawLights(canvas: HTMLCanvasElement, seconds: number) {
   const paint = canvas.getContext('2d')!
@@ -83,18 +83,86 @@ export interface Mirrored {
   above: number
 }
 
-/** Something standing in the water, seen in it: upside down, in thin slices that slide to and fro, more the nearer they are. */
+const waves = [
+  { length: 19, pace: 1.5, share: 0.36 },
+  { length: 8.3, pace: -2.3, share: 0.36 },
+  { length: 3.7, pace: 3.4, share: 0.28 }
+]
+
+/** How the surface leans at a depth from 0, the far shore, to 1, right in front: long waves nearby are thin lines far away. */
+function swellAt(depth: number, seconds: number, pass: number) {
+  const distance = 260 / (depth + 0.12)
+  return waves.reduce((sum, { length, pace, share }) => sum + share * Math.sin(distance * (1 + pass * 0.13) / length + seconds * pace + pass * 2.1), 0)
+}
+
+/** Something standing in the water, seen in it: upside down and sliding to and fro in slices, twice over so its edges stay soft. */
 export function drawMirrored(canvas: HTMLCanvasElement, { picture, left, waterline, above }: Mirrored, seconds: number, squash: number) {
   const paint = canvas.getContext('2d')!
   const { height } = canvas
-  const line = (waterline - HORIZON) * MIRROR_SCALE, tall = above * MIRROR_SCALE
-  for (let top = Math.round(line); top < height;) {
-    const depth = top / height
-    const thick = 1 + Math.round(depth * 3)
-    const swell = Math.sin(top * 0.9 / (0.5 + depth) + seconds * 1.7) + 0.6 * Math.sin(top * 0.37 - seconds * 1.1)
-    const row = tall - (top - line) * squash - thick + swell * 2.2 * depth
-    if (row < 0) return
-    paint.drawImage(picture, 0, Math.min(row, tall - thick), picture.width, thick, left * MIRROR_SCALE + swell * (0.4 + 5.5 * depth), top, picture.width, thick)
-    top += thick
+  const line = Math.round((waterline - HORIZON) * MIRROR_SCALE), tall = above * MIRROR_SCALE
+  for (const pass of [0, 1]) {
+    paint.globalAlpha = pass ? 0.45 : 1
+    for (let top = line; top < height; top++) {
+      const depth = top / height
+      const swell = swellAt(depth, seconds, pass)
+      const row = tall - (top - line) * squash - 2 + swell * (0.5 + 6 * depth)
+      if (row < 0) break
+      paint.drawImage(picture, 0, Math.min(row, tall - 1), picture.width, 1, left * MIRROR_SCALE + swell * (0.5 + 3.4 * depth), top, picture.width, 1)
+    }
   }
+  paint.globalAlpha = 1
+}
+
+/** A thin curved streak, the shape of every ripple and glint here. */
+function sliver(paint: CanvasRenderingContext2D, left: number, top: number, width: number, thick: number) {
+  paint.beginPath()
+  paint.moveTo(left, top)
+  paint.quadraticCurveTo(left + width * 0.4, top - thick * 2, left + width, top)
+  paint.quadraticCurveTo(left + width * 0.6, top + thick, left, top)
+  paint.fill()
+}
+
+const GLINTS = 130
+const fraction = (value: number) => value - Math.floor(value)
+const scatter = (value: number, salt: number) => fraction(Math.sin(value * 12.9898 + salt * 78.233) * 43758.5453)
+
+/** The path of light under the sun or moon: glints that each flare and fade in their own time. */
+export function drawGlints(canvas: HTMLCanvasElement, { x, colour, strength }: { x: number; colour: string; strength: number }, seconds: number) {
+  const paint = canvas.getContext('2d')!
+  const { height } = canvas
+  paint.fillStyle = colour
+  for (let number = 0; number < GLINTS; number++) {
+    const life = fraction(number * 0.618) + seconds * (0.16 + 0.2 * fraction(number * 0.371))
+    const turn = Math.floor(life) * GLINTS + number
+    const depth = scatter(turn, 1) ** 1.8
+    const across = (scatter(turn, 2) + scatter(turn, 3) - 1) * (26 + 120 * depth)
+    const width = 7 + 34 * depth * (0.3 + scatter(turn, 4)), thick = 0.55 + 0.75 * depth
+    const top = 3 + depth * height * 0.9, left = x * MIRROR_SCALE + across - width / 2
+    paint.globalAlpha = strength * Math.sin(Math.PI * fraction(life)) * (1 - 0.3 * depth)
+    sliver(paint, left, top, width, thick)
+  }
+  paint.globalAlpha = 1
+}
+
+const WAKE_LINES = 34
+const BOW = -150, STERN = 128
+
+/** Waves that run off the bow and fold out behind the ship, which sails to the left. */
+export function drawWake(canvas: HTMLCanvasElement, { x, waterline, colour }: { x: number; waterline: number; colour: string }, seconds: number) {
+  const paint = canvas.getContext('2d')!
+  const line = (waterline - HORIZON) * MIRROR_SCALE
+  paint.fillStyle = colour
+  for (let number = 0; number < WAKE_LINES; number++) {
+    const fromBow = number % 2 === 0
+    const age = fraction(number / WAKE_LINES + seconds * 0.09)
+    const back = (fromBow ? BOW : STERN) + age * (fromBow ? 620 : 420)
+    const nearer = fromBow ? 2 + age * 62 : 1 + age * 18 * Math.sin(number)
+    const width = (fromBow ? 26 : 34) + age * 90
+    paint.globalAlpha = (1 - age) ** 1.3 * (fromBow ? 0.75 : 0.6)
+    sliver(paint, (x + back) * MIRROR_SCALE, line + nearer * MIRROR_SCALE, width * MIRROR_SCALE, 1.6 - 0.7 * age)
+    if (fromBow) sliver(paint, (x + back) * MIRROR_SCALE, line - nearer * 0.28 * MIRROR_SCALE, width * 0.8 * MIRROR_SCALE, 0.9 - 0.4 * age)
+  }
+  paint.globalAlpha = 0.85
+  sliver(paint, (x + BOW - 14) * MIRROR_SCALE, line + 1, (STERN - BOW + 22) * MIRROR_SCALE, 1.1)
+  paint.globalAlpha = 1
 }

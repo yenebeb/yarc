@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import type { SunClock } from '../../../shared/sea'
 import type { Rect } from '../../../shared/types'
 import { LIGHTS_SIZE, MIRROR_SIZE } from './fjord-canvas'
-import { asPicture, CROSSING_HOURS, fjordAt, HEIGHT, light, WIDTH, type FjordView } from './fjord-light'
-import { SHIP, shipLeft } from './fjord-ship'
+import { asPicture, fjordAt, HEIGHT, light, WIDTH, type FjordView } from './fjord-light'
+import { CROSSING_MS, SHIP, shipLeft, voyageNow } from './fjord-ship'
 import { useLivingLight } from './fjord-water'
 import { useMotion } from './use-motion'
 import './fjord.css'
@@ -16,7 +16,10 @@ interface Props {
   sidebar: number
 }
 
-const DRAWINGS = ['sky', 'mountains', 'shores', 'water', 'near', 'boat', 'ship'] as const
+const DRAWINGS = ['sky', 'mountains', 'fall', 'shores', 'water', 'near', 'boat', 'ship'] as const
+const FRAME_MS = 80
+/** The bright stars in the sky's picture flare up now and then. */
+const TWINKLING = [[1307, 162], [772, 236], [446, 92], [902, 66], [1512, 128]]
 type Pictures = Record<(typeof DRAWINGS)[number], string>
 
 let loading: Promise<Pictures> | undefined
@@ -35,8 +38,12 @@ function Ship({ picture, voyage, play }: { picture: string; voyage: number; play
   const ship = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (!ship.current || !play) return
-    const from = shipLeft(voyage), to = shipLeft(1)
-    const crossing = ship.current.animate([{ translate: '0' }, { translate: (to - from) * 100 / SHIP.width + '%' }], { duration: (1 - voyage) * CROSSING_HOURS * 3_600_000, fill: 'forwards' })
+    const from = shipLeft(0), to = shipLeft(1), here = shipLeft(voyage)
+    const crossing = ship.current.animate(
+      [from, to].map((left) => ({ translate: (left - here) * 100 / SHIP.width + '%' })),
+      { duration: CROSSING_MS, easing: `steps(${CROSSING_MS / FRAME_MS})`, fill: 'both' }
+    )
+    crossing.currentTime = voyageNow(voyage) * CROSSING_MS
     return () => crossing.cancel()
   }, [voyage, play])
   return (
@@ -53,15 +60,18 @@ export default function Fjord({ clock, localDay, moving, home, sidebar }: Props)
   const { lights, mirror } = useLivingLight(pictures, view, play)
   if (!pictures) return null
   const layer = (name: keyof Pictures) => <img className="fjord-layer" alt="" src={pictures[name]} />
-  const seated = view.voyage ? 'watch' : view.sunIsUp ? 'rest-day' : 'rest-lit'
+  const seated = view.voyage !== undefined ? 'watch' : view.sunIsUp ? 'rest-day' : 'rest-lit'
   return (
-    <div className="fjord" aria-hidden="true" data-night={!view.sunIsUp || undefined}>
-      {sidebar > 0 && <div className="fjord-sidebar" style={{ width: sidebar }}><div className="fjord-stage">{layer('sky')}{layer('mountains')}{layer('shores')}</div></div>}
+    <div className="fjord" aria-hidden="true" style={{ '--sidebar': sidebar + 'px' } as CSSProperties}>
+      {sidebar > 0 && <div className="fjord-sidebar"><div className="fjord-stage">{layer('sky')}{layer('mountains')}{layer('shores')}</div></div>}
       <div className="fjord-scene">
         <div className="fjord-stage" data-moving={play || undefined}>
           {layer('sky')}
           {view.aurora > 0 && <canvas ref={lights} className="fjord-lights" {...LIGHTS_SIZE} style={{ opacity: view.aurora }} />}
+          {view.look.stars === 1 && TWINKLING.map(([left, top], index) => <span key={left} className="fjord-star" style={{ ...place(left, top, 26), animationDelay: `${-index * 0.9}s` }} />)}
+          {home && view.gulls && <img className="fjord-gulls" alt="" src="./harbour/gulls.svg" style={place(view.crossed < 0.5 ? 880 : 520, 236, 190)} />}
           {layer('mountains')}
+          <div className="fjord-fall" style={{ ...place(413, 446, 46), opacity: view.look.fall }}><img alt="" src={pictures.fall} /></div>
           {layer('shores')}
           <canvas ref={mirror} className="fjord-mirror" {...MIRROR_SIZE} />
           {layer('water')}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { drawingBoard, drawLights, drawMirrored, MIRROR_SCALE, MIRROR_SIZE } from './fjord-canvas'
+import { drawGlints, drawingBoard, drawLights, drawMirrored, drawWake, MIRROR_SCALE, MIRROR_SIZE } from './fjord-canvas'
 import { HEIGHT, HORIZON, WIDTH, type FjordView } from './fjord-light'
-import { SHIP, shipLeft } from './fjord-ship'
+import { SHIP, shipLeft, voyageNow } from './fjord-ship'
 
 const FRAMES_PER_SECOND = 12
 const OVERLAP = 12
@@ -53,15 +53,20 @@ export function useLivingLight(pictures: { sky: string; mountains: string; shore
         paint.drawImage(board, 0, 0, above.width, above.height)
       }
     }
+    let frame = 0
     const draw = () => {
       const seconds = now()
-      if (view.aurora && lights.current) {
+      if (view.aurora && lights.current && frame++ % 2 === 0) {
         drawLights(lights.current, seconds)
         compose()
       }
       if (!mirror.current) return
       drawMirrored(mirror.current, { picture: above, left: -OVERLAP / MIRROR_SCALE, waterline: HORIZON, above: HORIZON }, seconds, 1.25)
-      if (boards.ship) drawMirrored(mirror.current, { picture: boards.ship, left: shipLeft(view.voyage ?? 0), waterline: SHIP.waterline, above: SHIP.above }, seconds, 1.1)
+      drawGlints(mirror.current, view.sunIsUp ? view.sun : view.moon, seconds)
+      if (!boards.ship || view.voyage === undefined) return
+      const left = shipLeft(play ? voyageNow(view.voyage) : view.voyage)
+      drawMirrored(mirror.current, { picture: boards.ship, left, waterline: SHIP.waterline, above: SHIP.above }, seconds, 1.15)
+      drawWake(mirror.current, { x: left + SHIP.amidships, waterline: SHIP.waterline, colour: String(view.look.rip0) }, seconds)
     }
     compose()
     draw()

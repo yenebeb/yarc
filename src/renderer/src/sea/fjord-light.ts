@@ -52,13 +52,32 @@ export function mix(from: string, to: string, amount: number) {
   return amount >= 1 ? to : hexOf(mixLab(labOf(from), labOf(to), amount))
 }
 
+const VIOLET = [0.55, -0.75]
+const colourfulness = ([, greenRed, blueYellow]: Lab) => Math.hypot(greenRed, blueYellow)
+
+/** Between a warm hour and a cold one a colour would pass through grey; twilight goes through violet instead. */
+function mixHours(from: string, to: string, amount: number) {
+  if (amount <= 0 || from === to) return from
+  if (amount >= 1) return to
+  const one = labOf(from), other = labOf(to)
+  const [lightness, greenRed, blueYellow] = mixLab(one, other, amount)
+  const lost = between(colourfulness(one), colourfulness(other), amount) - Math.hypot(greenRed, blueYellow)
+  return hexOf([lightness, greenRed + lost * VIOLET[0], blueYellow + lost * VIOLET[1]])
+}
+
 function blend(from: Paint, to: Paint, amount: number): Paint {
   return Object.fromEntries(Object.entries(from).map(([name, value]) => [name, typeof value === 'number'
     ? Math.round(between(value, to[name] as number, amount) * 1000) / 1000
-    : mix(value, to[name] as string, amount)]))
+    : mixHours(value, to[name] as string, amount)]))
 }
 
 const DUSK = { ...blend(LOOKS.sunset, LOOKS.night, 0.55), ...LOOKS.dusk }
+const blueHourOf = (look: Paint) => ({ ...blend(look, LOOKS.night, 0.5), ...LOOKS.blueHour })
+const BLUE_MORNING = blueHourOf(LOOKS.dawn)
+const BLUE_EVENING = blueHourOf(DUSK)
+const goldenOf = (look: Paint) => ({ ...blend(look, LOOKS.day, 0.55), ...LOOKS.golden })
+const GOLDEN_MORNING = goldenOf(LOOKS.dawn)
+const GOLDEN_EVENING = goldenOf(LOOKS.sunset)
 const NORTHERN_LIGHTS = { ...LOOKS.night, ...LOOKS.lights }
 
 /** The same day always draws the same number, so every window agrees without asking. */
@@ -86,71 +105,91 @@ export function voyageAt(localDay: number, hours: number) {
 function lookAt({ hours, day }: SunClock, lights: number): Paint {
   const night = blend(LOOKS.night, NORTHERN_LIGHTS, lights)
   const { sunrise, sunset } = day
+  const noon = (sunrise + sunset) / 2
+  // A far northern summer night or winter day is too short for every look at its usual length.
+  const daytime = Math.min(1, (sunset - sunrise) / 6), nighttime = Math.min(1, (24 - sunset + sunrise) / 4.4)
+  const nextSunrise = sunrise + 24
   const turns: [hour: number, look: Paint][] = [
-    [sunset - 24 + 2, night],
-    [sunrise - 1.9, night],
-    [sunrise - 0.1, LOOKS.dawn],
-    [sunrise + 2.4, LOOKS.day],
-    [sunset - 2.8, LOOKS.day],
-    [sunset - 0.35, LOOKS.sunset],
-    [sunset + 0.65, DUSK],
-    [sunset + 2, night],
-    [sunrise + 24, night]
+    [noon, LOOKS.day],
+    [sunset - 3 * daytime, LOOKS.day],
+    [sunset - 1.5 * daytime, GOLDEN_EVENING],
+    [sunset - 0.35 * daytime, LOOKS.sunset],
+    [sunset + 0.6 * nighttime, DUSK],
+    [sunset + 1.35 * nighttime, BLUE_EVENING],
+    [sunset + 2.2 * nighttime, night],
+    [nextSunrise - 2 * nighttime, night],
+    [nextSunrise - nighttime, BLUE_MORNING],
+    [nextSunrise - 0.1 * nighttime, LOOKS.dawn],
+    [nextSunrise + 1.3 * daytime, GOLDEN_MORNING],
+    [nextSunrise + 3 * daytime, LOOKS.day],
+    [noon + 24, LOOKS.day]
   ]
-  const next = turns.findIndex(([hour]) => hour > hours)
+  const now = hours < noon ? hours + 24 : hours
+  const next = Math.max(1, turns.findIndex(([hour]) => hour > now))
   const [fromHour, from] = turns[next - 1]
   const [toHour, to] = turns[next]
-  return from === to ? from : blend(from, to, ramp(hours, fromHour, toHour))
+  return from === to ? from : blend(from, to, ramp(now, fromHour, toHour))
 }
 
 export function fjordAt(clock: SunClock, localDay: number) {
   const { sunIsUp, crossed } = skyPosition(clock.hours, clock.day)
   const lift = Math.sin(Math.PI * crossed)
+  const sunLift = sunIsUp ? lift : 0
+  const sunCrossed = sunIsUp ? crossed : Math.round(1 - crossed)
+  const moonlight = sunIsUp ? 0 : ramp(Math.min(crossed, 1 - crossed), 0.01, 0.12)
   const lights = northernLights(localDay, clock.hours)
   const colours = lookAt(clock, lights)
   const sun = {
-    x: between(330, 822, ramp(crossed, -0.15, 1)),
-    y: HORIZON + 24 - 540 * lift ** 0.8,
-    size: 27 + 25 * (1 - lift) ** 2,
-    shown: sunIsUp ? ramp(Math.min(crossed, 1 - crossed), 0, 0.02) : 0
+    x: between(330, 822, ramp(sunCrossed, -0.15, 1)),
+    y: HORIZON + 58 - 574 * sunLift ** 0.8,
+    size: 27 + 25 * (1 - sunLift) ** 2,
+    shown: sunIsUp ? ramp(Math.min(crossed, 1 - crossed), 0, 0.004) : 0,
+    colour: String(colours.glint),
+    strength: Number(colours.glintS)
   }
   const moon = {
-    x: between(1260, 560, crossed),
+    x: between(1090, 420, crossed),
     y: 330 - 200 * lift ** 0.7,
-    shown: sunIsUp ? 0 : ramp(Math.min(crossed, 1 - crossed), 0.01, 0.09)
+    shown: moonlight,
+    colour: '#ffe7ad',
+    strength: 0.85 * moonlight
   }
-  const aurora = lights * ramp(colours.dark as number, 0.55, 1)
+  const aurora = lights < 0.05 ? 0 : lights * ramp(colours.dark as number, 0.55, 1)
   const look: Paint = {
     ...colours,
-    sunX: Math.round(sun.x), sunY: Math.round(sun.y), sunR: Math.round(sun.size), sunS: sun.shown, glowR: Math.round(150 + 330 * (1 - lift) ** 2),
+    sunX: Math.round(sun.x), sunY: Math.round(sun.y), sunR: Math.round(sun.size), sunS: sun.shown, glowR: Math.round(150 + 330 * (1 - sunLift) ** 2),
     moonX: Math.round(moon.x), moonY: Math.round(moon.y), moonS: Math.round(moon.shown * 100) / 100
   }
-  return { look, sunIsUp, crossed, lift, sun, moon, aurora, voyage: voyageAt(localDay, clock.hours) }
+  return { look, sunIsUp, crossed, lift, sunLift, moonlight, sun, moon, aurora, gulls: sunIsUp && Math.min(crossed, 1 - crossed) < 0.25, voyage: voyageAt(localDay, clock.hours) }
 }
 
 export type FjordView = ReturnType<typeof fjordAt>
 
-const FULL_SHADE = 0.12
+const FULL_SHADE = 0.06
+const SKYLIGHT = 0.2
+const NOTCH = 822
 
-/** How much light falls on a rock face: its angle to the sun or moon, and whether the sun has reached that high up the mountain yet. */
-function sunlight({ sunIsUp, lift, sun, moon }: FjordView, [right, up, near, x, y]: number[]) {
-  const source = sunIsUp ? sun : moon
-  const across = clamp((source.x - x) / 420, -1.6, 1.6), height = sunIsUp ? 0.3 + 1.1 * lift : 0.8, towards = 0.5
-  const length = Math.hypot(across, height, towards) * Math.hypot(right, up, near)
-  const facing = (right * across + up * height + near * towards) / length
-  const reached = sunIsUp ? ramp(HORIZON - y, 420 * (1 - ramp(lift, 0, 0.34)) - 60, 420 * (1 - ramp(lift, 0, 0.34)) + 40) : 0.7
-  return ramp(facing, -0.05, 0.85) * reached
+/** How squarely a face looks at a light, from 0 to 1. */
+function facing([right, up, near, x]: number[], lightX: number, height: number) {
+  const across = clamp((lightX - x) / 420, -1.6, 1.6), towards = 0.5
+  return ramp((right * across + up * height + near * towards) / (Math.hypot(across, height, towards) * Math.hypot(right, up, near)), -0.05, 0.85)
+}
+
+/** The sun's light climbs down the mountains as it rises, and up them again until some time after it has set. */
+function sunlight({ sun, sunLift }: FjordView, geometry: number[]) {
+  const shadowTop = 420 * (1 - ramp(sunLift, 0, 0.38))
+  return facing(geometry, sun.x, 0.3 + 1.1 * sunLift) * ramp(HORIZON - geometry[4], shadowTop - 110, shadowTop + 50)
 }
 
 const WARMTH = '#ff9a5c'
 
 function face(view: FjordView, name: string, geometry: number[]) {
-  const { look, sunIsUp, lift } = view
-  const light = sunlight(view, geometry)
-  const lit = mix(look[name + '1'] as string, look[name + '0'] as string, FULL_SHADE + (1 - FULL_SHADE) * light)
-  if (!sunIsUp) return lit
-  const glow = light * (1 - ramp(lift, 0.1, 0.6)) * (name.startsWith('snow') ? 0.42 : 0.24)
-  return mix(lit, WARMTH, glow)
+  const { look, sunLift, moonlight, moon } = view
+  const fromSun = moonlight === 1 ? 0 : sunlight(view, geometry) * (1 - moonlight)
+  const fromMoon = moonlight === 0 ? 0 : facing(geometry, moon.x, 0.8) * 0.88 * moonlight
+  const shaded = FULL_SHADE + SKYLIGHT * facing(geometry, NOTCH, 0.9)
+  const lit = mix(look[name + '1'] as string, look[name + '0'] as string, shaded + (1 - shaded) * (fromSun + fromMoon))
+  return mix(lit, WARMTH, fromSun * (1 - ramp(sunLift, 0.1, 0.5)) * (name.startsWith('snow') ? 0.42 : 0.2))
 }
 
 /**

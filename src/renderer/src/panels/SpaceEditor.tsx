@@ -1,3 +1,4 @@
+import Fjord from '../sea/Fjord'
 import Harbour from '../sea/Harbour'
 import { GalleryImage, removePhoto, savePhoto } from '../sea/Gallery'
 import { Dialog } from './Dialog'
@@ -41,6 +42,7 @@ const BACKGROUNDS: { value: Background; label: string }[] = [
   { value: '', label: 'Color' },
   { value: 'sea', label: 'Sea' },
   { value: 'harbour', label: 'Harbour' },
+  { value: 'fjord', label: 'Fjord' },
   { value: 'gallery', label: 'Gallery' }
 ]
 
@@ -210,6 +212,7 @@ export function SpaceEditor({ state, close, spaceId, day }: { day: number; state
                   <span className="landscape-pick" aria-hidden="true">
                     {value === 'sea' && <Sea view={seaAt(14.6, FIXED_DAY)} moving={false} water={color} sky={color2 || undefined} />}
                     {value === 'harbour' && <Harbour clock={{ hours: 20.67, day: FIXED_DAY }} localDay={1} moving={false} sidebar={0} home={{ x: 0, y: 0, width: 800, height: 500 }} />}
+                    {value === 'fjord' && <Fjord clock={{ hours: 18.4, day: FIXED_DAY }} localDay={1} moving={false} sidebar={0} home={{ x: 0, y: 0, width: 800, height: 500 }} />}
                     {value === 'gallery' && <GalleryImage choice={gallery} day={day} small onMissing={missing} />}
                     {!value && <span className="colour-sample" />}
                   </span>
@@ -249,7 +252,7 @@ export function SpaceEditor({ state, close, spaceId, day }: { day: number; state
                 )}
               </div>
             </>
-          ) : background === 'harbour' || background === 'gallery' ? (
+          ) : background === 'harbour' || background === 'fjord' || background === 'gallery' ? (
             <div className="field">
               <span>Accent</span>
               <ColorRow label="Accent" value={color} onChange={setColor} />
@@ -283,7 +286,7 @@ export function SpaceEditor({ state, close, spaceId, day }: { day: number; state
                 <span className="sun-text">
                   <strong>Follow the sun where I am</strong>
                   <small>{sunLine(followsSun)}</small>
-                  <small>Applies to Sea and Harbour in every space.</small>
+                  <small>Applies to Sea, Harbour and Fjord in every space.</small>
                 </span>
                 <input type="checkbox" role="switch" className="bend-switch" aria-label="Follow the sun where I am" checked={followsSun} onChange={(event) => setFollowsSun(event.target.checked)} />
               </label>

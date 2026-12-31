@@ -218,7 +218,7 @@
 
 .background-picks {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--spacing-md);
   padding: var(--spacing-3xs) 0;
 }
@@ -257,7 +257,7 @@
 
 .landscape-pick .sea-north-star { --star-size: 7px; }
 .landscape-pick .sea-star { --star-size: 1px; }
-.landscape-pick .harbour::after { display: none; }
+.landscape-pick :is(.harbour, .fjord)::after { display: none; }
 .landscape-pick .harbour-pier { --pier-width: min(29cqw, 49cqh); }
 .background-picks button.on .landscape-pick { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
 .background-picks button:not(.on):hover .landscape-pick { box-shadow: 0 0 0 1px var(--text-2); }

@@ -1,27 +1,32 @@
-.fjord {
+.fjord,
+.fjord-scene,
+.fjord-sidebar {
   position: absolute;
   inset: 0;
-  display: flex;
   overflow: hidden;
   pointer-events: none;
 }
 
-.sidebar-right .fjord {
-  flex-direction: row-reverse;
-}
-
 .fjord-scene,
 .fjord-sidebar {
-  position: relative;
-  overflow: hidden;
   container-type: size;
 }
 
-.fjord-scene {
-  flex: 1;
+.fjord-sidebar {
+  display: none;
+  left: auto;
+  width: var(--sidebar);
 }
 
-/* Captain and the village sit at the bottom right, so that corner stays in view at every shape of window. */
+/* The scene runs on under a sidebar at the left. At the right it would cover Captain, so there the sidebar gets a piece of its own. */
+.sidebar-right .fjord-sidebar {
+  display: block;
+}
+
+.sidebar-right .fjord-scene {
+  right: var(--sidebar);
+}
+
 .fjord-stage {
   --stage-width: max(100cqw, 100cqh * 1586 / 992);
 
@@ -61,6 +66,18 @@
   height: var(--water-height);
 }
 
+.fjord-fall {
+  position: absolute;
+  aspect-ratio: 46 / 193;
+  overflow: hidden;
+  clip-path: polygon(0% 2%, 11% 0%, 28% 1%, 37% 3%, 37% 16%, 41% 28%, 50% 32%, 63% 37%, 70% 49%, 70% 60%, 78% 66%, 89% 78%, 100% 100%, 0% 100%, 9% 79%, 7% 69%, 15% 62%, 11% 51%, 15% 40%, 4% 35%, 0% 28%, 2% 15%);
+}
+
+.fjord-fall img {
+  bottom: 0;
+  width: 100%;
+}
+
 .fjord-ship img {
   position: static;
   width: 100%;
@@ -70,9 +87,62 @@
   scale: -1 1;
 }
 
-.fjord-stage[data-moving] .fjord-boat {
-  --swell-rise: 1.5%;
-  --swell-tilt: 0.6deg;
+.fjord-star {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: var(--sea-star);
+  clip-path: polygon(50% 0, 54% 46%, 100% 50%, 54% 54%, 50% 100%, 46% 54%, 0 50%, 46% 46%);
+  opacity: 0;
+}
 
-  animation: harbour-swell var(--duration-twinkle) steps(24) infinite alternate;
+.fjord-stage[data-moving] .fjord-star {
+  animation: fjord-twinkle var(--duration-twinkle) steps(20) infinite alternate;
+}
+
+.fjord-stage[data-moving] .fjord-fall img {
+  animation: fjord-pour var(--duration-glint) steps(30) infinite;
+}
+
+.fjord-stage[data-moving] .fjord-boat {
+  animation: fjord-bob var(--duration-twinkle) steps(24) infinite alternate;
+}
+
+.fjord-stage[data-moving] .fjord-gulls {
+  animation: fjord-flight var(--duration-flight) steps(216) infinite;
+}
+
+@keyframes fjord-twinkle {
+  50% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes fjord-pour {
+  to { transform: translateY(50%); }
+}
+
+@keyframes fjord-bob {
+  from { transform: translateY(-1.5%) rotate(-0.6deg); }
+  to { transform: translateY(1.5%) rotate(0.6deg); }
+}
+
+@keyframes fjord-flight {
+  0% { translate: 60% 10%; opacity: 0; }
+  15%, 85% { opacity: 0.85; }
+  100% { translate: -60% -12%; opacity: 0; }
+}
+
+.fjord::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(color-mix(in srgb, var(--sea-frost) 56%, transparent), transparent 10%);
+}
+
+.start-surface .fjord::after {
+  content: none;
+}
+
+.scenes[data-background='fjord'] ~ .toolbar {
+  --text-2: var(--text);
 }

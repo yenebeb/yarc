@@ -524,7 +524,7 @@ test('the quietest text on a panel has 4.5:1 contrast over every scene, by day a
       const [darker, lighter] = [luminance(resolved(background)), luminance(resolved(background), resolved(text))].sort((one, other) => one - other)
       return (lighter + 0.05) / (darker + 0.05)
     }
-    const scenes = [['light', ['', 'sea', 'harbour', 'seto', 'nordland', 'amalfi', 'vik']], ['dark', ['', 'sea', 'harbour', 'luz']]] as const
+    const scenes = [['light', ['', 'sea', 'harbour', 'fjord', 'seto', 'nordland', 'amalfi', 'vik']], ['dark', ['', 'sea', 'harbour', 'fjord', 'luz']]] as const
     return scenes.flatMap(([appearance, names]) =>
       names.flatMap((scene) => {
         root.dataset.appearance = appearance

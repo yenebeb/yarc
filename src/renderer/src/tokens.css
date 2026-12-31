@@ -255,6 +255,11 @@
   --scene-horizon: #f8c795;
 }
 
+:root[data-scene='fjord'] {
+  --scene-sky: #6fa8dc;
+  --scene-horizon: #f0c3a0;
+}
+
 :root[data-scene='seto'] {
   --scene-sky: #9999c8;
   --scene-horizon: #f0aca6;
@@ -288,6 +293,11 @@
 :root[data-appearance='dark'][data-scene='harbour'] {
   --scene-sky: #2447a0;
   --scene-horizon: #4f78b8;
+}
+
+:root[data-appearance='dark'][data-scene='fjord'] {
+  --scene-sky: #143c72;
+  --scene-horizon: #1f7f7c;
 }
 
 :root {

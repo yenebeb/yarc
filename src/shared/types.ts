@@ -101,8 +101,8 @@ export interface Space {
   color2?: string
   /** Sidebar text appearance over the theme color; unset follows the system. */
   appearance?: 'light' | 'dark'
-  /** Unset is the space's colour. Sea and Harbour follow the sun. */
-  background?: 'sea' | 'harbour' | 'gallery'
+  /** Unset is the space's colour. Sea, Harbour and Fjord follow the sun. */
+  background?: 'sea' | 'harbour' | 'fjord' | 'gallery'
   gallery?: GalleryChoice
   profileId: ID
   pinned: PinnedNode[]
