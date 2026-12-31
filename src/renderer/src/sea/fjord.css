@@ -27,7 +27,9 @@
   right: var(--sidebar);
 }
 
+/* One clock moves everything: fjord-water.ts counts --seconds up while the scene plays, so it draws once per tick and not once per part. */
 .fjord-stage {
+  --seconds: 18;
   --stage-width: max(100cqw, 100cqh * 1586 / 992);
 
   position: absolute;
@@ -92,44 +94,31 @@
   aspect-ratio: 1;
   translate: -50% -50%;
   background: var(--sea-star);
+  opacity: calc(sin(var(--seconds) * 0.7rad + var(--turn) * 1.3rad) * 1.6 - 0.6);
   clip-path: polygon(50% 0, 54% 46%, 100% 50%, 54% 54%, 50% 100%, 46% 54%, 0 50%, 46% 46%);
-  opacity: 0;
 }
 
-.fjord-stage[data-moving] .fjord-star {
-  animation: fjord-twinkle var(--duration-twinkle) steps(20) infinite alternate;
+.fjord-boat,
+.fjord-gulls,
+.fjord-fall img {
+  will-change: transform;
 }
 
-.fjord-stage[data-moving] .fjord-fall img {
-  animation: fjord-pour var(--duration-glint) steps(30) infinite;
+.fjord-boat {
+  --swell: sin(var(--seconds) * 0.8rad);
+
+  transform: translateY(calc(var(--swell) * 1.5%)) rotate(calc(var(--swell) * 0.6deg));
 }
 
-.fjord-stage[data-moving] .fjord-boat {
-  animation: fjord-bob var(--duration-twinkle) steps(24) infinite alternate;
+.fjord-gulls {
+  --flown: calc(mod(var(--seconds), 36) / 36);
+
+  transform: translate(calc(60% - var(--flown) * 120%), calc(10% - var(--flown) * 22%));
+  opacity: min(0.85, var(--flown) * 6, (1 - var(--flown)) * 6);
 }
 
-.fjord-stage[data-moving] .fjord-gulls {
-  animation: fjord-flight var(--duration-flight) steps(216) infinite;
-}
-
-@keyframes fjord-twinkle {
-  50% { opacity: 0; }
-  100% { opacity: 1; }
-}
-
-@keyframes fjord-pour {
-  to { transform: translateY(50%); }
-}
-
-@keyframes fjord-bob {
-  from { transform: translateY(-1.5%) rotate(-0.6deg); }
-  to { transform: translateY(1.5%) rotate(0.6deg); }
-}
-
-@keyframes fjord-flight {
-  0% { translate: 60% 10%; opacity: 0; }
-  15%, 85% { opacity: 0.85; }
-  100% { translate: -60% -12%; opacity: 0; }
+.fjord-fall img {
+  transform: translateY(calc(mod(var(--seconds), 3) / 3 * 50%));
 }
 
 .fjord::after {

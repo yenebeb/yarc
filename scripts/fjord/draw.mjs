@@ -91,3 +91,6 @@ export const heightAt = (points, x) => {
 
 export const lens = (x, y, width, height, opacity) => `<path transform="translate(${n1(x)} ${n1(y)})" d="M0 0q${n1(width * 0.24)} ${n1(-height)} ${n1(width)} 0Q${n1(width * 0.62)} ${n1(-height * 0.45)} 0 ${n1(height * 0.6)}Z" opacity="${n2(opacity)}"/>`
 
+/** Points written as one string each, as closed shapes in one path. */
+export const outlines = (shapes) => shapes.map((points) => `M${points.replaceAll(',', ' ')}Z`).join('')
+export const stop = (offset, paint, opacity = 1) => `<stop offset="${offset}" stop-color="${paint}" stop-opacity="${opacity}"/>`

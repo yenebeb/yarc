@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { drawGlints, drawingBoard, drawLights, drawMirrored, drawWake, MIRROR_SCALE, MIRROR_SIZE } from './fjord-canvas'
 import { HEIGHT, HORIZON, WIDTH, type FjordView } from './fjord-light'
 import { SHIP, shipLeft, voyageNow } from './fjord-ship'
 
-const FRAMES_PER_SECOND = 12
+const FRAMES_PER_SECOND = 10
 const OVERLAP = 12
 const now = () => (Date.now() % 3_600_000) / 1000
 
@@ -21,13 +21,14 @@ async function rasterized(sources: string[], width: number, height: number, show
 
 interface Boards {
   sky: HTMLCanvasElement
+  clouds: HTMLCanvasElement
   land: HTMLCanvasElement
   ship?: HTMLCanvasElement
 }
 
-/** Draws the northern lights and the water's reflection: once for a still scene, twelve times a second for a moving one. */
-export function useLivingLight(pictures: { sky: string; mountains: string; shores: string; ship: string } | undefined, view: FjordView, play: boolean) {
-  const lights = useRef<HTMLCanvasElement>(null), mirror = useRef<HTMLCanvasElement>(null)
+/** Draws the northern lights and the water's reflection: once for a still scene, ten times a second for a moving one. */
+export function useLivingLight(pictures: { sky: string; clouds: string; mountains: string; shores: string; ship: string } | undefined, view: FjordView, play: boolean) {
+  const stage = useRef<HTMLDivElement>(null), lights = useRef<HTMLCanvasElement>(null), mirror = useRef<HTMLCanvasElement>(null)
   const [boards, setBoards] = useState<Boards>()
   const sails = view.voyage !== undefined
 
@@ -36,9 +37,10 @@ export function useLivingLight(pictures: { sky: string; mountains: string; shore
     let stale = false
     void Promise.all([
       rasterized([pictures.sky], WIDTH, HEIGHT, HORIZON),
+      rasterized([pictures.clouds], WIDTH, HEIGHT, HORIZON),
       rasterized([pictures.mountains, pictures.shores], WIDTH, HEIGHT, HORIZON),
       sails ? rasterized([pictures.ship], SHIP.width, SHIP.height, SHIP.above) : undefined
-    ]).then(([sky, land, ship]) => stale || setBoards({ sky, land, ship }))
+    ]).then(([sky, clouds, land, ship]) => stale || setBoards({ sky, clouds, land, ship }))
     return () => void (stale = true)
   }, [pictures, sails])
 
@@ -47,7 +49,7 @@ export function useLivingLight(pictures: { sky: string; mountains: string; shore
     const above = drawingBoard(MIRROR_SIZE.width + 2 * OVERLAP, HORIZON * MIRROR_SCALE)
     const paint = above.getContext('2d')!
     const compose = () => {
-      for (const board of [boards.sky, lights.current, boards.land]) {
+      for (const board of [boards.sky, lights.current, boards.clouds, boards.land]) {
         if (!board) continue
         paint.globalAlpha = board === lights.current ? view.aurora : 1
         paint.drawImage(board, 0, 0, above.width, above.height)
@@ -71,9 +73,12 @@ export function useLivingLight(pictures: { sky: string; mountains: string; shore
     compose()
     draw()
     if (!play) return
-    const frames = setInterval(draw, 1000 / FRAMES_PER_SECOND)
+    const frames = setInterval(() => {
+      stage.current?.style.setProperty('--seconds', now().toFixed(2))
+      draw()
+    }, 1000 / FRAMES_PER_SECOND)
     return () => clearInterval(frames)
   }, [boards, view, play])
 
-  return { lights, mirror } satisfies Record<string, RefObject<HTMLCanvasElement | null>>
+  return { stage, lights, mirror }
 }

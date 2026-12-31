@@ -5,7 +5,7 @@ import { H, W } from './draw.mjs'
 
 const out = join(import.meta.dirname, '../../src/renderer/public/fjord')
 const WHOLE = [0, 0, W, H]
-const PICTURES = { sky: WHOLE, mountains: WHOLE, fall: [0, 0, 46, 386], shores: WHOLE, water: WHOLE, near: WHOLE, boat: [0, 0, 210, 110], ship: [-260, -290, 440, 310] }
+const PICTURES = { sky: WHOLE, clouds: WHOLE, mountains: WHOLE, fall: [0, 0, 46, 386], shores: WHOLE, water: WHOLE, near: WHOLE, boat: [0, 0, 210, 110], ship: [-260, -290, 440, 310] }
 
 mkdirSync(out, { recursive: true })
 for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(PICTURES)) {

@@ -148,7 +148,7 @@ export function fjordAt(clock: SunClock, localDay: number) {
     strength: Number(colours.glintS)
   }
   const moon = {
-    x: between(1090, 420, crossed),
+    x: between(950, 420, crossed),
     y: 330 - 200 * lift ** 0.7,
     shown: moonlight,
     colour: '#ffe7ad',
