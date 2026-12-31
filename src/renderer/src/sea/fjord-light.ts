@@ -76,7 +76,7 @@ const blueHourOf = (look: Paint) => ({ ...blend(look, LOOKS.night, 0.5), ...LOOK
 const BLUE_MORNING = blueHourOf(LOOKS.dawn)
 const BLUE_EVENING = blueHourOf(DUSK)
 const goldenOf = (look: Paint) => ({ ...blend(look, LOOKS.day, 0.55), ...LOOKS.golden })
-const GOLDEN_MORNING = goldenOf(LOOKS.dawn)
+const GOLDEN_MORNING = { ...goldenOf(LOOKS.dawn), glintS: 0 }
 const GOLDEN_EVENING = goldenOf(LOOKS.sunset)
 const NORTHERN_LIGHTS = { ...LOOKS.night, ...LOOKS.lights }
 
@@ -140,24 +140,26 @@ export function fjordAt(clock: SunClock, localDay: number) {
   const lights = northernLights(localDay, clock.hours)
   const colours = lookAt(clock, lights)
   const sun = {
-    x: between(330, 822, ramp(sunCrossed, -0.15, 1)),
+    x: between(430, 822, ramp(sunCrossed, -0.15, 1)),
     y: HORIZON + 58 - 574 * sunLift ** 0.8,
-    size: 27 + 25 * (1 - sunLift) ** 2,
+    size: 30 + 10 * (1 - sunLift) ** 2,
     shown: sunIsUp ? ramp(Math.min(crossed, 1 - crossed), 0, 0.004) : 0,
     colour: String(colours.glint),
     strength: Number(colours.glintS)
   }
   const moon = {
-    x: between(950, 420, crossed),
+    x: between(950, 520, crossed),
     y: 330 - 200 * lift ** 0.7,
     shown: moonlight,
     colour: '#ffe7ad',
-    strength: 0.85 * moonlight
+    strength: 0.4 * moonlight
   }
   const aurora = lights < 0.05 ? 0 : lights * ramp(colours.dark as number, 0.55, 1)
+  const asleep = clock.hours > 12 ? 0 : ramp(clock.hours, 0.7, 1.2) * (1 - ramp(clock.hours, clock.day.sunrise - 1.5, clock.day.sunrise - 1))
   const look: Paint = {
     ...colours,
-    sunX: Math.round(sun.x), sunY: Math.round(sun.y), sunR: Math.round(sun.size), sunS: sun.shown, glowR: Math.round(150 + 330 * (1 - sunLift) ** 2),
+    lit: Number(colours.lit) * (1 - asleep),
+    sunX: Math.round(sun.x), sunY: Math.round(sun.y), sunR: Math.round(sun.size), sunS: sun.shown, glowR: Math.round(150 + 170 * (1 - sunLift) ** 2),
     moonX: Math.round(moon.x), moonY: Math.round(moon.y), moonS: Math.round(moon.shown * 100) / 100
   }
   return { look, sunIsUp, crossed, lift, sunLift, moonlight, sun, moon, aurora, gulls: sunIsUp && Math.min(crossed, 1 - crossed) < 0.25, voyage: voyageAt(localDay, clock.hours) }
@@ -189,7 +191,7 @@ function face(view: FjordView, name: string, geometry: number[]) {
   const fromMoon = moonlight === 0 ? 0 : facing(geometry, moon.x, 0.8) * 0.88 * moonlight
   const shaded = FULL_SHADE + SKYLIGHT * facing(geometry, NOTCH, 0.9)
   const lit = mix(look[name + '1'] as string, look[name + '0'] as string, shaded + (1 - shaded) * (fromSun + fromMoon))
-  return mix(lit, WARMTH, fromSun * (1 - ramp(sunLift, 0.1, 0.5)) * (name.startsWith('snow') ? 0.42 : 0.2))
+  return mix(lit, WARMTH, fromSun * (1 - ramp(sunLift, 0.1, 0.5)) * (name.startsWith('snow') ? 0.2 : 0.12))
 }
 
 /**

@@ -18,8 +18,8 @@ interface Props {
 
 const DRAWINGS = ['sky', 'clouds', 'mountains', 'fall', 'shores', 'water', 'near', 'boat', 'ship'] as const
 const FRAME_MS = 80
-/** The bright stars in the sky's picture flare up now and then. */
-const TWINKLING = [[1307, 162], [772, 236], [446, 92], [902, 66], [1512, 128]]
+/** A few bright stars in the sky's picture slowly swell and fade. */
+const TWINKLING = [[158, 108], [700, 180], [1508, 122]]
 type Pictures = Record<(typeof DRAWINGS)[number], string>
 
 let loading: Promise<Pictures> | undefined
@@ -60,26 +60,26 @@ export default function Fjord({ clock, localDay, moving, home, sidebar }: Props)
   const { stage, lights, mirror } = useLivingLight(pictures, view, play)
   if (!pictures) return null
   const layer = (name: keyof Pictures) => <img className="fjord-layer" alt="" src={pictures[name]} />
-  const seated = view.voyage !== undefined ? 'watch' : view.sunIsUp ? 'rest-day' : 'rest-lit'
+  const seated = !view.sunIsUp ? 'rest-lit' : view.voyage === undefined ? 'rest-day' : 'watch'
   return (
     <div className="fjord" aria-hidden="true" style={{ '--sidebar': sidebar + 'px' } as CSSProperties}>
-      {sidebar > 0 && <div className="fjord-sidebar"><div className="fjord-stage">{layer('sky')}{layer('clouds')}{layer('mountains')}{layer('shores')}</div></div>}
+      {sidebar > 0 && <div className="fjord-sidebar"><div className="fjord-stage">{layer('sky')}{layer('clouds')}{layer('mountains')}{layer('shores')}{layer('water')}</div></div>}
       <div className="fjord-scene">
         <div ref={stage} className="fjord-stage" data-moving={play || undefined}>
           {layer('sky')}
           {view.aurora > 0 && <canvas ref={lights} className="fjord-lights" {...LIGHTS_SIZE} style={{ opacity: view.aurora }} />}
           {layer('clouds')}
-          {view.look.stars === 1 && TWINKLING.map(([left, top], index) => <span key={left} className="fjord-star" style={{ ...place(left, top, 26), '--turn': index } as CSSProperties} />)}
+          {view.look.stars === 1 && TWINKLING.map(([left, top], index) => <span key={left} className="fjord-star" style={{ ...place(left, top, 12), '--turn': index } as CSSProperties} />)}
           {home && view.gulls && <img className="fjord-gulls" alt="" src="./harbour/gulls.svg" style={place(view.crossed < 0.5 ? 880 : 520, 236, 190)} />}
           {layer('mountains')}
-          <div className="fjord-fall" style={{ ...place(413, 446, 46), opacity: view.look.fall }}><img alt="" src={pictures.fall} /></div>
+          <div className="fjord-fall" style={{ ...place(521, 440, 16), opacity: view.look.fall }}><img alt="" src={pictures.fall} /></div>
           {layer('shores')}
-          <canvas ref={mirror} className="fjord-mirror" {...MIRROR_SIZE} />
           {layer('water')}
+          <canvas ref={mirror} className="fjord-mirror" {...MIRROR_SIZE} />
           {home && <>
             {view.voyage !== undefined && <Ship picture={pictures.ship} voyage={view.voyage} play={play} />}
             {layer('near')}
-            <img className="fjord-boat" alt="" src={pictures.boat} style={place(988, 828, 210)} />
+            <img className="fjord-boat" alt="" src={pictures.boat} style={place(996, 850, 180)} />
             <img className="fjord-captain" alt="" src={`./harbour/${seated}${play ? '-breeze' : ''}.svg`} style={place(1190, 726, 182)} />
           </>}
         </div>

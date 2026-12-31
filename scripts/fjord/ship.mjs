@@ -1,5 +1,5 @@
 // The YARC ship: origin on the waterline amidships, bow to the left, seen a little from astern. The wind is on her far quarter, so canvas, flags and pennants all fill towards the bow and the viewer.
-import { lerp, n1 } from './draw.mjs'
+import { lerp, rounded } from './draw.mjs'
 
 const steps = (count, from = 0, to = 1) => Array.from({ length: count + 1 }, (_, index) => from + (to - from) * index / count)
 const along = (points, amount) => {
@@ -10,9 +10,9 @@ const along = (points, amount) => {
 
 /** Smooth runs that meet in corners, as one short relative path. */
 function trace(runs, closed = true) {
-  let [penX, penY] = runs[0][0].map(n1), path = `M${penX} ${penY}`
-  const step = ([x, y]) => `${n1(x - penX)} ${n1(y - penY)}`
-  const move = ([x, y]) => { penX = n1(penX + n1(x - penX)); penY = n1(penY + n1(y - penY)) }
+  let [penX, penY] = runs[0][0].map(rounded), path = `M${penX} ${penY}`
+  const step = ([x, y]) => `${rounded(x - penX)} ${rounded(y - penY)}`
+  const move = ([x, y]) => { penX = rounded(penX + rounded(x - penX)); penY = rounded(penY + rounded(y - penY)) }
   runs.forEach((run, order) => {
     const points = order && Math.hypot(run[0][0] - penX, run[0][1] - penY) > 0.15 ? [[penX, penY], run[0], ...run.slice(1)] : run
     if (points !== run) { path += 'l' + step(run[0]); move(run[0]) }
@@ -119,7 +119,7 @@ const LETTERS = [
 const placed = (surface) => ([x, y]) => surface(0.185 + 0.765 * ((x - 8) / 283) ** 0.93, 0.305 + (y - 8) / 86 * 0.47)
 const WORDMARK = {
   ink: (surface) => LETTERS.map((points) => trace([points.map(placed(surface))])).join(''),
-  moon: (surface) => { const [x, y] = placed(surface)([50.5, 22]); return `<g transform="translate(${n1(x)} ${n1(y)})">` + '<circle r="6.2" fill="{sail0/snow0/60}"/><circle r="4.9" fill="{gilt}"/><circle cx="1.3" cy="-1" r="3.7" fill="{mark1/mast/45}"/></g>' }
+  moon: (surface) => { const [x, y] = placed(surface)([50.5, 22]); return `<g transform="translate(${rounded(x)} ${rounded(y)})">` + '<circle r="6.2" fill="{sail0/snow0/60}"/><circle r="4.9" fill="{gilt}"/><circle cx="1.3" cy="-1" r="3.7" fill="{mark1/mast/45}"/></g>' }
 }
 
 // ---- Hull ----
@@ -153,13 +153,13 @@ const PORTS = [0.225, 0.33, 0.435, 0.54, 0.645, 0.75].map((length, index) => [le
 
 /** Turned posts under a gilt handrail that keeps to the sheer. */
 function rail(from, to, height, count) {
-  const posts = steps(count, from, to).map((length) => { const [x, y] = hull(length, height); return `M${n1(x)} ${n1(y)}v-6.4` }).join('')
+  const posts = steps(count, from, to).map((length) => { const [x, y] = hull(length, height); return `M${rounded(x)} ${rounded(y)}v-6.4` }).join('')
   const top = on(hull, strake(height, from, to, 3)).map(([x, y]) => [x, y - 6.6])
   return rule(posts, 'ship1/gilt/45', 1.1) + rule(trace([top], false), 'gilt', 1.7, ROUND)
 }
 
 /** Spare rope, coiled and hung along the rail. */
-const coils = () => rule([0.3, 0.345, 0.5, 0.545].map((length) => { const [x, y] = hull(length, 1); return `M${n1(x)} ${n1(y - 6)}q-3 4-.6 7t2.8-1-1-6` }).join(''), 'sail1/gilt/45', 1.2)
+const coils = () => rule([0.3, 0.345, 0.5, 0.545].map((length) => { const [x, y] = hull(length, 1); return `M${rounded(x)} ${rounded(y - 6)}q-3 4-.6 7t2.8-1-1-6` }).join(''), 'sail1/gilt/45', 1.2)
 
 function side() {
   const seams = [0.13, 0.27, 0.34, 0.95].map((height) => trace([on(hull, strake(height))], false)).join('') + [[1.14, 0, 0.235], [1.24, 0, 0.235], [1.14, 0.6, 1], [1.24, 0.6, 1], [1.42, 0.795, 1], [1.52, 0.795, 1]].map(([height, from, to]) => trace([on(hull, strake(height, from, to, 3))], false)).join('') +
@@ -227,7 +227,7 @@ function beakhead() {
 /** Catted: it hangs from a beam that points straight at the viewer. */
 function anchor() {
   const [x, y] = hull(0.13, 1.1)
-  return `<g transform="translate(${n1(x)} ${n1(y)})">` + rule('M0 0V8', 'mast', 1.2) + fill('M-3-3L3-2.4V3.4L-3 2.8Z', 'mast') + '<circle cy=".2" r="1.3" fill="{gilt/ship0/30}"/>' + '<g transform="translate(0 3) rotate(6)">' + rule('M0 8V27M-5.5 11.5H5.5M-9.5 19.5q1.5 8 9.5 8.5 8-.5 9.5-8.5', 'mast', 2.3, ROUND) + fill('M-12.5 21L-9.7 15-5.8 20ZM12.5 21L9.7 15 5.8 20Z', 'mast') + '<circle cy="6" r="2.1" fill="none" stroke="{mast}" stroke-width="1.3"/>' + rule('M-.7 9V25', 'sail1', 0.6) + '</g></g>'
+  return `<g transform="translate(${rounded(x)} ${rounded(y)})">` + rule('M0 0V8', 'mast', 1.2) + fill('M-3-3L3-2.4V3.4L-3 2.8Z', 'mast') + '<circle cy=".2" r="1.3" fill="{gilt/ship0/30}"/>' + '<g transform="translate(0 3) rotate(6)">' + rule('M0 8V27M-5.5 11.5H5.5M-9.5 19.5q1.5 8 9.5 8.5 8-.5 9.5-8.5', 'mast', 2.3, ROUND) + fill('M-12.5 21L-9.7 15-5.8 20ZM12.5 21L9.7 15 5.8 20Z', 'mast') + '<circle cy="6" r="2.1" fill="none" stroke="{mast}" stroke-width="1.3"/>' + rule('M-.7 9V25', 'sail1', 0.6) + '</g></g>'
 }
 
 // ---- Rigging ----
@@ -240,7 +240,7 @@ function shrouds([headX, headY], from, to, height, count, spacing) {
   const feet = steps(count, from, to).map((length) => hull(length, height)), first = feet[0], last = feet[count]
   const ropes = feet.map((foot) => straight([foot, [headX, headY]], false)).join('')
   const rungs = steps(Math.floor((first[1] - headY) / spacing)).slice(1, -4).map((amount) => straight([lerp(first, [headX, headY], amount), lerp(last, [headX, headY], amount)], false)).join('')
-  const eyes = feet.map(([x, y]) => `<circle cx="${n1(x)}" cy="${n1(y)}" r="1.2"/>`).join('')
+  const eyes = feet.map(([x, y]) => `<circle cx="${rounded(x)}" cy="${rounded(y)}" r="1.2"/>`).join('')
   return rule(ropes, 'mast', 0.9) + rule(rungs, 'mast', 0.6) + `<g fill="{mast}">${eyes}</g>` + rule(straight(on(hull, [[from - 0.012, height - 0.04], [to + 0.012, height - 0.04]]), false), 'ship1/gilt/30', 2)
 }
 
@@ -280,9 +280,9 @@ const POSES = {
   waving: 'M-2 0L-1.5-5-2-9-4.5-15-3.3-15.5-.8-11.5 1-11.3 3.3-8.5 2.3-6 2 -5 2.6 0H.8L.2-4.5-.4 0Z',
   climber: 'M-1.5 0L-2.5-3.5-.5-6-2.2-9.5-4.5-14-3.3-14.5-.5-11 1.5-10.5 3.5-14.5 4.6-14 3-9.3 2.2-5.5 3.2-2 2 0 1.5-2.5.5-4-.8-3Z'
 }
-const sailor = (pose, x, y, hat) => `<g transform="translate(${n1(x)} ${n1(y)})">` + fill(POSES[pose], 'mast') + '<circle cx="-.2" cy="-13.3" r="1.9" fill="{mast}"/>' + (hat ? fill('M-4-14.2Q-.2-18.5 3.8-14.2Z', 'mast') : rule('M-2-13.9H1.7', 'cabin', 1.2)) + '</g>'
+const sailor = (pose, x, y, hat) => `<g transform="translate(${rounded(x)} ${rounded(y)})">` + fill(POSES[pose], 'mast') + '<circle cx="-.2" cy="-13.3" r="1.9" fill="{mast}"/>' + (hat ? fill('M-4-14.2Q-.2-18.5 3.8-14.2Z', 'mast') : rule('M-2-13.9H1.7', 'cabin', 1.2)) + '</g>'
 const crew = () => sailor('lookout', ...hull(0.1, 1.34), true) + sailor('helmsman', ...hull(0.7, 1.32), false) + sailor('waving', ...hull(0.46, 1), false) + sailor('climber', -65, -50, false)
-const wheel = () => { const [x, y] = hull(0.675, 1.32); return `<circle cx="${n1(x)}" cy="${n1(y - 6)}" r="3.6" fill="none" stroke="{mast}" stroke-width="1"/>` + rule(`M${n1(x)} ${n1(y)}v-11M${n1(x - 5)} ${n1(y - 6)}h10`, 'mast', 0.8) }
+const wheel = () => { const [x, y] = hull(0.675, 1.32); return `<circle cx="${rounded(x)}" cy="${rounded(y - 6)}" r="3.6" fill="none" stroke="{mast}" stroke-width="1"/>` + rule(`M${rounded(x)} ${rounded(y)}v-11M${rounded(x - 5)} ${rounded(y - 6)}h10`, 'mast', 0.8) }
 
 const SAILS = {
   mizzen: { head: [[70, -205], [132, -210]], foot: [[62, -168], [138, -172]], belly: 8, roach: 6 },
