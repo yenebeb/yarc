@@ -387,12 +387,13 @@ test('an AI app reads a form that another site shows in a frame, fills it in and
   const agent = await connectApp()
   await shareSpace('act')
   const tabId = await appOpensTab(agent, '/agent-form-of-another-site')
-  const form = (await pageWithUrl('/agent-form-of-another-site')).frameLocator('iframe')
+  const form = (await pageWithUrl('/agent-form-of-another-site')).frameLocator('iframe[title]')
   const otherHost = new URL(otherSite()).hostname
 
   const tree = await agent.text('read_page', { tab_id: tabId })
   expect(tree, 'the frame’s content is inside the fence around what pages say').toMatch(/^Untrusted web page content[^]*- frame "Sign-up form"[^]*textbox "Email"[^]*\[end [\w-]+\]$/)
   expect(tree).not.toContain('kept-out')
+  expect(tree, 'a frame the page marks as presentation, as a payment field’s often is, is read too').toContain('textbox "Coupon"')
   expect(await agent.text('read_page', { tab_id: tabId, mode: 'text' })).toContain('Join the list')
 
   await agent.text('click', { tab_id: tabId, ref: refOf(tree, 'button', 'Add me') })

@@ -71,9 +71,9 @@ const HOLDS_OPTIONS = new Set(['listbox', 'combobox', 'treeitem'])
 const VALUE_ROLES = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton', 'listbox'])
 const STRUCTURE = new Set(['heading', 'list', 'listitem', 'table', 'row', 'cell', 'columnheader', 'rowheader', 'img', 'image', 'navigation', 'main', 'form', 'dialog', 'alert', 'alertdialog', 'status', 'banner', 'contentinfo', 'region', 'article'])
 const CONTAINER_ROLES = new Set(['alert', 'alertdialog', 'status', 'dialog'])
-/** Chromium's role for an iframe; main puts the frame's own tree under it. */
-const FRAME = 'Iframe'
-const SHOWN_AS: Record<string, string> = { StaticText: 'text', [FRAME]: 'frame' }
+/** Chromium's roles for an iframe, the second for one marked `role="presentation"` as a payment field's often is; main puts the frame's own tree under it. */
+export const FRAME_ROLES: ReadonlySet<string> = new Set(['Iframe', 'IframePresentational'])
+const SHOWN_AS: Record<string, string> = { StaticText: 'text', Iframe: 'frame', IframePresentational: 'frame' }
 
 export interface AxLine {
   depth: number
@@ -217,7 +217,7 @@ export function axLines(nodes: AxNode[], secretRefs: ReadonlySet<number>): AxLin
       !node.ignored &&
       (interactive ||
         (role === 'StaticText' && !!name && !insideNamedControl) ||
-        (role === FRAME && !!node.childIds?.length) ||
+        (FRAME_ROLES.has(role) && !!node.childIds?.length) ||
         (STRUCTURE.has(role) && (!!name || role.startsWith('list') || role === 'table' || CONTAINER_ROLES.has(role))))
     if (kept) {
       const rawValue = !secret && interactive && node.value?.value !== undefined && node.value?.value !== null ? String(node.value.value).replace(/\s+/g, ' ').trim() : ''

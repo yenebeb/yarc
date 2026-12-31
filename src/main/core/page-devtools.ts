@@ -4,7 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { axSecretCandidates, domAttribute, nodeHasSecretAttributes, nodeHasUnexpandedChildren, nodeNeedsDeepSecretCheck, type AgentPick, type AxNode, type DescribedDomNode } from '../../shared/agent'
 import { LIVE_SECRET_PREAMBLE, SECRET_DESCENDANT_SELECTOR } from '../../shared/agent-secrets'
 import { logError } from './log'
-import { nodeAt, pointInPage, treeWithFrames, type PageNode, type Point } from './page-frames'
+import { nodeAt, pointInPage, treeWithFrames, useFrames, type PageNode, type Point } from './page-frames'
 import { zapTargetAt } from './page-scripts'
 
 /** Past this many CSS pixels a screenshot outgrows the GPU's largest texture. */
@@ -113,10 +113,12 @@ export function consumeExternalDebuggerInputEvent(wc: WebContents, input: Pick<E
 export async function withDebugger<T>(wc: WebContents, ask: () => Promise<T>): Promise<T> {
   if (externalOwners.has(wc)) throw new Error('Another debugger is attached to this tab.')
   const release = holdDebugger(wc)
+  const doneWithFrames = useFrames(wc)
   try {
     return await ask()
   } finally {
     release?.()
+    doneWithFrames()
   }
 }
 

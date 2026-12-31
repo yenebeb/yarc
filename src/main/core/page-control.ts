@@ -157,7 +157,6 @@ async function install(wc: WebContents, decide: (request: GuardedRequest) => Pro
   let forgetNewFrames = (): void => {}
   const stop = () => {
     guards.delete(wc)
-    forgetNewFrames()
     wc.debugger.removeListener('message', onMessage)
     wc.debugger.removeListener('detach', stop)
   }
@@ -169,6 +168,8 @@ async function install(wc: WebContents, decide: (request: GuardedRequest) => Pro
     if (!wc.isDestroyed()) for (const paused of undecided) void fail(paused).catch(() => {})
     undecided.clear()
     if (!wc.isDestroyed()) for (const sessionId of [undefined, ...knownFrameSessions(wc).map((frame) => frame.sessionId)]) void send(wc, 'Fetch.disable', undefined, sessionId).catch(() => {})
+    // Last: it can end the frames' sessions, and a request still paused on one that ends goes on.
+    forgetNewFrames()
     release()
   }
   try {

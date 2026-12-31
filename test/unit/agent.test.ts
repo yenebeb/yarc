@@ -458,3 +458,12 @@ test('what a frame shows is read under a line for the frame, and a frame that wa
   assert.equal(pageTree(page, 10_000, new Set()), '- frame "Sign-up form"\n  - textbox "Email" [ref=2147483655]')
   assert.equal(findInPage(page, 'email', new Set()), '- textbox "Email" [ref=2147483655]')
 })
+
+test('a frame the page marks as presentation, as a payment field’s often is, is read like any other', () => {
+  const page: AxNode[] = [
+    { nodeId: '1', role: { value: 'RootWebArea' }, childIds: ['2'] },
+    { nodeId: '2', parentId: '1', role: { value: 'IframePresentational' }, name: { value: 'Pay' }, backendDOMNodeId: 5, childIds: ['2:1'] },
+    { nodeId: '2:1', parentId: '2', role: { value: 'textbox' }, name: { value: 'Coupon' }, backendDOMNodeId: 2147483655 }
+  ]
+  assert.equal(pageTree(page, 10_000, new Set()), '- frame "Pay"\n  - textbox "Coupon" [ref=2147483655]')
+})

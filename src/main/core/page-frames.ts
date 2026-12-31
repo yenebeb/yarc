@@ -1,6 +1,6 @@
 // A page's frames, for what YARC asks through the DevTools protocol: a frame of another site runs in a process of its own and answers only on a session of its own.
 import type { WebContents } from 'electron'
-import { isWebUrl, type AxNode } from '../../shared/agent'
+import { FRAME_ROLES, isWebUrl, type AxNode } from '../../shared/agent'
 
 export type Send = (method: string, params?: object) => ReturnType<Electron.Debugger['sendCommand']>
 
@@ -26,15 +26,18 @@ interface PageFrames {
   settingUp: Set<Promise<void>>
   preparations: Set<FramePreparation>
   watching: Promise<unknown>
+  stop: () => void
 }
 
 // A new frame waits for `Runtime.runIfWaitingForDebugger`, so the request guard is on it before its first request. No filter for frames only: Chromium makes a new worker wait too, and one the filter leaves out is never told to go on.
 const AUTO_ATTACH = { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }
+const NO_AUTO_ATTACH = { autoAttach: false, waitForDebuggerOnStart: false, flatten: true }
 const MAX_FRAMES = 30
 // Chromium numbers a process's nodes in 31 bits, starting again in every process: a ref in a frame session carries the frame's ordinal above them.
 const REF_SPAN = 2 ** 31
 
 const pageFrames = new WeakMap<WebContents, PageFrames>()
+const users = new WeakMap<WebContents, number>()
 const ordinals = new WeakMap<WebContents, Map<string, number>>()
 
 export const sendTo =
@@ -58,7 +61,7 @@ async function setUp(wc: WebContents, frames: PageFrames, frame: FrameSession): 
 }
 
 function watch(wc: WebContents): PageFrames {
-  const frames: PageFrames = { bySession: new Map(), settingUp: new Set(), preparations: new Set(), watching: Promise.resolve() }
+  const frames: PageFrames = { bySession: new Map(), settingUp: new Set(), preparations: new Set(), watching: Promise.resolve(), stop: () => {} }
   const forget = (sessionId: string): void => {
     frames.bySession.delete(sessionId)
     for (const frame of [...frames.bySession.values()]) if (frame.parent?.sessionId === sessionId) forget(frame.sessionId)
@@ -85,6 +88,7 @@ function watch(wc: WebContents): PageFrames {
     wc.debugger.off('message', onMessage)
     wc.debugger.off('detach', stop)
   }
+  frames.stop = stop
   wc.debugger.on('message', onMessage)
   wc.debugger.on('detach', stop)
   pageFrames.set(wc, frames)
@@ -95,7 +99,25 @@ function watch(wc: WebContents): PageFrames {
   return frames
 }
 
-/** The page's frames in other processes, nested ones included, each with its session; they last until the debugger detaches. Call inside `withDebugger`. */
+// The debugger can stay attached for another reason (a Bend's colour scheme): with the sessions kept, every new frame and worker of the tab would go on waiting for YARC.
+function letGoWhenUnused(wc: WebContents): void {
+  const frames = pageFrames.get(wc)
+  if (!frames || frames.preparations.size || users.get(wc)) return
+  if (wc.isDestroyed()) return void pageFrames.delete(wc)
+  frames.stop()
+  if (wc.debugger.isAttached()) void sendTo(wc)('Target.setAutoAttach', NO_AUTO_ATTACH).catch(() => {})
+}
+
+/** Counts a caller that may ask for the page's frames. Once the last one is done (call what this returns) and nothing prepares new frames, their sessions end. */
+export function useFrames(wc: WebContents): () => void {
+  users.set(wc, (users.get(wc) ?? 0) + 1)
+  return () => {
+    users.set(wc, users.get(wc)! - 1)
+    letGoWhenUnused(wc)
+  }
+}
+
+/** The page's frames in other processes, nested ones included, each with its session; they last until the debugger detaches or nobody uses them. Call inside `withDebugger`. */
 export async function frameSessions(wc: WebContents): Promise<FrameSession[]> {
   const frames = pageFrames.get(wc) ?? watch(wc)
   await frames.watching
@@ -112,7 +134,10 @@ export async function prepareFrames(wc: WebContents, prepare: FramePreparation):
   frames.preparations.add(prepare)
   // One that can't be prepared has gone since.
   await Promise.all((await frameSessions(wc)).map((frame) => prepare(frame).catch(() => {})))
-  return () => void frames.preparations.delete(prepare)
+  return () => {
+    frames.preparations.delete(prepare)
+    letGoWhenUnused(wc)
+  }
 }
 
 export interface PageNode {
@@ -134,17 +159,30 @@ export async function nodeAt(wc: WebContents, ref: number): Promise<PageNode> {
 /** The address of the document a node is in, to the nearest frame with a process of its own; one without an address (a srcdoc, a blob) has its parent's. */
 export const documentUrl = (wc: WebContents, frame?: FrameSession): string => (!frame ? wc.getURL() : isWebUrl(frame.url) ? frame.url : documentUrl(wc, frame.parent))
 
+interface FrameBox {
+  content: number[]
+  border: number[]
+  width: number
+  height: number
+}
+
+/** A point in a frame's viewport as one in its parent's. The box's corners are where the frame is drawn and its width and height how it is laid out: a page can scale or turn a frame. */
+function throughFrame({ content, border, width, height }: FrameBox, point: Point): Point {
+  const across = { x: (border[2] - border[0]) / (width || 1), y: (border[3] - border[1]) / (width || 1) }
+  const down = { x: (border[6] - border[0]) / (height || 1), y: (border[7] - border[1]) / (height || 1) }
+  return { x: content[0] + across.x * point.x + down.x * point.y, y: content[1] + across.y * point.x + down.y * point.y }
+}
+
 /** A point in a frame's viewport as a point in the page's, each frame on the way scrolled until the point shows. */
 export async function pointInPage(wc: WebContents, frame: FrameSession | undefined, point: Point): Promise<Point> {
   if (!frame) return point
   const send = sendTo(wc, frame.parent)
   await send('DOM.getDocument', { depth: 0 })
   const { backendNodeId } = await send('DOM.getFrameOwner', { frameId: frame.frameId })
-  const box = async (): Promise<{ content: number[]; border: number[] }> => (await send('DOM.getBoxModel', { backendNodeId })).model
+  const box = async (): Promise<FrameBox> => (await send('DOM.getBoxModel', { backendNodeId })).model
   const { content, border } = await box()
   await send('DOM.scrollIntoViewIfNeeded', { backendNodeId, rect: { x: content[0] - border[0] + point.x, y: content[1] - border[1] + point.y, width: 1, height: 1 } })
-  const [left, top] = (await box()).content
-  return pointInPage(wc, frame.parent, { x: left + point.x, y: top + point.y })
+  return pointInPage(wc, frame.parent, throughFrame(await box(), point))
 }
 
 /** The page's accessibility tree with every shown frame's tree under its iframe: Chromium gives one per document. A node's id is unique in the result, and its `backendDOMNodeId` is its ref. Call inside `withDebugger`. */
@@ -175,7 +213,7 @@ export async function treeWithFrames(wc: WebContents): Promise<AxNode[]> {
       if (!iframe.name?.value) iframe.name = roots[0]?.name
       return content
     }
-    const shownFrames = tree.filter((node) => !node.ignored && node.role?.value === 'Iframe' && node.backendDOMNodeId).slice(0, Math.max(0, MAX_FRAMES - framesRead))
+    const shownFrames = tree.filter((node) => !node.ignored && FRAME_ROLES.has(String(node.role?.value)) && node.backendDOMNodeId).slice(0, Math.max(0, MAX_FRAMES - framesRead))
     framesRead += shownFrames.length
     // A frame that left while it was read is left out.
     const framed = await Promise.all(shownFrames.map((iframe) => inside(iframe).catch((): AxNode[] => [])))
