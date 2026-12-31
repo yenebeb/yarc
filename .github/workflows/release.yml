@@ -59,6 +59,7 @@ jobs:
     outputs:
       version: ${{ steps.next.outputs.version }}
       sha: ${{ steps.next.outputs.sha }}
+      winget: ${{ steps.next.outputs.winget }}
       changelog: ${{ steps.changelog.outputs.changelog }}
     steps:
       # Keeps its credentials to push the tag; this job runs no dependency code.
@@ -156,6 +157,11 @@ jobs:
 
           NOTES
           gh release create "v$version" --draft --verify-tag --title "YARC v$version" --generate-notes --notes-file "$RUNNER_TEMP/notes.md"
+          # winget gets a week's first release and every urgent one, not each day's: a volunteer approves every entry there.
+          published=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .published_at || true)
+          if [ "$now" = true ] || [ -z "$published" ] || [ "$(date -u -d "$published" +%G-%V)" != "$(date -u +%G-%V)" ]; then
+            echo "winget=true" >> "$GITHUB_OUTPUT"
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
       # What's New in the app: each PR's "What's New" lines (or its title, for older PRs) per release
       # tag, including the one just made, so an update that skips versions still lists them all. One
@@ -489,15 +495,16 @@ jobs:
 
   # winget, Windows' package manager, lists YARC as YenebebSchwarze.YARC. Microsoft's tool opens a
   # pull request on microsoft/winget-pkgs for the new version, which their checks and a moderator
-  # then accept, usually within a day. After the release is published, so a failure here costs users
-  # nothing: installed copies update from GitHub either way.
+  # then accept, usually within a day. Only for a week's first release and for urgent ones (the
+  # version job decides): YARC updates itself after its first start, so winget only has to be recent.
+  # After the release is published, so a failure here costs users nothing.
   # The token (secret WINGET_TOKEN in the environment "winget", deployment branch main) has to be a
   # classic one with public_repo, which can write to every public repository of its account. So it
   # belongs to a separate GitHub account that has no rights on this repository, never a maintainer's.
   # Without the secret this job does nothing.
   winget:
     needs: [version, publish]
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && needs.version.outputs.winget == 'true'
     runs-on: windows-latest # Microsoft's tool only runs on Windows
     timeout-minutes: 15
     environment: winget
