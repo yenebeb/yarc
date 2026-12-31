@@ -446,3 +446,15 @@ test('a saved token is kept when valid and replaced when the file holds unexpect
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('what a frame shows is read under a line for the frame, and a frame that wasn’t read has none', () => {
+  const page: AxNode[] = [
+    { nodeId: '1', role: { value: 'RootWebArea' }, childIds: ['2', '3'] },
+    { nodeId: '2', parentId: '1', role: { value: 'Iframe' }, name: { value: 'Sign-up form' }, backendDOMNodeId: 5, childIds: ['2:1'] },
+    { nodeId: '3', parentId: '1', role: { value: 'Iframe' }, name: { value: 'Hidden from the reader' }, backendDOMNodeId: 6, childIds: [] },
+    { nodeId: '2:1', parentId: '2', role: { value: 'RootWebArea' }, childIds: ['2:2'] },
+    { nodeId: '2:2', parentId: '2:1', role: { value: 'textbox' }, name: { value: 'Email' }, backendDOMNodeId: 2147483655 }
+  ]
+  assert.equal(pageTree(page, 10_000, new Set()), '- frame "Sign-up form"\n  - textbox "Email" [ref=2147483655]')
+  assert.equal(findInPage(page, 'email', new Set()), '- textbox "Email" [ref=2147483655]')
+})

@@ -71,6 +71,9 @@ const HOLDS_OPTIONS = new Set(['listbox', 'combobox', 'treeitem'])
 const VALUE_ROLES = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton', 'listbox'])
 const STRUCTURE = new Set(['heading', 'list', 'listitem', 'table', 'row', 'cell', 'columnheader', 'rowheader', 'img', 'image', 'navigation', 'main', 'form', 'dialog', 'alert', 'alertdialog', 'status', 'banner', 'contentinfo', 'region', 'article'])
 const CONTAINER_ROLES = new Set(['alert', 'alertdialog', 'status', 'dialog'])
+/** Chromium's role for an iframe; main puts the frame's own tree under it. */
+const FRAME = 'Iframe'
+const SHOWN_AS: Record<string, string> = { StaticText: 'text', [FRAME]: 'frame' }
 
 export interface AxLine {
   depth: number
@@ -214,6 +217,7 @@ export function axLines(nodes: AxNode[], secretRefs: ReadonlySet<number>): AxLin
       !node.ignored &&
       (interactive ||
         (role === 'StaticText' && !!name && !insideNamedControl) ||
+        (role === FRAME && !!node.childIds?.length) ||
         (STRUCTURE.has(role) && (!!name || role.startsWith('list') || role === 'table' || CONTAINER_ROLES.has(role))))
     if (kept) {
       const rawValue = !secret && interactive && node.value?.value !== undefined && node.value?.value !== null ? String(node.value.value).replace(/\s+/g, ' ').trim() : ''
@@ -222,7 +226,7 @@ export function axLines(nodes: AxNode[], secretRefs: ReadonlySet<number>): AxLin
       const error = !secret && states?.includes('invalid') ? axErrorText(node, name) : undefined
       const rawUrl = role === 'link' ? axProp(node, 'url') : undefined
       const url = typeof rawUrl === 'string' && rawUrl.trim() ? rawUrl.trim().slice(0, 300) : undefined
-      lines.push({ depth, role: role === 'StaticText' ? 'text' : role, name, value, states, error, url, ref: interactive ? node.backendDOMNodeId : undefined })
+      lines.push({ depth, role: SHOWN_AS[role] ?? role, name, value, states, error, url, ref: interactive ? node.backendDOMNodeId : undefined })
     }
     if (secret || role === 'StaticText' || (kept && name && interactive && !HOLDS_OPTIONS.has(role))) return
     for (const id of node.childIds ?? []) {

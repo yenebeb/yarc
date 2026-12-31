@@ -1,19 +1,20 @@
 // How an AI app acts on a page (features/agent.ts): input and a guard on the page's requests, all through the DevTools protocol, so it works on a tab no window shows.
 import type { WebContents } from 'electron'
 import { AGENT_KEYS } from '../../shared/agent'
-import { centerOf, describeNodeIsSecret, holdDebugger, liveNodeIsSecret, withDebugger } from './page-devtools'
+import { centerOf, describeNodeIsSecret, holdDebugger, liveNodeIsSecret, placeOf, withDebugger } from './page-devtools'
+import { documentUrl, knownFrameSessions, nodeAt, prepareFrames, type PageNode, type Point } from './page-frames'
 
-const send = (wc: WebContents, method: string, params?: object) => wc.debugger.sendCommand(method, params)
+const send = (wc: WebContents, method: string, params?: object, sessionId?: string) => wc.debugger.sendCommand(method, params, sessionId)
 
 /** An element by its ref, or a point in CSS pixels. */
-type Target = number | { x: number; y: number }
+type Target = number | Point
 
-/** Whether a click at `at` lands on the element (or inside it, or on its label) rather than on something drawn over or instead of it. */
-async function clickReaches(wc: WebContents, ref: number, at: { x: number; y: number }): Promise<boolean> {
+/** Whether a click at `at`, in the viewport of the element's frame, lands on the element (or inside it, or on its label) rather than on something drawn over or instead of it. */
+async function clickReaches(node: PageNode, at: Point): Promise<boolean> {
   try {
-    const hit = (await send(wc, 'DOM.getNodeForLocation', { x: Math.round(at.x), y: Math.round(at.y) })) as { backendNodeId: number }
-    const [element, hitElement] = await Promise.all([ref, hit.backendNodeId].map((backendNodeId) => send(wc, 'DOM.resolveNode', { backendNodeId })))
-    const { result } = await send(wc, 'Runtime.callFunctionOn', {
+    const hit = (await node.send('DOM.getNodeForLocation', { x: Math.round(at.x), y: Math.round(at.y) })) as { backendNodeId: number }
+    const [element, hitElement] = await Promise.all([node.backendNodeId, hit.backendNodeId].map((backendNodeId) => node.send('DOM.resolveNode', { backendNodeId })))
+    const { result } = await node.send('Runtime.callFunctionOn', {
       objectId: element.object.objectId,
       functionDeclaration: "function (hit) { return this === hit || this.contains(hit) || hit.closest?.('label')?.control === this }",
       arguments: [{ objectId: hitElement.object.objectId }],
@@ -25,10 +26,10 @@ async function clickReaches(wc: WebContents, ref: number, at: { x: number; y: nu
   }
 }
 
-async function clickHiddenChoice(wc: WebContents, ref: number): Promise<boolean> {
+async function clickHiddenChoice(node: PageNode): Promise<boolean> {
   try {
-    const { object } = await send(wc, 'DOM.resolveNode', { backendNodeId: ref })
-    const { result } = await send(wc, 'Runtime.callFunctionOn', {
+    const { object } = await node.send('DOM.resolveNode', { backendNodeId: node.backendNodeId })
+    const { result } = await node.send('Runtime.callFunctionOn', {
       objectId: object.objectId,
       functionDeclaration: "function () { return this.matches?.('input[type=radio], input[type=checkbox]') ? (this.click(), true) : false }",
       userGesture: true,
@@ -40,12 +41,18 @@ async function clickHiddenChoice(wc: WebContents, ref: number): Promise<boolean>
   }
 }
 
+async function pressAt(wc: WebContents, at: Point): Promise<void> {
+  for (const type of ['mousePressed', 'mouseReleased']) await send(wc, 'Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 })
+}
+
 export function clickAt(wc: WebContents, target: Target): Promise<void> {
   return withDebugger(wc, async () => {
-    const at = typeof target === 'number' ? await centerOf(wc, target) : target
+    if (typeof target !== 'number') return pressAt(wc, target)
+    const node = await nodeAt(wc, target)
+    const place = await placeOf(wc, node)
     // A page that draws its own radio buttons and checkboxes hides the real input, so a click at its spot lands elsewhere. Anything else gets the real click, covered or not.
-    if (typeof target === 'number' && !(await clickReaches(wc, target, at)) && (await clickHiddenChoice(wc, target))) return
-    for (const type of ['mousePressed', 'mouseReleased']) await send(wc, 'Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 })
+    if (!(await clickReaches(node, place.inFrame)) && (await clickHiddenChoice(node))) return
+    await pressAt(wc, place.inPage)
   })
 }
 
@@ -72,19 +79,21 @@ export function scrollBy(wc: WebContents, deltaY: number): Promise<void> {
   })
 }
 
-export function isSecretField(wc: WebContents, ref: number): Promise<boolean> {
+/** For a password, card or secret-named field: the address of the document it is in, which for a frame of another site is not the page's. Undefined for any other field. */
+export function secretFieldUrl(wc: WebContents, ref: number): Promise<string | undefined> {
   return withDebugger(wc, async () => {
-    const command = (method: string, params?: object) => send(wc, method, params)
-    if (await describeNodeIsSecret(command, { backendNodeId: ref })) return true
-    return liveNodeIsSecret(command, ref)
+    const node = await nodeAt(wc, ref)
+    const secret = (await describeNodeIsSecret(node.send, { backendNodeId: node.backendNodeId })) || (await liveNodeIsSecret(node.send, node.backendNodeId))
+    return secret ? documentUrl(wc, node.frame) : undefined
   })
 }
 
 export function typeInto(wc: WebContents, ref: number, text: string): Promise<void> {
   return withDebugger(wc, async () => {
-    await send(wc, 'DOM.getDocument', { depth: 0 })
-    await send(wc, 'DOM.focus', { backendNodeId: ref })
-    await send(wc, 'Input.insertText', { text })
+    const node = await nodeAt(wc, ref)
+    await node.send('DOM.getDocument', { depth: 0 })
+    await node.send('DOM.focus', { backendNodeId: node.backendNodeId })
+    await node.send('Input.insertText', { text })
   })
 }
 
@@ -112,7 +121,7 @@ const guards = new WeakMap<WebContents, () => void>()
 
 const installing = new WeakMap<WebContents, Promise<boolean>>()
 
-/** Holds each request of the page until `decide` answers; false fails it. True only once interception is on; calls at the same time share one setup. */
+/** Holds each request of the page and of its frames until `decide` answers; false fails it. True only once interception is on; calls at the same time share one setup. */
 export function guardRequests(wc: WebContents, decide: (request: GuardedRequest) => Promise<boolean>): Promise<boolean> {
   if (guards.has(wc)) return Promise.resolve(true)
   const pending = installing.get(wc) ?? install(wc, decide).finally(() => installing.delete(wc))
@@ -120,24 +129,35 @@ export function guardRequests(wc: WebContents, decide: (request: GuardedRequest)
   return pending
 }
 
+const EVERY_REQUEST = { patterns: [{ urlPattern: '*', requestStage: 'Request' }] }
+
+interface PausedRequest {
+  requestId: string
+  /** Of the frame that asked, when it runs in another process than the page: its requests pause on its own session. */
+  sessionId?: string
+}
+
 async function install(wc: WebContents, decide: (request: GuardedRequest) => Promise<boolean>): Promise<boolean> {
   const release = holdDebugger(wc)
   if (!release) return false
-  const undecided = new Set<string>()
-  const fail = (requestId: string) => send(wc, 'Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' })
-  const onMessage = (_event: unknown, method: string, params: { requestId: string; request: { url: string; method: string }; resourceType: string }) => {
+  const undecided = new Set<PausedRequest>()
+  const fail = (paused: PausedRequest) => send(wc, 'Fetch.failRequest', { requestId: paused.requestId, errorReason: 'BlockedByClient' }, paused.sessionId)
+  const onMessage = (_event: unknown, method: string, params: { requestId: string; request: { url: string; method: string }; resourceType: string }, sessionId?: string) => {
     if (method !== 'Fetch.requestPaused') return
-    undecided.add(params.requestId)
+    const paused = { requestId: params.requestId, sessionId: sessionId || undefined }
+    undecided.add(paused)
     void decide({ url: params.request.url, method: params.request.method, navigation: params.resourceType === 'Document', canCarryData: CARRIERS.includes(params.resourceType) })
       .catch(() => false)
       .then((allowed) => {
-        if (!undecided.delete(params.requestId)) return
-        return allowed ? send(wc, 'Fetch.continueRequest', { requestId: params.requestId }) : fail(params.requestId)
+        if (!undecided.delete(paused)) return
+        return allowed ? send(wc, 'Fetch.continueRequest', { requestId: paused.requestId }, paused.sessionId) : fail(paused)
       })
       .catch(() => {})
   }
+  let forgetNewFrames = (): void => {}
   const stop = () => {
     guards.delete(wc)
+    forgetNewFrames()
     wc.debugger.removeListener('message', onMessage)
     wc.debugger.removeListener('detach', stop)
   }
@@ -146,13 +166,15 @@ async function install(wc: WebContents, decide: (request: GuardedRequest) => Pro
   // Fetch.disable lets every paused request go on, so the ones still waiting for an answer are failed first.
   const lift = () => {
     stop()
-    if (!wc.isDestroyed()) for (const requestId of undecided) void fail(requestId).catch(() => {})
+    if (!wc.isDestroyed()) for (const paused of undecided) void fail(paused).catch(() => {})
     undecided.clear()
-    if (!wc.isDestroyed()) void send(wc, 'Fetch.disable').catch(() => {})
+    if (!wc.isDestroyed()) for (const sessionId of [undefined, ...knownFrameSessions(wc).map((frame) => frame.sessionId)]) void send(wc, 'Fetch.disable', undefined, sessionId).catch(() => {})
     release()
   }
   try {
-    await send(wc, 'Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] })
+    await send(wc, 'Fetch.enable', EVERY_REQUEST)
+    // A frame of another site asks from its own process, which the page's session doesn't hear.
+    forgetNewFrames = await prepareFrames(wc, (frame) => send(wc, 'Fetch.enable', EVERY_REQUEST, frame.sessionId))
   } catch {
     lift()
     return false
