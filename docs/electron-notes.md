@@ -1407,7 +1407,12 @@ steps and a second approval per release. Do it if the installed app still gets f
    `release-signing` environment as the secret `SIGNPATH_API_TOKEN`.
 5. The organization ID goes in the repository variable `SIGNPATH_ORGANIZATION_ID`. This is the
    switch: delete it and releases are unsigned again, without waiting for anyone (SignPath down,
-   or nobody there to approve an urgent fix).
+   or nobody there to approve an urgent fix). It only counts for runs that start afterwards. A
+   run that is already waiting keeps waiting, and the next release queues behind it: cancel that
+   run, delete the variable, then start the release by hand (Actions > release > *Run workflow*),
+   which tries the unpublished draft again while its tag is still `main`'s newest commit. Don't
+   use *Re-run failed jobs* for this: the Windows files of that run are under the other name,
+   and the `sign` job stops it.
 6. After the first signed release: check the installer's signature on Windows (Properties >
    Digital Signatures), that an installed copy updates to it and from it, and then take "isn't
    signed by Microsoft" out of the README, the release notes in `release.yml` and the first

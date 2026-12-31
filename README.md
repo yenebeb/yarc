@@ -293,7 +293,7 @@ YARC runs on macOS, Windows and Linux, with Arc's sidebar, Spaces and shortcuts 
 You don't need to: YARC reads them straight from Arc's own files. Install YARC, press `⌘T` (`Ctrl+T` on Windows) and run **Import from Arc**.
 
 **Is YARC private?**
-It collects nothing: no telemetry, no account, no servers. It only goes online on its own to check for updates and to refresh its ad-blocking lists. What you type in the command bar goes to the search engine you chose, and no other, for its suggestions.
+It collects nothing: no telemetry, no account, no servers. It only goes online on its own to check for updates, of itself and of the extensions you installed, and to refresh its lists of ads to block and AI-written sites to point out. What you type in the command bar goes to the search engine you chose, and no other, for its suggestions.
 
 **Can I sign in to Google?**
 Yes, including company SSO. Only sites that demand *managed* Google Chrome won't work; use *Open in Chrome* for those.
@@ -337,9 +337,9 @@ YARC has applied to SignPath Foundation for a certificate to sign its Windows in
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
 - **What is signed:** the Windows installers of a release (`YARC-Setup-<version>-x64.exe` and `-arm64.exe`), and only as [the release workflow](.github/workflows/release.yml) built them from this repository on GitHub's own runners. Nothing built anywhere else is signed.
-- **Committers and reviewers:** [@yenebeb](https://github.com/yenebeb). `main` changes only through pull requests, and a contributor's change merges only after a maintainer has reviewed and signed off that exact commit ([docs/security-review.md](docs/security-review.md)).
+- **Committers and reviewers:** [@yenebeb](https://github.com/yenebeb). `main` changes only through pull requests, and a contributor's change to anything but documentation merges only after a maintainer has reviewed and signed off that exact commit ([docs/security-review.md](docs/security-review.md)).
 - **Approvers:** [@yenebeb](https://github.com/yenebeb) approves each release before it is signed.
-- **Privacy:** YARC collects nothing and has no servers. By itself it only goes online to check GitHub for updates and to download its ad-blocking lists; everything else happens when you ask for it. The whole [privacy policy](https://yenebeb.github.io/yarc/privacy.html).
+- **Privacy:** YARC collects nothing and has no servers. By itself it only goes online to keep itself current: new versions from GitHub, its ad-blocking lists, the list of AI-written sites, and updates of the extensions you installed. Everything else happens when you ask for it. The whole [privacy policy](https://yenebeb.github.io/yarc/privacy.html).
 - **Something wrong with a signed file?** Report it as [SECURITY.md](SECURITY.md) says.
 
 ## License

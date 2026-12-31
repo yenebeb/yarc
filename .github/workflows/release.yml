@@ -509,6 +509,7 @@ jobs:
       - name: Sign the macOS update zips and the Windows installers
         env:
           MAC_UPDATE_SIGNING_KEY: ${{ secrets.MAC_UPDATE_SIGNING_KEY }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           shopt -s nullglob
           files=(dist/*-mac.zip dist/YARC-Setup-*.exe)
@@ -516,6 +517,13 @@ jobs:
             echo "::error::Nothing to sign in dist/"
             exit 1
           fi
+          # Jobs run again after SIGNPATH_ORGANIZATION_ID changed find the Windows files under another name, or not at all.
+          for file in "dist/YARC-Setup-$VERSION-x64.exe" "dist/YARC-Setup-$VERSION-arm64.exe" dist/latest.yml; do
+            if [ ! -f "$file" ]; then
+              echo "::error::$file is missing: nothing is signed or published."
+              exit 1
+            fi
+          done
           node --experimental-strip-types scripts/sign-update.mts "${files[@]}"
       # No release without it: apt looks for InRelease in the latest release, so one without it
       # would cut off everyone who added the repository.
