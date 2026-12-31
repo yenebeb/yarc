@@ -339,7 +339,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 - **What is signed:** the Windows installers of a release (`YARC-Setup-<version>-x64.exe` and `-arm64.exe`), and only as [the release workflow](.github/workflows/release.yml) built them from this repository on GitHub's own runners. Nothing built anywhere else is signed.
 - **Committers and reviewers:** [@yenebeb](https://github.com/yenebeb). `main` changes only through pull requests, and a contributor's change to anything but documentation merges only after a maintainer has reviewed and signed off that exact commit ([docs/security-review.md](docs/security-review.md)).
 - **Approvers:** [@yenebeb](https://github.com/yenebeb) approves each release before it is signed.
-- **Privacy:** YARC collects nothing and has no servers. By itself it only goes online to keep itself current: new versions from GitHub, its ad-blocking lists, the list of AI-written sites, and updates of the extensions you installed. Everything else happens when you ask for it. The whole [privacy policy](https://yenebeb.github.io/yarc/privacy.html).
+- **Privacy:** YARC collects nothing and has no servers. By itself it only goes online to keep itself current: new versions from GitHub, its ad-blocking lists, the list of AI-written sites, and updates of the extensions you installed. Everything else happens when you ask for it. The whole [privacy policy](https://yenebeb.github.io/yarc/privacy.html), which also links the policies of the services those requests reach.
 - **Something wrong with a signed file?** Report it as [SECURITY.md](SECURITY.md) says.
 
 ## License

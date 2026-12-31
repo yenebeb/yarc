@@ -1356,8 +1356,9 @@ built by this repository's workflow on GitHub's runners, and wants a person to a
 release. The Ed25519 update signature (section 7) stays: antivirus programs only read Authenticode.
 
 Only the two installers are signed, which is what SmartScreen and a download scan look at. The
-`YARC.exe` inside is not: SignPath can't open an NSIS installer, so that needs packaging in two
-steps and a second approval per release. Do it if the installed app still gets flagged.
+`YARC.exe` inside is not, and can't be: it is Electron's program with YARC's icon and settings, and
+SignPath's terms only sign what a project builds from its own source. Another project's unsigned
+files may sit inside a signed installer, which is what this is.
 
 **How it's wired** (`release.yml`, all of it off while the repository variable
 `SIGNPATH_ORGANIZATION_ID` is unset):
