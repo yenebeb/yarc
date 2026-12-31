@@ -486,3 +486,34 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: gh release edit "v${{ needs.version.outputs.version }}" --draft=false --latest
+
+  # winget, Windows' package manager, lists YARC as YenebebSchwarze.YARC. Microsoft's tool opens a
+  # pull request on microsoft/winget-pkgs for the new version, which their checks and a moderator
+  # then accept, usually within a day. After the release is published, so a failure here costs users
+  # nothing: installed copies update from GitHub either way.
+  # The token (secret WINGET_TOKEN in the environment "winget", deployment branch main) has to be a
+  # classic one with public_repo, which can write to every public repository of its account. So it
+  # belongs to a separate GitHub account that has no rights on this repository, never a maintainer's.
+  # Without the secret this job does nothing.
+  winget:
+    needs: [version, publish]
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest # Microsoft's tool only runs on Windows
+    timeout-minutes: 15
+    environment: winget
+    permissions: {}
+    steps:
+      - name: Propose the new version to winget
+        shell: pwsh
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) {
+            Write-Host "::notice::No WINGET_TOKEN secret: winget keeps the version it has."
+            exit 0
+          }
+          $download = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$env:VERSION"
+          curl.exe -fJLO https://aka.ms/wingetcreate/latest
+          .\wingetcreate.exe update YenebebSchwarze.YARC --version $env:VERSION --urls "$download/YARC-Setup-$env:VERSION-x64.exe|x64" "$download/YARC-Setup-$env:VERSION-arm64.exe|arm64" --submit --no-open
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
