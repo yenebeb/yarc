@@ -3,8 +3,8 @@ import type { Rect, Space } from '../../../shared/types'
 import { cx } from '../api'
 import { lazyPanel } from '../lazy-panel'
 import type { useSeaNow } from './useSeaNow'
-import { BIG_DIPPER, LITTLE_DIPPER, NORTH_STAR, SEA_DRAWN_HEIGHT, STAR_STAGGER_SECONDS, STARS, WAVES, wavePath, wavePhase, type Disc, type SeaView } from '../../../shared/sea'
-import { Fireworks, FireworksOnWater } from './Fireworks'
+import { BIG_DIPPER, HORIZON, LITTLE_DIPPER, NORTH_STAR, SEA_DRAWN_HEIGHT, STAR_STAGGER_SECONDS, STARS, WAVES, wavePath, wavePhase, type Disc, type SeaView } from '../../../shared/sea'
+import { Fireworks } from './Fireworks'
 import { endFade, showScene, type Scene } from './scene-stack'
 import { seaPalette } from './sea-palette'
 import './sea.css'
@@ -88,7 +88,7 @@ export function Sea({ view, fireworks, moving, water, sky, sidebar = 0 }: SeaPro
         {view.constellations ? <Constellations /> : null}
         {view.moon ? <SeaDisc name="sea-moon" disc={view.moon} hidden={light?.source === 'sun'} /> : null}
         {view.sun ? <SeaDisc name="sea-sun" disc={view.sun} hidden={light?.source === 'moon'} /> : null}
-        {fireworks && moving && <Fireworks />}
+        {fireworks && moving && <Fireworks horizon={HORIZON / 100} />}
       </div>
       {WAVES.map((wave, index) => {
         const gradient = `${id}-wave-${index}`
@@ -117,12 +117,12 @@ export function Sea({ view, fireworks, moving, water, sky, sidebar = 0 }: SeaPro
           </svg>
         )
       })}
+      {fireworks && moving && <div className="sea-sky"><Fireworks horizon={HORIZON / 100} onWater /></div>}
       {source && (
         <div className="sea-reflection">
           <div className="sea-glow" style={{ left: percent(source.centerX) }}>
             <img src="./assets/sea/glints.svg" alt="" />
           </div>
-          {fireworks && moving && <FireworksOnWater horizon="0" />}
         </div>
       )}
     </div>

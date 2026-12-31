@@ -3,7 +3,7 @@ import { commandBarPlace } from '../../../shared/command-bar-place'
 import { BIG_DIPPER, LITTLE_DIPPER, type SunClock } from '../../../shared/sea'
 import type { Rect } from '../../../shared/types'
 import { useWindowSize } from '../window-size'
-import { Fireworks, FireworksOnWater } from './Fireworks'
+import { Fireworks } from './Fireworks'
 import { fleet, harbourAt, HEIGHT, POLARIS, skyHeight, sunScale, WIDTH, type Boat, type HarbourView } from './harbour-clock'
 import './harbour.css'
 
@@ -120,10 +120,10 @@ export default function Harbour({ clock, localDay, fireworks, moving, home, side
         {!home && <Plate view={view} layer="bay" />}
         {home && <div className="harbour-details" data-moving={play || undefined}>
           <Sky view={view} content={home} />
-          {fireworks && play && <Fireworks />}
+          {fireworks && play && <Fireworks horizon={view.horizon / HEIGHT} />}
           <Plate view={view} layer="bay" />
           <img className="harbour-ripples" alt="" src={art('ripples')} />
-          {fireworks && play && <FireworksOnWater horizon={vertical(view.horizon)} />}
+          {fireworks && play && <Fireworks horizon={view.horizon / HEIGHT} onWater />}
           {view.solar > 0 && <img alt="" className="harbour-path" src={art('path-sunset')}
             style={{ ...pathStyle, left: horizontal(view.lightX), opacity: view.solar * (1 - 0.65 * view.lift) }} />}
           {view.moon > 0 && <img alt="" className="harbour-path" src={art('path-night')}
