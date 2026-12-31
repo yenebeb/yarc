@@ -1,5 +1,5 @@
 import { closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs'
-import { mkdir, open, rm } from 'node:fs/promises'
+import { mkdir, open, readdir, readFile, rm } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 
 const READ_ATTEMPTS = 10
@@ -91,6 +91,37 @@ export async function writeFileAtomicAsync(file: string, data: string | Buffer):
 export function removeSavedFile(file: string): void {
   bumpGeneration(file)
   rmSync(file, { force: true })
+}
+
+/** Async counterpart to `readSavedFile` for startup paths that stay off the main event loop. */
+export async function readSavedFileAsync(file: string): Promise<string | undefined> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await readFile(file, 'utf8')
+    } catch (err) {
+      if (['ENOENT', 'ENOTDIR'].includes((err as NodeJS.ErrnoException).code ?? '')) return undefined
+      if (attempt === READ_ATTEMPTS) throw err
+      await new Promise((resolveWait) => setTimeout(resolveWait, READ_AGAIN_MS))
+    }
+  }
+}
+
+/** An abrupt exit during an async save leaves `<file>.<pid>.<n>.tmp` behind. */
+export async function pruneAbandonedTempsAsync(file: string, strict = false): Promise<void> {
+  const dir = dirname(file)
+  const prefix = `${basename(file)}.`
+  let names: string[]
+  try {
+    names = await readdir(dir)
+  } catch (err) {
+    if (!strict || ['ENOENT', 'ENOTDIR'].includes((err as NodeJS.ErrnoException).code ?? '')) return
+    throw err
+  }
+  await Promise.all(
+    names
+      .filter((name) => name.startsWith(prefix) && name.endsWith('.tmp'))
+      .map((name) => (strict ? rm(join(dir, name), { force: true }) : rm(join(dir, name), { force: true }).catch(() => {})))
+  )
 }
 
 /** An abrupt exit during an async save leaves `<file>.<pid>.<n>.tmp` behind. */

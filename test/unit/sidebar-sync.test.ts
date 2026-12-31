@@ -42,6 +42,7 @@ const SETTINGS = {
   syncReminderHidden: false,
   agentControl: false,
   agentPort: 47821,
+  aiChatVisible: false,
   startSurfaceHidden: false,
   seaFollowsSun: false,
   readerTextSize: 19,

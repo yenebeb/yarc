@@ -18,6 +18,7 @@ export async function clearData(browser: Browser, range: ClearRange, kinds: Clea
   const { profileId } = browser.space
   const since = rangeStart(range)
   let said = 'Cleared browsing data'
+  let partialError = false
   try {
     if (kinds.includes('history')) {
       const history = browser.profiles.history(profileId)
@@ -28,12 +29,21 @@ export async function clearData(browser: Browser, range: ClearRange, kinds: Clea
       browser.forgetBackAndForward(profileId)
       await browser.downloads.load()
       browser.downloads.clear((download) => download.profileId === profileId && download.startedAt >= since)
+      if (browser.aiChat) {
+        try {
+          await browser.aiChat.clearProfile(profileId, since)
+        } catch (error) {
+          logError('clearing AI chat history', error)
+          partialError = true
+        }
+      }
     }
     if (kinds.includes('archive')) browser.tabs.clearArchived(profileId, since)
     await browser.profiles.clearSiteData(profileId, { cookies: kinds.includes('cookies'), cache: kinds.includes('cache') })
   } catch (error) {
     logError('clearing browsing data', error)
-    said = 'Couldn’t clear everything. Try again.'
+    partialError = true
   }
+  if (partialError) said = 'Couldn’t clear everything. Try again.'
   browser.resumeIn(window, () => browser.toast(said))
 }

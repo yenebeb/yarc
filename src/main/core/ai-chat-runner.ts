@@ -1,6 +1,7 @@
 import { execFile, type ChildProcess } from 'node:child_process'
 import { accessSync, constants, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs'
-import { join, posix, win32 } from 'node:path'
+import { access, readdir, realpath, rm, stat } from 'node:fs/promises'
+import { basename, join, posix, win32 } from 'node:path'
 import {
   CLAUDE_DEFAULT_MODELS,
   CLAUDE_EFFORTS,
@@ -15,10 +16,17 @@ import {
 import { spawnClaudeProcess } from './ai-chat-claude.ts'
 import { validateClaudeHelp } from './ai-chat-claude-protocol.ts'
 import { spawnCodexProcess } from './ai-chat-codex.ts'
-import { resolveCodexDisabledFeatures, validateCodexHelp } from './ai-chat-codex-protocol.ts'
-import { claudeChildEnv, cliHelpEnv, codexChildEnv, extendedPath } from './ai-chat-env.ts'
+import {
+  codexNewerVersionNotice,
+  isCodexVersionNewer,
+  parseCodexVersion,
+  resolveCodexDisabledFeatures,
+  validateCodexHelp
+} from './ai-chat-codex-protocol.ts'
+import { claudeChildEnv, cliHelpEnv, codexChildEnv, extendedPath, extendedPathAsync } from './ai-chat-env.ts'
 import {
   loadModelCatalogCache,
+  loadModelCatalogCacheAsync,
   probeClaudeModels,
   probeCodexModels,
   saveModelCatalogCache,
@@ -81,9 +89,7 @@ function runCliCheck(
     try {
       // Escalate straight to SIGKILL so a binary ignoring SIGTERM cannot hang pre-flight verification.
       if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-    } catch {
-      // Already exited.
-    }
+    } catch {}
   }
   try {
     child = execFile(
@@ -133,6 +139,44 @@ function resolveSearchPath(baseEnv: NodeJS.ProcessEnv, platform = process.platfo
   return extendedPath(rawPath, home, platform, localAppData)
 }
 
+function resolveSearchPathAsync(baseEnv: NodeJS.ProcessEnv, platform = process.platform): Promise<string> {
+  const rawPath = readEnvValue(baseEnv, 'PATH', platform) ?? ''
+  const home = platform === 'win32' ? readEnvValue(baseEnv, 'USERPROFILE', platform) ?? readEnvValue(baseEnv, 'HOME', platform) : readEnvValue(baseEnv, 'HOME', platform)
+  const localAppData = readEnvValue(baseEnv, 'LOCALAPPDATA', platform)
+  return extendedPathAsync(rawPath, home, platform, localAppData)
+}
+
+async function isExecutableAsync(file: string, platform = process.platform): Promise<boolean> {
+  try {
+    if (!(await stat(file)).isFile()) return false
+    if (platform === 'win32') return true
+    await access(file, constants.X_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function findBinaryAsync(name: string, pathValue: string, platform = process.platform): Promise<string | undefined> {
+  const sep = platform === 'win32' ? ';' : ':'
+  const isAbs = platform === 'win32' ? win32.isAbsolute : posix.isAbsolute
+  const candidate = platform === 'win32' ? `${name}.exe` : name
+  for (const dir of pathValue.split(sep).filter((entry) => !!entry && entry !== '.' && entry !== './' && isAbs(entry))) {
+    const full = join(dir, candidate)
+    if (await isExecutableAsync(full, platform)) return full
+  }
+  return undefined
+}
+
+async function displayBinaryPathAsync(binary: string): Promise<string> {
+  try {
+    const resolved = await realpath(binary)
+    return resolved !== binary ? `${binary} -> ${resolved}` : binary
+  } catch {
+    return binary
+  }
+}
+
 export function findBinary(name: string, pathValue: string, platform = process.platform): string | undefined {
   // On Windows, accept only native `.exe` binaries so YARC never launches `.cmd` shims through a shell.
   const sep = platform === 'win32' ? ';' : ':'
@@ -167,6 +211,7 @@ function displayBinaryPath(binary: string): string {
 interface CapabilityCheckResult {
   error?: string
   disabledFeatures?: readonly string[]
+  newerCodexVersion?: string
 }
 
 export class AiChatRunner {
@@ -174,7 +219,10 @@ export class AiChatRunner {
   private readonly modelsCacheFile: string
   private readonly active = new Set<AiChatProcess>()
   private readonly activeTasks = new Set<() => void>()
+  private readonly liveWorkDirs = new Set<string>()
   private readonly announcedBinaries = new Set<string>()
+  private readonly warnedNewerCodex = new Set<string>()
+  private readonly codexVersionNotices = new Map<string, string>()
   private readonly verifiedCapabilities = new Map<string, Promise<CapabilityCheckResult>>()
   private modelsCache: ModelCatalogCache = {}
   private disposed = false
@@ -182,13 +230,18 @@ export class AiChatRunner {
   constructor(userDataDir: string) {
     this.workDir = join(userDataDir, 'ai-chat-work')
     this.modelsCacheFile = join(userDataDir, 'ai-chat-models-cache.json')
+    void this.pruneStaleWorkDirs()
+  }
+
+  private async pruneStaleWorkDirs(): Promise<void> {
     try {
-      // Remove orphaned temporary `run-*`/`probe-*` directories left behind if an earlier run crashed.
-      rmSync(this.workDir, { recursive: true, force: true })
-    } catch {
-      // Best-effort startup cleanup.
-    }
-    this.prepareDirs()
+      const entries = await readdir(this.workDir)
+      await Promise.all(
+        entries
+          .filter((name) => !this.liveWorkDirs.has(name))
+          .map((name) => rm(join(this.workDir, name), { recursive: true, force: true }).catch(() => {}))
+      )
+    } catch {}
   }
 
   private prepareDirs(): void {
@@ -244,7 +297,13 @@ export class AiChatRunner {
           error: `Codex (${displayBinaryPath(binary)}) does not support required isolation features (${resolved.missing.join(', ')}). Update Codex before running in YARC.`
         }
       }
-      return { disabledFeatures: resolved.disabled }
+      const versionRes = await this.runTrackedCheck(binary, ['--version'], env)
+      const parsedVersion = versionRes.ok ? parseCodexVersion(versionRes.output) : undefined
+      const newerCodexVersion = parsedVersion && isCodexVersionNewer(parsedVersion) ? parsedVersion : undefined
+      const binSig = binarySignature(binary)
+      if (newerCodexVersion) this.codexVersionNotices.set(binSig, codexNewerVersionNotice(newerCodexVersion))
+      else this.codexVersionNotices.delete(binSig)
+      return { disabledFeatures: resolved.disabled, newerCodexVersion }
     })().then((result) => {
       // Only keep passing checks cached so an in-place upgrade takes effect without restarting YARC.
       if (result.error) this.verifiedCapabilities.delete(key)
@@ -254,8 +313,7 @@ export class AiChatRunner {
     return check
   }
 
-  private refreshDiskCache(): void {
-    const disk = loadModelCatalogCache(this.modelsCacheFile)
+  private mergeDiskCache(disk: ModelCatalogCache): void {
     for (const provider of ['claude', 'codex'] as const) {
       const entry = disk[provider]
       const current = this.modelsCache[provider]
@@ -265,14 +323,16 @@ export class AiChatRunner {
     }
   }
 
-  detectProvider(
+  private refreshDiskCache(): void {
+    this.mergeDiskCache(loadModelCatalogCache(this.modelsCacheFile))
+  }
+
+  private buildProviderInfo(
     provider: AiChatProvider,
-    baseEnv: NodeJS.ProcessEnv = process.env,
-    platform = process.platform
-  ): { info: AiChatProviderInfo; binary?: string } {
-    const pathValue = resolveSearchPath(baseEnv, platform)
-    const binary = findBinary(provider, pathValue, platform)
-    this.refreshDiskCache()
+    binary: string | undefined,
+    binaryPath: string | undefined,
+    platform: NodeJS.Platform
+  ): AiChatProviderInfo {
     const live = this.modelsCache[provider]
     const isClaude = provider === 'claude'
     const installHint = isClaude
@@ -283,21 +343,37 @@ export class AiChatRunner {
         ? 'Install the native Codex executable (`codex.exe`); npm `.cmd` wrappers are not supported.'
         : 'Install Codex (`codex`) to use it in YARC.'
     return {
-      binary,
-      info: {
-        id: provider,
-        label: isClaude ? 'Claude Code' : 'Codex',
-        available: !!binary,
-        binaryPath: binary ? displayBinaryPath(binary) : undefined,
-        detail: binary ? undefined : installHint,
-        models: live?.models.length ? live.models : isClaude ? CLAUDE_DEFAULT_MODELS : CODEX_DEFAULT_MODELS,
-        efforts: live?.efforts?.length ? live.efforts : isClaude ? CLAUDE_EFFORTS : CODEX_EFFORTS
-      }
+      id: provider,
+      label: isClaude ? 'Claude Code' : 'Codex',
+      available: !!binary,
+      binaryPath,
+      detail: binary ? undefined : installHint,
+      versionNotice: provider === 'codex' && binary ? this.codexVersionNotices.get(binarySignature(binary)) : undefined,
+      models: live?.models.length ? live.models : isClaude ? CLAUDE_DEFAULT_MODELS : CODEX_DEFAULT_MODELS,
+      efforts: live?.efforts?.length ? live.efforts : isClaude ? CLAUDE_EFFORTS : CODEX_EFFORTS
     }
   }
 
-  detectProviders(baseEnv: NodeJS.ProcessEnv = process.env, platform = process.platform): AiChatProviderInfo[] {
-    return [this.detectProvider('claude', baseEnv, platform).info, this.detectProvider('codex', baseEnv, platform).info]
+  async detectProvidersAsync(
+    baseEnv: NodeJS.ProcessEnv = process.env,
+    platform = process.platform
+  ): Promise<{ providers: AiChatProviderInfo[]; binaries: Partial<Record<AiChatProvider, string>> }> {
+    const [pathValue, disk] = await Promise.all([resolveSearchPathAsync(baseEnv, platform), loadModelCatalogCacheAsync(this.modelsCacheFile)])
+    this.mergeDiskCache(disk)
+    const [claudeBin, codexBin] = await Promise.all([findBinaryAsync('claude', pathValue, platform), findBinaryAsync('codex', pathValue, platform)])
+    const [claudePath, codexPath] = await Promise.all([
+      claudeBin ? displayBinaryPathAsync(claudeBin) : undefined,
+      codexBin ? displayBinaryPathAsync(codexBin) : undefined
+    ])
+    return {
+      providers: [this.buildProviderInfo('claude', claudeBin, claudePath, platform), this.buildProviderInfo('codex', codexBin, codexPath, platform)],
+      binaries: { ...(claudeBin ? { claude: claudeBin } : {}), ...(codexBin ? { codex: codexBin } : {}) }
+    }
+  }
+
+  versionNotice(provider: AiChatProvider, binary?: string): string | undefined {
+    if (provider !== 'codex' || !binary) return undefined
+    return this.codexVersionNotices.get(binarySignature(binary))
   }
 
   async probeCatalog(
@@ -307,9 +383,10 @@ export class AiChatRunner {
   ): Promise<ParsedModelCatalog | undefined> {
     if (this.disposed) return undefined
     this.prepareDirs()
-    const pathValue = resolveSearchPath(baseEnv)
-    const binary = binaryOverride ?? findBinary(provider, pathValue)
-    if (!binary) return undefined
+    const pathValue = await resolveSearchPathAsync(baseEnv)
+    if (this.disposed) return undefined
+    const binary = binaryOverride ?? (await findBinaryAsync(provider, pathValue))
+    if (!binary || this.disposed) return undefined
 
     let cancelled = false
     let cancelHandle: (() => void) | undefined
@@ -323,6 +400,7 @@ export class AiChatRunner {
       const check = await this.verifyCapabilities(provider, binary, cliHelpEnv(baseEnv, pathValue, process.platform, provider))
       if (check.error || cancelled || this.disposed) return undefined
       cwd = mkdtempSync(join(this.workDir, 'probe-'))
+      this.liveWorkDirs.add(basename(cwd))
       const handle =
         provider === 'claude'
           ? probeClaudeModels(binary, claudeChildEnv(baseEnv, pathValue), cwd)
@@ -339,11 +417,10 @@ export class AiChatRunner {
     } finally {
       this.activeTasks.delete(cancel)
       if (cwd) {
+        this.liveWorkDirs.delete(basename(cwd))
         try {
           rmSync(cwd, { recursive: true, force: true })
-        } catch {
-          // Best-effort cleanup of the temporary probe folder.
-        }
+        } catch {}
       }
     }
   }
@@ -368,13 +445,9 @@ export class AiChatRunner {
     const binary = options.binary ?? findBinary(provider, pathValue)
     if (!binary) throw new Error(`${label} is not installed on this computer.`)
 
-    const announceKey = `${provider}:${binary}`
-    if (!this.announcedBinaries.has(announceKey)) {
-      this.announcedBinaries.add(announceKey)
-      events.onNotice?.(`Starting ${label} (${displayBinaryPath(binary)})…`)
-    }
-
     const cwd = mkdtempSync(join(this.workDir, 'run-'))
+    const cwdName = basename(cwd)
+    this.liveWorkDirs.add(cwdName)
     const env = provider === 'claude' ? claudeChildEnv(baseEnv, pathValue) : codexChildEnv(baseEnv, pathValue)
     const helpEnv = cliHelpEnv(baseEnv, pathValue, process.platform, provider)
     const activeSet = this.active
@@ -382,11 +455,10 @@ export class AiChatRunner {
     let disposed = false
     const pendingSends: string[] = []
     const cleanupCwd = (): void => {
+      this.liveWorkDirs.delete(cwdName)
       try {
         rmSync(cwd, { recursive: true, force: true })
-      } catch {
-        // Best-effort cleanup of the ephemeral working folder.
-      }
+      } catch {}
     }
     const failStartup = (message: string): void => {
       if (disposed) return
@@ -407,15 +479,11 @@ export class AiChatRunner {
         if (disposed) return
         pendingSends.length = 0
         if (inner) return inner.cancel()
-        if (provider === 'codex') {
-          disposed = true
-          activeSet.delete(proxy)
-          cleanupCwd()
-          events.onDone(undefined, 'interrupted')
-          events.onExit()
-          return
-        }
+        disposed = true
+        activeSet.delete(proxy)
+        cleanupCwd()
         events.onDone(undefined, 'interrupted')
+        events.onExit()
       },
       dispose(): void {
         disposed = true
@@ -434,10 +502,25 @@ export class AiChatRunner {
       }
     }
     activeSet.add(proxy)
+    const announceKey = `${provider}:${binary}`
+    if (!this.announcedBinaries.has(announceKey)) {
+      this.announcedBinaries.add(announceKey)
+      const notice = `Starting ${label} (${displayBinaryPath(binary)})…`
+      queueMicrotask(() => {
+        if (!disposed && !this.disposed) events.onNotice?.(notice)
+      })
+    }
     void this.verifyCapabilities(provider, binary, helpEnv)
       .then((check) => {
         if (disposed || this.disposed) return
         if (check.error) return failStartup(check.error)
+        if (provider === 'codex' && check.newerCodexVersion) {
+          const warnKey = `${binarySignature(binary)}:${check.newerCodexVersion}`
+          if (!this.warnedNewerCodex.has(warnKey)) {
+            this.warnedNewerCodex.add(warnKey)
+            events.onNotice?.(codexNewerVersionNotice(check.newerCodexVersion))
+          }
+        }
         const spawnOpts: AiChatSpawnOptions = {
           binary,
           cwd,
@@ -466,8 +549,6 @@ export class AiChatRunner {
     this.active.clear()
     try {
       rmSync(this.workDir, { recursive: true, force: true })
-    } catch {
-      // Best-effort cleanup on shutdown.
-    }
+    } catch {}
   }
 }

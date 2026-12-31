@@ -50,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   syncReminderHidden: false,
   agentControl: false,
   agentPort: AGENT_DEFAULT_PORT,
+  aiChatVisible: false,
   startSurfaceHidden: false,
   seaFollowsSun: false,
   readerTextSize: TEXT_SIZE.usual,
@@ -109,7 +110,7 @@ export function incognitoState(settings: Settings): PersistedState {
   const state = defaultState()
   state.profiles[0].name = 'Incognito'
   Object.assign(state.spaces[0], { name: 'Incognito', emoji: '🥷', color: '#161616', appearance: 'dark', background: undefined })
-  state.settings = structuredClone(settings)
+  state.settings = { ...structuredClone(settings), aiChatVisible: false }
   return state
 }
 

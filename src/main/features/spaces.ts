@@ -3,6 +3,7 @@ import { cleanLiveSource, liveFolderName } from '../../shared/live-folders'
 import { findCanvas, findFolder, findInPinned, findItem, profileOfItem, spaceCanvases, spaceItems } from '../../shared/tree'
 import type { ID, LiveSource, Space } from '../../shared/types'
 import type { Browser } from '../browser'
+import type { AiChatSpaceLink } from '../core/ai-chat-store'
 import { newId, SPACE_COLORS } from '../core/store'
 import { applyView } from './window-state'
 import { applySidebar, deletedProfileKeys, type SidebarMap } from '../sync/sidebar-map'
@@ -83,9 +84,25 @@ export class Spaces {
     this.moveLinkedCanvasFiles(links)
     foldLinkedSpaces(state, links)
     const removedSpaces = spacesBefore.filter((space) => !state.spaces.includes(space))
-    for (const space of removedSpaces) browser.agent?.closeSpaceSession(space.id)
+    const spaceLinks: Record<ID, AiChatSpaceLink> = {}
+    for (const [hereId, syncedId] of Object.entries(links)) {
+      const target = state.spaces.find((space) => space.id === syncedId)
+      if (!target || hereId === syncedId) continue
+      spaceLinks[hereId] = { toSpaceId: syncedId, fromProfileId: spaceProfileBefore.get(hereId), toProfileId: target.profileId }
+    }
+    if (Object.keys(spaceLinks).length) browser.aiChat?.spacesLinked(spaceLinks)
+    const deletedSpaceIds = new Set<ID>()
+    for (const space of removedSpaces) {
+      browser.agent?.closeSpaceSession(space.id)
+      if (!(space.id in links)) deletedSpaceIds.add(space.id)
+    }
+    if (deletedSpaceIds.size) browser.aiChat?.spacesDeleted(deletedSpaceIds)
     for (const space of state.spaces) {
-      if (spaceProfileBefore.get(space.id) && spaceProfileBefore.get(space.id) !== space.profileId) browser.agent?.closeSpaceSession(space.id)
+      if (spaceProfileBefore.get(space.id) && spaceProfileBefore.get(space.id) !== space.profileId) {
+        space.aiChatAccess = undefined
+        browser.agent?.closeSpaceSession(space.id)
+        browser.aiChat?.spaceProfileChanged(space.id)
+      }
     }
     this.keepWhatOnlyThisComputerHas(removedSpaces)
     const used = new Set(state.spaces.map((space) => space.profileId))
@@ -96,6 +113,7 @@ export class Spaces {
       void browser.profiles.remove(profile.id)
     }
     state.profiles = state.profiles.filter((profile) => !gone.includes(profile))
+    if (gone.length) browser.aiChat?.profilesDeleted(new Set(gone.map((profile) => profile.id)))
     const itemsNow = this.itemIds()
     // A page keeps its profile's session: one whose space moved to another profile reopens there.
     for (const id of itemsBefore) if (!itemsNow.has(id) || profileOfItem(state, id) !== profileBefore.get(id)) browser.dropLive(id)
@@ -142,12 +160,14 @@ export class Spaces {
     for (const canvas of spaceCanvases(space)) this.browser.canvases.delete(canvas.id)
     for (const item of spaceItems(this.browser.state, space)) if (!this.browser.state.profiles.some((profile) => profile.favorites.includes(item))) this.browser.dropLive(item.id)
     this.browser.state.spaces = this.browser.state.spaces.filter((other) => other.id !== id)
+    this.browser.aiChat?.spacesDeleted(new Set([id]))
     this.browser.state.settings.linkRoutes = this.browser.state.settings.linkRoutes.filter((route) => route.spaceId !== id)
     if (!this.browser.state.spaces.some((other) => other.profileId === space.profileId)) {
       const profile = this.browser.store.profile(space.profileId)
       for (const favorite of profile?.favorites ?? []) this.browser.dropLive(favorite.id)
       this.browser.downloads.leaveProfile(space.profileId)
       this.browser.state.profiles = this.browser.state.profiles.filter((other) => other.id !== space.profileId)
+      this.browser.aiChat?.profilesDeleted(new Set([space.profileId]))
       this.browser.closedPages?.endAll()
       void this.browser.profiles.remove(space.profileId)
       this.browser.historySync?.profilesChanged()
@@ -194,7 +214,6 @@ export class Spaces {
     if (action.color) space.color = action.color
     if (action.color2 !== undefined) space.color2 = action.color2 || undefined
     if (action.appearance !== undefined) space.appearance = action.appearance || undefined
-    const prevAccess = space.agentAccess
     if (action.agentAccess !== undefined) space.agentAccess = action.agentAccess === 'read' || action.agentAccess === 'act' ? action.agentAccess : undefined
     if (action.background !== undefined) {
       space.background = action.background || undefined
@@ -207,14 +226,12 @@ export class Spaces {
       for (const canvas of spaceCanvases(space)) this.browser.canvases.moveFiles(canvas.id, space.profileId, action.profileId)
       for (const item of spaceItems(this.browser.state, space)) this.browser.dropLive(item.id)
       space.profileId = action.profileId
+      space.aiChatAccess = undefined
       space.splits = []
       this.browser.agent?.closeSpaceSession(space.id)
+      this.browser.aiChat?.spaceProfileChanged(space.id)
       if (space.id === this.browser.space.id && space.activeItemId) this.browser.activate(space.activeItemId)
       this.browser.relayoutAll()
-    } else if (!space.agentAccess && prevAccess) {
-      this.browser.agent?.closeSpaceSession(space.id)
-    } else if (prevAccess === 'act' && space.agentAccess === 'read') {
-      this.browser.agent?.resetSpaceApprovals(space.id)
     }
     this.browser.relayout()
   }

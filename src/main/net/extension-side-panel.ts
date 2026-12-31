@@ -31,6 +31,8 @@ export interface ExtensionSidePanelHost {
   activeTabIdInWindow(windowId: number): number | undefined
   lastTabActivationAt(windowId: number): number
   openExternalUrl(windowId: number, profileId: ID, url: string): void
+  isPanelSlotTaken?(windowId: number): boolean
+  onPanelOpened?(windowId: number): void
   onLayoutChanged(windowId: number): void
   onInput(windowId: number, event: Event, input: Input): void
 }
@@ -170,8 +172,13 @@ export class ExtensionSidePanels {
     if (!target.enabled || !target.url) return false
     const current = this.resolveVisiblePanel(resolvedWindowId, tabId)
     if (current?.open.extensionId === extensionId) {
-      this.noteUserClose(resolvedWindowId, extensionId)
-      this.destroyVisibleAndFallback(current.open, resolvedWindowId)
+      if (this.host.isPanelSlotTaken?.(resolvedWindowId)) {
+        this.host.onPanelOpened?.(resolvedWindowId)
+        this.host.onLayoutChanged(resolvedWindowId)
+      } else {
+        this.noteUserClose(resolvedWindowId, extensionId)
+        this.destroyVisibleAndFallback(current.open, resolvedWindowId)
+      }
     } else {
       const globalOptions = this.registry.getOptions(extensionId)
       const scope = globalOptions.enabled && globalOptions.path ? { windowId: resolvedWindowId } : { windowId: resolvedWindowId, tabId }
@@ -264,6 +271,9 @@ export class ExtensionSidePanels {
         existing.url = target.url
         existing.panel.navigate(target.url)
       }
+      if (this.resolveVisiblePanel(windowId, this.host.activeTabIdInWindow(windowId))?.open === existing) {
+        this.host.onPanelOpened?.(windowId)
+      }
       this.host.onLayoutChanged(windowId)
       return
     }
@@ -310,6 +320,9 @@ export class ExtensionSidePanels {
     }
     if (scopedTabId !== undefined) this.tabPanels.set(scopedTabId, openRef)
     else this.windowPanels.set(windowId, openRef)
+    if (this.resolveVisiblePanel(windowId, this.host.activeTabIdInWindow(windowId))?.open === openRef) {
+      this.host.onPanelOpened?.(windowId)
+    }
     this.host.onLayoutChanged(windowId)
   }
 
