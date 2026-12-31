@@ -147,11 +147,11 @@ const hoursOnTheClock = (date: Date) => date.getHours() + date.getMinutes() / 60
 
 const HALF_A_DAY_MS = 43_200_000
 
-/** In the dark of the first nights of the year, from New Year's Eve to the morning of 3 January. */
+/** In the dark, from New Year's Eve to the last night of January. */
 export function fireworksAt(now: Date, { hours, day }: SunClock): boolean {
   const { sunIsUp, crossed } = skyPosition(hours, day)
   const evening = new Date(now.getTime() - HALF_A_DAY_MS)
-  const newYear = evening.getMonth() === 11 ? evening.getDate() === 31 : evening.getMonth() === 0 && evening.getDate() <= 2
+  const newYear = evening.getMonth() === 0 || (evening.getMonth() === 11 && evening.getDate() === 31)
   return newYear && !sunIsUp && Math.min(crossed, 1 - crossed) > 0.08
 }
 
