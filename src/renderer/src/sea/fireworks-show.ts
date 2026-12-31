@@ -153,6 +153,11 @@ export function drawRocket(context: CanvasRenderingContext2D, rocket: Rocket, se
   const middle = { x: rocket.at.x * scene.width, y: rocket.at.y * scene.height }
   const reach = Math.min(scene.height * 0.2, scene.width * 0.16)
   const burning = second - burstSecond(rocket)
+  if (scene.onWater) {
+    context.beginPath()
+    context.rect(0, scene.horizon * scene.height, scene.width, scene.height)
+    context.clip()
+  }
   context.globalCompositeOperation = 'lighter'
   context.lineCap = 'round'
   if (burning < 0) {
