@@ -1,0 +1,78 @@
+.fjord {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sidebar-right .fjord {
+  flex-direction: row-reverse;
+}
+
+.fjord-scene,
+.fjord-sidebar {
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+}
+
+.fjord-scene {
+  flex: 1;
+}
+
+/* Captain and the village sit at the bottom right, so that corner stays in view at every shape of window. */
+.fjord-stage {
+  --stage-width: max(100cqw, 100cqh * 1586 / 992);
+
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--stage-width);
+  aspect-ratio: 1586 / 992;
+}
+
+.fjord-stage img,
+.fjord-stage canvas,
+.fjord-ship {
+  position: absolute;
+  display: block;
+}
+
+.fjord-layer {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.fjord-lights {
+  --sky-height: 64.516%;
+
+  top: 0;
+  width: 100%;
+  height: var(--sky-height);
+}
+
+.fjord-mirror {
+  --water-height: 35.484%;
+
+  bottom: 0;
+  width: 100%;
+  height: var(--water-height);
+}
+
+.fjord-ship img {
+  position: static;
+  width: 100%;
+}
+
+.fjord-captain {
+  scale: -1 1;
+}
+
+.fjord-stage[data-moving] .fjord-boat {
+  --swell-rise: 1.5%;
+  --swell-tilt: 0.6deg;
+
+  animation: harbour-swell var(--duration-twinkle) steps(24) infinite alternate;
+}
