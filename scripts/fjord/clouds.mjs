@@ -16,7 +16,6 @@ const MOONLIGHT = '<defs>' +
   `<linearGradient id="clouds-moon" x2="0" y2="1">${stop(0, '#fffae0')}${stop(1, '#ffdc90')}</linearGradient></defs>`
 
 const MOON = '<g transform="translate({moonX} {moonY})" opacity="{moonS}"><circle r="210" fill="url(#clouds-moonlight)"/>' +
-  '<circle r="38" fill="{sky1/snow1/34}"/><path d="M-4-27 6-30 17-23 15-14 3-12-6-18ZM-16-8-8-10-3-2-9 5-18 2ZM14-3 23-6 27 2 19 7Z" fill="{sky1/snow1/22}"/>' +
   '<path transform="rotate(118)" d="M0-38A38 38 0 0 1 0 38A44.5 44.5 0 0 0 0-38" fill="url(#clouds-moon)"/></g>'
 
 export function draw() {

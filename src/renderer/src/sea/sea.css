@@ -101,13 +101,14 @@
 }
 
 .sea[data-light] .sea-disc {
-  opacity: var(--intensity);
   --halo: color-mix(in srgb, var(--light) calc(55% * var(--power)), transparent);
-  box-shadow: var(--sea-halo-inner) var(--halo), var(--sea-halo-outer) var(--halo);
+
+  opacity: var(--intensity);
 }
 
 .sea[data-light] .sea-sun {
   background: linear-gradient(var(--sea-sun-peak), var(--sun-fill));
+  box-shadow: var(--sea-halo-inner) var(--halo), var(--sea-halo-outer) var(--halo);
 }
 
 .sea[data-light] .sea-moon::before {
@@ -116,8 +117,18 @@
 
 .sea-moon {
   --moon-dark-side: radial-gradient(40.7% 40.7% at 74.6% 32.8%, transparent 98%, var(--gold));
+  --halo: color-mix(in srgb, var(--sea-moon-glow) calc(var(--star-opacity) * 100%), transparent);
+}
 
-  box-shadow: var(--sea-moon-halo) color-mix(in srgb, var(--sea-moon-glow) calc(var(--star-opacity) * 100%), transparent);
+/* Not a box-shadow: that leaves its own box empty, and the moon's dark side would show as a disc. */
+.sea-moon::after {
+  --reach: -78px;
+
+  content: '';
+  position: absolute;
+  inset: var(--reach);
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--halo), color-mix(in srgb, var(--halo) 45%, transparent) 45%, transparent);
 }
 
 .sea-moon::before {
