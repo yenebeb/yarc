@@ -124,18 +124,3 @@
 .fjord-fall img {
   transform: translateY(calc(mod(var(--seconds), 12) / 12 * 50%));
 }
-
-.fjord::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(color-mix(in srgb, var(--sea-frost) 56%, transparent), color-mix(in srgb, var(--sea-frost) 30%, transparent) 9%, transparent 32%);
-}
-
-.start-surface .fjord::after {
-  content: none;
-}
-
-.scenes[data-background='fjord'] ~ .toolbar {
-  --text-2: var(--text);
-}

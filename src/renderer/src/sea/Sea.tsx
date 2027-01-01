@@ -3,21 +3,23 @@ import type { Rect, Space } from '../../../shared/types'
 import { cx } from '../api'
 import { lazyPanel } from '../lazy-panel'
 import type { useSeaNow } from './useSeaNow'
-import { BIG_DIPPER, LITTLE_DIPPER, NORTH_STAR, SEA_DRAWN_HEIGHT, STAR_STAGGER_SECONDS, STARS, WAVES, wavePath, wavePhase, type Disc, type SeaView } from '../../../shared/sea'
+import { BIG_DIPPER, HORIZON, LITTLE_DIPPER, NORTH_STAR, SEA_DRAWN_HEIGHT, STAR_STAGGER_SECONDS, STARS, WAVES, wavePath, wavePhase, type Disc, type FireworksPace, type SeaView } from '../../../shared/sea'
 import { endFade, showScene, type Scene } from './scene-stack'
 import { seaPalette } from './sea-palette'
 import './sea.css'
 
+const Fireworks = lazyPanel(() => import('./Fireworks'), (show) => show.Fireworks)
 const Harbour = lazyPanel(() => import('./Harbour'), (scene) => scene.default)
 const Fjord = lazyPanel(() => import('./Fjord'), (scene) => scene.default)
 
 export function SpaceLandscape({ space, sea, moving, home, sidebar }: { space: Space; sea: ReturnType<typeof useSeaNow>; moving: boolean; home?: Rect; sidebar: number }) {
-  if (space.background === 'sea') return <Sea view={sea.view} moving={moving} water={space.color} sky={space.color2} sidebar={sidebar} />
-  const Landscape = space.background === 'harbour' ? Harbour : space.background === 'fjord' ? Fjord : undefined
-  return Landscape && <Landscape clock={sea.clock} localDay={sea.localDay} moving={moving} home={home} sidebar={sidebar} />
+  if (space.background === 'sea') return <Sea view={sea.view} fireworks={sea.fireworks} moving={moving} water={space.color} sky={space.color2} sidebar={sidebar} />
+  if (space.background === 'fjord') return <Fjord clock={sea.clock} localDay={sea.localDay} moving={moving} home={home} sidebar={sidebar} />
+  if (space.background !== 'harbour') return null
+  return <Harbour clock={sea.clock} localDay={sea.localDay} fireworks={sea.fireworks} moving={moving} home={home} sidebar={sidebar} />
 }
 
-export function SceneFade({ id, background, children }: { id: string | undefined; background?: Space['background']; children: ReactNode }) {
+export function SceneFade({ id, background, rect, children }: { id: string | undefined; background?: Space['background']; rect?: Rect; children: ReactNode }) {
   const scenes = useRef<Scene<ReactNode>[]>(id ? [{ id, picture: children, state: 'instant' }] : [])
   const [, redraw] = useReducer((drawn: number) => drawn + 1, 0)
   scenes.current = showScene(scenes.current, id, children, background && background !== 'sea' ? 'loading' : undefined)
@@ -32,7 +34,7 @@ export function SceneFade({ id, background, children }: { id: string | undefined
   // The last image still loading can also be taken out of the picture, and then no load event comes.
   useEffect(showOnceLoaded)
   return (
-    <div className="scenes" data-background={background}>
+    <div className={cx('scenes', rect && 'framed')} data-background={background} style={rect && { left: rect.x, top: rect.y, width: rect.width, height: rect.height }}>
       {scenes.current.map((scene) => (
         <div
           key={scene.id}
@@ -56,13 +58,14 @@ const fadeDepth = [0.24, 0.41, 0.57, 1]
 
 interface SeaProps {
   view: SeaView
+  fireworks?: FireworksPace
   moving: boolean
   water?: string
   sky?: string
   sidebar?: number
 }
 
-export function Sea({ view, moving, water, sky, sidebar = 0 }: SeaProps) {
+export function Sea({ view, fireworks, moving, water, sky, sidebar = 0 }: SeaProps) {
   const id = useId()
   const phases = useMemo(() => WAVES.map((wave) => wavePhase(wave.periodSeconds)), [])
   const palette = useMemo(() => seaPalette(view, water, sky), [view, water, sky])
@@ -87,6 +90,7 @@ export function Sea({ view, moving, water, sky, sidebar = 0 }: SeaProps) {
         {view.constellations ? <Constellations /> : null}
         {view.moon ? <SeaDisc name="sea-moon" disc={view.moon} hidden={light?.source === 'sun'} /> : null}
         {view.sun ? <SeaDisc name="sea-sun" disc={view.sun} hidden={light?.source === 'moon'} /> : null}
+        {fireworks && moving && <Fireworks pace={fireworks} horizon={HORIZON / 100} />}
       </div>
       {WAVES.map((wave, index) => {
         const gradient = `${id}-wave-${index}`
@@ -115,6 +119,7 @@ export function Sea({ view, moving, water, sky, sidebar = 0 }: SeaProps) {
           </svg>
         )
       })}
+      {fireworks && moving && <div className="sea-fireworks"><Fireworks pace={fireworks} horizon={HORIZON / 100} onWater /></div>}
       {source && (
         <div className="sea-reflection">
           <div className="sea-glow" style={{ left: percent(source.centerX) }}>

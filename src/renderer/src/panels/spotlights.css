@@ -2955,10 +2955,6 @@
   zoom: var(--sea-clock-zoom);
 }
 
-.sea-clock-sea .fjord::after {
-  content: none;
-}
-
 @container (min-width: 640px) {
   .sea-clock-scene {
     --sea-clock-zoom: 0.36;

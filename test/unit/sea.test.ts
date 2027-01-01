@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { appearanceOf, HORIZON, seaAt, seaNow, stillSea } from '../../src/shared/sea.ts'
+import { appearanceOf, fireworksAt, HORIZON, seaAt, stillSea } from '../../src/shared/sea.ts'
 import { clockText, dayOf, FIXED_DAY, sunDay } from '../../src/shared/sun.ts'
 import { placeOfZone } from '../../src/shared/zone-places.ts'
 
@@ -83,12 +83,17 @@ test('the reflection fades at both horizons and stays bright across midnight', (
   assert.equal(intensity(23 + 59 / 60), 1)
 })
 
-test('a space on the sea is dark from sunset to sunrise, whatever its own appearance; another space keeps its own', () => {
-  const at = (hour: number) => seaNow(false, hour).dark
-  assert.deepEqual([at(6.9), at(7), at(18.9), at(19)], [true, false, false, true])
-  assert.equal(appearanceOf({ background: 'sea', appearance: 'light' }, true), 'dark')
-  assert.equal(appearanceOf({ background: 'sea', appearance: 'dark' }, false), 'light')
-  assert.equal(appearanceOf({ appearance: 'dark' }, false), 'dark')
+test('only Colour spaces override the browser theme, even after switching backgrounds', () => {
+  for (const appearance of ['dark', 'light'] as const) {
+    const theme = appearance === 'dark' ? 'light' : 'dark'
+    assert.equal(appearanceOf({ appearance }, theme), appearance)
+    assert.equal(appearanceOf({}, theme), theme)
+    for (const background of ['sea', 'harbour', 'gallery'] as const) {
+      assert.equal(appearanceOf({ appearance, background }, theme), theme)
+      assert.equal(appearanceOf({ appearance, background }, 'system'), undefined)
+    }
+  }
+  assert.equal(appearanceOf({}, 'system'), undefined)
 })
 
 test("the still seas show one moon at night, one sun at dawn and sunrise, and no constellations", () => {
@@ -97,4 +102,13 @@ test("the still seas show one moon at night, one sun at dawn and sunrise, and no
   assert.deepEqual(stillSea('sunrise').sun, { centerX: 50, centerY: 55, size: 200 })
   assert.equal(stillSea('dawn').constellations, false)
   for (const time of ['night', 'dawn', 'sunrise'] as const) assert.equal(stillSea(time).light, undefined)
+})
+
+test('fireworks light every night of January and the one before it, only once it is dark, and calm down after three nights', () => {
+  const fireworks = (year: number, month: number, date: number, hours: number) => fireworksAt(new Date(year, month - 1, date, hours), { hours, day: FIXED_DAY })
+  assert.ok(fireworks(2026, 12, 31, 21) && fireworks(2027, 1, 1, 0) && fireworks(2027, 1, 1, 22) && fireworks(2027, 1, 31, 22) && fireworks(2027, 2, 1, 2))
+  assert.ok(fireworks(2026, 12, 31, 21) === 'festive' && fireworks(2027, 1, 3, 2) === 'festive')
+  assert.ok(fireworks(2027, 1, 3, 21) === 'calm' && fireworks(2027, 2, 1, 2) === 'calm')
+  assert.ok(!fireworks(2026, 12, 31, 2) && !fireworks(2026, 12, 30, 22) && !fireworks(2027, 2, 1, 22))
+  assert.ok(!fireworks(2026, 12, 31, 19) && !fireworks(2027, 1, 1, 12))
 })

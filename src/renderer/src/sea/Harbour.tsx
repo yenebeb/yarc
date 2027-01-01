@@ -1,15 +1,19 @@
 import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { commandBarPlace } from '../../../shared/command-bar-place'
-import { BIG_DIPPER, LITTLE_DIPPER, type SunClock } from '../../../shared/sea'
+import { BIG_DIPPER, LITTLE_DIPPER, type FireworksPace, type SunClock } from '../../../shared/sea'
 import type { Rect } from '../../../shared/types'
+import { lazyPanel } from '../lazy-panel'
 import { useWindowSize } from '../window-size'
 import { fleet, harbourAt, HEIGHT, POLARIS, skyHeight, sunScale, WIDTH, type Boat, type HarbourView } from './harbour-clock'
 import { useMotion } from './use-motion'
 import './harbour.css'
 
+const Fireworks = lazyPanel(() => import('./Fireworks'), (show) => show.Fireworks)
+
 interface Props {
   clock: SunClock
   localDay: number
+  fireworks?: FireworksPace
   moving: boolean
   home?: Rect
   sidebar: number
@@ -81,7 +85,7 @@ function BoatSprite({ boat, next, night, play }: { boat: Boat; next?: Boat; nigh
   </div>
 }
 
-export default function Harbour({ clock, localDay, moving, home, sidebar }: Props) {
+export default function Harbour({ clock, localDay, fireworks, moving, home, sidebar }: Props) {
   const play = useMotion(moving && !!home)
   const view = useMemo(() => harbourAt(clock, localDay), [clock, localDay])
   const ships = useMemo(() => fleet(view), [view])
@@ -102,8 +106,10 @@ export default function Harbour({ clock, localDay, moving, home, sidebar }: Prop
         {!home && <Plate view={view} layer="bay" />}
         {home && <div className="harbour-details" data-moving={play || undefined}>
           <Sky view={view} content={home} />
+          {fireworks && play && <Fireworks pace={fireworks} horizon={view.horizon / HEIGHT} />}
           <Plate view={view} layer="bay" />
           <img className="harbour-ripples" alt="" src={art('ripples')} />
+          {fireworks && play && <Fireworks pace={fireworks} horizon={view.horizon / HEIGHT} onWater />}
           {view.solar > 0 && <img alt="" className="harbour-path" src={art('path-sunset')}
             style={{ ...pathStyle, left: horizontal(view.lightX), opacity: view.solar * (1 - 0.65 * view.lift) }} />}
           {view.moon > 0 && <img alt="" className="harbour-path" src={art('path-night')}
