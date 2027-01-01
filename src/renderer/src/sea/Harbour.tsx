@@ -1,10 +1,11 @@
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { commandBarPlace } from '../../../shared/command-bar-place'
 import { BIG_DIPPER, LITTLE_DIPPER, type FireworksPace, type SunClock } from '../../../shared/sea'
 import type { Rect } from '../../../shared/types'
 import { lazyPanel } from '../lazy-panel'
 import { useWindowSize } from '../window-size'
 import { fleet, harbourAt, HEIGHT, POLARIS, skyHeight, sunScale, WIDTH, type Boat, type HarbourView } from './harbour-clock'
+import { useMotion } from './use-motion'
 import './harbour.css'
 
 const Fireworks = lazyPanel(() => import('./Fireworks'), (show) => show.Fireworks)
@@ -23,23 +24,6 @@ const horizontal = (units: number) => units * 100 / WIDTH + '%'
 const vertical = (units: number) => units * 100 / HEIGHT + '%'
 const skyTop = (units: number) => 'min(' + vertical(units) + ', var(--harbour-sky-limit, 100%))'
 const size = (units: number) => 'min(' + horizontal(units) + ', ' + units * 100 / HEIGHT + 'cqh)'
-
-function useMotion(enabled: boolean) {
-  const [allowed, setAllowed] = useState(false)
-  useLayoutEffect(() => {
-    if (!enabled) return
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)')
-    const check = () => setAllowed(!reduce.matches && !document.hidden)
-    check()
-    reduce.addEventListener('change', check)
-    document.addEventListener('visibilitychange', check)
-    return () => {
-      reduce.removeEventListener('change', check)
-      document.removeEventListener('visibilitychange', check)
-    }
-  }, [enabled])
-  return enabled && allowed
-}
 
 function Plate({ view, layer }: { view: HarbourView; layer: 'sky' | 'bay' | 'shore' | 'pier' }) {
   return view.plates.map(({ name, opacity }) => (

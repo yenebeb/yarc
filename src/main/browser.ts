@@ -832,7 +832,7 @@ export class Browser implements TabHost {
     const windowState = this.withColorPreview(window, window === this.cur ? this.state : stateForView(this.state, window.view))
     const space = windowState.spaces.find(candidate => candidate.id === windowState.activeSpaceId)
     const covered = mode.kind !== 'none' && mode.kind !== 'sidebar' && mode.kind !== 'title-bar'
-    const pauseHarbour = space?.background === 'harbour' && ((this.main ?? this).onBattery || covered)
+    const pauseScene = (space?.background === 'harbour' || space?.background === 'fjord') && ((this.main ?? this).onBattery || covered)
     return {
       ...windowState,
       // Previewing a coast must never remove a saved photo.
@@ -851,7 +851,7 @@ export class Browser implements TabHost {
       newTabOpen: mode.kind === 'command' && (mode.target ?? 'tab') === 'tab',
       clearTodayArmed: this.tabs.isClearArmed(windowState, window) || undefined,
       putAway: this.tabs.putAway.onTheLine(windowState.activeSpaceId),
-      seaMoving: !this.state.settings.reduceMotion && !pauseHarbour && isInFront && this.seaShows(window, mode),
+      seaMoving: !this.state.settings.reduceMotion && !pauseScene && isInFront && this.seaShows(window, mode),
       seaHour: this.seaHour,
       sidebarEntrance: this.sidebarEntrance(window, mode),
       pagesMoving: window.main.pagesMoving,

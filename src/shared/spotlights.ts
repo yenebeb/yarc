@@ -19,6 +19,14 @@ export interface Spotlight {
 /** Newest first. */
 export const SPOTLIGHTS: Spotlight[] = [
   {
+    id: 'fjord',
+    title: 'A quiet fjord',
+    text:
+      'Choose Fjord in Edit Space for a still view that follows the time of day, from first light to the lantern on the jetty. ' +
+      'Some nights the northern lights come out. Now and then, someone sails by.',
+    actions: [{ label: 'Edit Space', command: 'editSpace' }]
+  },
+  {
     id: 'reader',
     title: 'Read an article by itself',
     text:

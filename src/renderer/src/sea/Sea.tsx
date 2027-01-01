@@ -10,9 +10,11 @@ import './sea.css'
 
 const Fireworks = lazyPanel(() => import('./Fireworks'), (show) => show.Fireworks)
 const Harbour = lazyPanel(() => import('./Harbour'), (scene) => scene.default)
+const Fjord = lazyPanel(() => import('./Fjord'), (scene) => scene.default)
 
 export function SpaceLandscape({ space, sea, moving, home, sidebar }: { space: Space; sea: ReturnType<typeof useSeaNow>; moving: boolean; home?: Rect; sidebar: number }) {
   if (space.background === 'sea') return <Sea view={sea.view} fireworks={sea.fireworks} moving={moving} water={space.color} sky={space.color2} sidebar={sidebar} />
+  if (space.background === 'fjord') return <Fjord clock={sea.clock} localDay={sea.localDay} moving={moving} home={home} sidebar={sidebar} />
   if (space.background !== 'harbour') return null
   return <Harbour clock={sea.clock} localDay={sea.localDay} fireworks={sea.fireworks} moving={moving} home={home} sidebar={sidebar} />
 }

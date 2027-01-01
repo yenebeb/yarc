@@ -533,7 +533,7 @@ test('the quietest text on a panel has 4.5:1 contrast over every scene, by day a
       swatch.style.color = `var(${token})`
       return getComputedStyle(swatch).color
     }
-    const scenes = ['', 'sea', 'harbour', 'seto', 'nordland', 'amalfi', 'vik', 'luz', 'photo']
+    const scenes = ['', 'sea', 'harbour', 'fjord', 'seto', 'nordland', 'amalfi', 'vik', 'luz', 'photo']
     return ['light', 'dark'].flatMap((appearance) =>
       scenes.flatMap((scene) => {
         root.dataset.appearance = appearance
@@ -760,6 +760,25 @@ test('going from the harbour at night to a light space, the frame around the pag
   await letMotionGetTo(ui, 0.5)
   await expect.poll(brightest).toBeGreaterThan(60)
   await expect.poll(stepUnderThePage).toBeLessThan(12)
+})
+
+test('Fjord can be chosen in Edit Space, shows its pictures and Captain, and stands still on battery', async () => {
+  const editor = await openSpaceEditor()
+  await editor.getByRole('radio', { name: 'Fjord' }).click()
+  await saveSpaceEditor(editor)
+  const ui = await sidebar()
+  await ui.emulateMedia({ reducedMotion: 'no-preference' })
+  await app.evaluate(({ powerMonitor }) => {
+    ;(globalThis as any).arcBrowser.window.win.focus()
+    powerMonitor.emit('on-ac')
+  })
+  await expect(ui.locator('.fjord-captain')).toBeVisible()
+  await expect.poll(() => ui.locator('.fjord-layer').evaluateAll((layers) => layers.length > 0 && layers.every((layer) => (layer as HTMLImageElement).naturalWidth > 0))).toBe(true)
+  const moving = ui.locator('.fjord-stage[data-moving]')
+  await expect(moving).toHaveCount(1)
+  await app.evaluate(({ powerMonitor }) => { powerMonitor.emit('on-battery') })
+  await expect(moving).toHaveCount(0)
+  await expect(ui.locator('.fjord-captain')).toBeVisible()
 })
 
 test('Harbour stops moving on battery and with Reduce Motion', async () => {

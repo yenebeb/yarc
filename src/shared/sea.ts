@@ -4,7 +4,7 @@ import type { Settings, Space } from './types'
 
 export type SeaTime = 'night' | 'dawn' | 'sunrise' | 'day' | 'sunset' | 'dusk'
 
-export const hasLandscape = (background: Space['background']) => background === 'sea' || background === 'harbour' || background === 'gallery'
+export const hasLandscape = (background: Space['background']) => background === 'sea' || background === 'harbour' || background === 'gallery' || background === 'fjord'
 
 // Only Colour exposes a per-space appearance. Keep its override for when the user switches back.
 export function appearanceOf(space: Pick<Space, 'appearance' | 'background'>, theme: Settings['theme']): Space['appearance'] {

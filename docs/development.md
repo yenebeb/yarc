@@ -29,6 +29,8 @@ pnpm dev             # start with hot reload
 You can edit a single SVG there and save it in `scripts/day-cycle/` (for example, `1415.svg`) to keep that edit across exports.
 Run `pnpm exec electron scripts/render-icons.mjs --day-cycle ../my-cycle`. Then run `python3 scripts/day-cycle/shrink.py ../my-cycle/*.png ../my-cycle/mac/*.png` (a palette of 256 colors, a third of the size). Review the PNGs and copy the changed ones to `src/renderer/public/day-cycle/`. For the macOS Dock, copy the matching PNGs from `../my-cycle/mac/` to `build/mac/day-cycle/`.
 
+**The Fjord.** Its pictures are drawn by `scripts/fjord/*.mjs`: edit one, run `node scripts/fjord/build.mjs` and commit the SVGs it writes to `src/renderer/public/fjord/`. `pnpm exec vite scripts/fjord/preview` shows the scene in a browser at any hour: `/?hour=18.4&day=20803`.
+
 ## Releasing
 
 Releases are automatic, once a day: at 04:17 UTC, `main` is released if anything merged since the last release changes the app, so users get at most one update a day. Label a PR `release:now` to release it as soon as it merges (an urgent fix); Electron bumps are released at once too (below).
