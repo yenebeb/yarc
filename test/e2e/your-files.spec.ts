@@ -27,6 +27,7 @@ const sendDrag = (type: string, path: string, point: { x: number; y: number }) =
 
 async function drop(path: string, onto: Page | Frame, point = { x: 20, y: 300 }): Promise<void> {
   await onto.evaluate(() => {
+    Object.assign(window, { draggedOver: false, dropped: undefined })
     document.ondragover = (event) => {
       event.preventDefault()
       Object.assign(window, { draggedOver: true })
