@@ -151,7 +151,8 @@ def terrace():
             rail.turned(place(number * 0.33), [(reach, LEVEL + up) for reach, up in profile], 12)
         else:
             rail.slab(ring(place(number * 0.33), 0.36, 4, math.atan2(along[1], along[0]) + math.pi / 4), LEVEL, LEVEL + 1.16)
-            (rail if number else lamp).turned(place(number * 0.33), [(0.27, LEVEL + 1.16), (0.27, LEVEL + 1.22), (0.12, LEVEL + 1.27), (0.20, LEVEL + 1.38), (0.235, LEVEL + 1.52), (0.19, LEVEL + 1.67), (0.07, LEVEL + 1.76), (0.0, LEVEL + 1.77)], 40)
+            rail.turned(place(number * 0.33), [(0.27, LEVEL + 1.16), (0.27, LEVEL + 1.22), (0.12, LEVEL + 1.27), (0.12, LEVEL + 1.33)], 40)
+            (rail if number else lamp).turned(place(number * 0.33), [(0.235 * math.sin(turn), LEVEL + 1.53 - 0.235 * math.cos(turn)) for turn in np.linspace(0.05, math.pi - 0.01, 24)], 40)
 
     def paving(nodes):
         where = nodes.add('ShaderNodeNewGeometry').outputs['Position']

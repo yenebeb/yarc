@@ -64,7 +64,7 @@ def tower(x, y, foot, top, reach, lantern=True):
     if lantern:
         for start, end in zip(corners, corners[1:] + corners[:1]):
             stone.arcade(end, start, shaft + 0.3, shaft + reach * 1.9, 99, 0.62, reach * 0.12, sill=0.14, crown=0.9)
-        light.turned(place, [(reach * 0.22, shaft + reach * 0.4), (reach * 0.3, shaft + reach * 0.9), (reach * 0.1, shaft + reach * 1.3)], 12)
+        light.turned(place, [(reach * 0.3 * math.sin(turn), shaft + reach * (0.85 - 0.38 * math.cos(turn))) for turn in np.linspace(0.05, math.pi - 0.01, 14)], 20)
     eave = shaft + reach * 1.9
     stone.turned(place, [(reach * 0.9, eave - 0.2), (reach * 1.2, eave + reach * 0.12), (reach * 1.2, eave + reach * 0.2), (0.1, eave + reach * 0.2)], 8, math.pi / 8)
     bell = [(1.12, 0.2), (1.0, 0.42), (0.86, 0.72), (0.66, 1.06), (0.42, 1.36), (0.22, 1.66), (0.1, 2.05), (0.05, 2.5)]
