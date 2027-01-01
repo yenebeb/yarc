@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { drawGlints, drawingBoard, drawLights, drawMirrored, drawWake, MIRROR_SCALE, MIRROR_SIZE } from './fjord-canvas'
 import { HEIGHT, HORIZON, WIDTH, type FjordView } from './fjord-light'
-import { SHIP, shipLeft, voyageNow } from './fjord-ship'
+import { SHIP, shipLeft } from './fjord-ship'
 
 const FRAMES_PER_SECOND = 10
 const FRAMES_PER_DRAWING = 2
@@ -27,11 +27,11 @@ interface Boards {
   ship?: HTMLCanvasElement
 }
 
-export function useLivingLight(pictures: { sky: string; clouds: string; mountains: string; shores: string; ship: string } | undefined, view: FjordView, voyage: number | undefined, play: boolean) {
+export function useLivingLight(pictures: { sky: string; clouds: string; mountains: string; shores: string; ship: string } | undefined, view: FjordView, sailed: (() => number) | undefined, play: boolean) {
   const stage = useRef<HTMLDivElement>(null), lights = useRef<HTMLCanvasElement>(null), mirror = useRef<HTMLCanvasElement>(null)
   const seconds = useRef(STILL_MOMENT)
   const [boards, setBoards] = useState<Boards>()
-  const sails = voyage !== undefined
+  const sails = sailed !== undefined
 
   useEffect(() => {
     if (!pictures) return
@@ -62,8 +62,8 @@ export function useLivingLight(pictures: { sky: string; clouds: string; mountain
       if (lights.current) compose()
       drawMirrored(mirror.current, { picture: above, left: -OVERLAP / MIRROR_SCALE, waterline: HORIZON, above: HORIZON }, seconds.current, 1.25)
       drawGlints(mirror.current, view.sunIsUp ? view.sun : view.moon, seconds.current)
-      if (!boards.ship || voyage === undefined) return
-      const left = shipLeft(voyageNow(voyage))
+      if (!boards.ship || !sailed) return
+      const left = shipLeft(sailed())
       drawMirrored(mirror.current, { picture: boards.ship, left, waterline: SHIP.waterline, above: SHIP.above }, seconds.current, 1.15)
       drawWake(mirror.current, { x: left + SHIP.amidships, waterline: SHIP.waterline, colour: String(view.look.rip0) }, seconds.current)
     }
@@ -77,7 +77,7 @@ export function useLivingLight(pictures: { sky: string; clouds: string; mountain
       if (++frame % FRAMES_PER_DRAWING === 0) draw()
     }, 1000 / FRAMES_PER_SECOND)
     return () => clearInterval(frames)
-  }, [boards, view, voyage, play])
+  }, [boards, view, sailed, play])
 
   return { stage, lights, mirror }
 }

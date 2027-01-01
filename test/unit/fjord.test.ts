@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fjordAt, light, northernLights, voyageAt } from '../../src/renderer/src/sea/fjord-light.ts'
+import { voyageFrom } from '../../src/renderer/src/sea/fjord-ship.ts'
 import { FIXED_DAY } from '../../src/shared/sun.ts'
 
 const at = (hours: number, localDay = 20_801) => fjordAt({ hours, day: FIXED_DAY }, localDay)
@@ -43,6 +44,14 @@ test('the ship passes about one day in eleven, once, sailing in from the edge, b
     assert.deepEqual(minutes.map((hours) => voyageAt(day, hours)), [0, 0.25, 0.5, 0.75])
     assert.ok(minutes[0] >= 9 && minutes[3] < 22.2)
   }
+})
+
+test('the ship sails on without a jump when the minute turns', (context) => {
+  context.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 5, 1, 12, 0, 59) })
+  const sailed = voyageFrom(0.25)
+  const before = sailed()
+  context.mock.timers.tick(2000)
+  assert.ok(Math.abs(sailed() - before - 2 / 240) < 1e-9)
 })
 
 test('the northern lights keep their strength through one night, midnight included, and differ between nights', () => {

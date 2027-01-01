@@ -3,7 +3,7 @@ import type { SunClock } from '../../../shared/sea'
 import type { Rect } from '../../../shared/types'
 import { LIGHTS_SIZE, MIRROR_SIZE } from './fjord-canvas'
 import { asPicture, fjordAt, HEIGHT, light, WIDTH, type FjordView } from './fjord-light'
-import { CROSSING_MS, SHIP, shipLeft, voyageNow } from './fjord-ship'
+import { CROSSING_MS, SHIP, shipLeft, voyageFrom } from './fjord-ship'
 import { useLivingLight } from './fjord-water'
 import { useMotion } from './use-motion'
 import './fjord.css'
@@ -41,7 +41,7 @@ function usePictures(view: FjordView) {
 
 const place = (left: number, top: number, width: number): CSSProperties => ({ left: left * 100 / WIDTH + '%', top: top * 100 / HEIGHT + '%', width: width * 100 / WIDTH + '%' })
 
-function Ship({ picture, voyage, play }: { picture: string; voyage: number; play: boolean }) {
+function Ship({ picture, voyage, sailed, play }: { picture: string; voyage: number; sailed: () => number; play: boolean }) {
   const ship = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (!ship.current) return
@@ -50,10 +50,10 @@ function Ship({ picture, voyage, play }: { picture: string; voyage: number; play
       [from, to].map((left) => ({ translate: (left - here) * 100 / SHIP.width + '%' })),
       { duration: CROSSING_MS, easing: `steps(${CROSSING_MS / FRAME_MS})`, fill: 'both' }
     )
-    crossing.currentTime = voyageNow(voyage) * CROSSING_MS
+    crossing.currentTime = sailed() * CROSSING_MS
     if (!play) crossing.pause()
     return () => crossing.cancel()
-  }, [voyage, play])
+  }, [voyage, sailed, play])
   return (
     <div ref={ship} className="fjord-ship" style={place(shipLeft(voyage), SHIP.waterline - SHIP.above, SHIP.width)}>
       <img alt="" src={picture} />
@@ -66,7 +66,8 @@ export default function Fjord({ clock, localDay, moving, home, sidebar }: Props)
   const view = useMemo(() => fjordAt(clock, localDay), [clock, localDay])
   const pictures = usePictures(view)
   const voyage = home && view.voyage
-  const { stage, lights, mirror } = useLivingLight(pictures, view, voyage, play)
+  const sailed = useMemo(() => (voyage === undefined ? undefined : voyageFrom(voyage)), [voyage])
+  const { stage, lights, mirror } = useLivingLight(pictures, view, sailed, play)
   if (!pictures) return null
   const layer = (name: keyof Pictures) => <img className="fjord-layer" alt="" src={pictures[name]} />
   const captain = (pose: string, opacity: number) => opacity > 0 && <img className="fjord-captain" alt="" src={`./harbour/${pose}.svg`} style={{ ...place(1190, 726, 182), opacity }} />
@@ -86,7 +87,7 @@ export default function Fjord({ clock, localDay, moving, home, sidebar }: Props)
           <canvas ref={mirror} className="fjord-mirror" {...MIRROR_SIZE} />
           {layer('water')}
           {home && <>
-            {voyage !== undefined && <Ship picture={pictures.ship} voyage={voyage} play={play} />}
+            {voyage !== undefined && sailed && <Ship picture={pictures.ship} voyage={voyage} sailed={sailed} play={play} />}
             {layer('near')}
             <img className="fjord-boat" alt="" src={pictures.boat} style={place(988, 828, 210)} />
             {voyage !== undefined ? captain('watch', 1) : <>{view.nightfall < 1 && captain('rest-day', 1)}{captain('rest-lit', view.nightfall)}</>}

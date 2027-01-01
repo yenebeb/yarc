@@ -1,5 +1,5 @@
 import { lerp, seeded } from './draw.mjs'
-import { along, band, brokenReflection, facets, fill, placed, smooth, stroke, tongue } from './strokes.mjs'
+import { along, band, brokenReflection, fill, placed, smooth, stroke, tongue } from './strokes.mjs'
 
 const STERN = [[-93, -45], [-90, -28], [-83, -11], [-71, 2]]
 const BOW = [[99, -58], [96, -36], [89, -15], [75, 1]]
@@ -21,17 +21,6 @@ const inside = () => {
     stroke('plank', 0.9, smooth(FAR_RAIL.map(([x, y], index) => [x, y + [0, 2.5, 4.5, 5, 4.5, 2.5, 0][index]])), 0.7) + stroke('lip', 1.8, smooth(FAR_RAIL))
 }
 
-const ribs = () => stroke('boatIn/plank/75', 1.8, [1.2, 2.1, 3.3, 4.5, 5.1].map((place) => {
-  const [x, y] = along(FAR_RAIL, place)
-  return `M${x} ${y}q-3 5-4 13`
-}).join(''))
-
-const thwart = (place, width) => {
-  const far = along(FAR_RAIL, place), near = along(NEAR_RAIL, place - 0.1), seat = [far, near].map(([x, y]) => [x, y + 2])
-  return facets('hull1/deep/50', [[seat[0], [seat[0][0] - 3, seat[0][1] + 6], [seat[1][0] - 5, seat[1][1] + 4], seat[1]]]) +
-    facets('lip/plank/22', [[seat[0], [seat[0][0] + width, seat[0][1]], [seat[1][0] + width * 1.2, seat[1][1]], seat[1]]])
-}
-
 const oar = ([fromX, fromY], [toX, toY]) => stroke('hull1/deep/40', 2.4, `M${fromX + 6} ${fromY + 2}L${toX} ${toY + 2}`, 0.6) + stroke('lip/plank/18', 2, `M${fromX} ${fromY}L${toX} ${toY}`) +
   fill('lip/sail0/50', `M${fromX + 3} ${fromY - 0.7}l-10-3.6-15-1.7q-5 .6-3.5 3.8l15 3 13 .7Z`)
 
@@ -43,6 +32,6 @@ const stems = () => TIMBER.map(([paint, line, outward]) => {
 }).join('') + stroke('lip', 1.6, 'M-95-51.5L-91-50M97-62.5L101-64.5')
 
 export const draw = () => placed(100, 80, 1, fill('deep', brokenReflection(2, 9, 148, 18, seeded(9)) + tongue(-82, 7, 168, 7), 0.5) +
-  inside() + ribs() + thwart(1.9, 9) + thwart(3.1, 10) + thwart(4.3, 8) + oar([-58, -31], [50, -21]) + oar([-49, -24.5], [57, -26]) +
+  inside() + oar([-58, -31], [50, -21]) + oar([-49, -24.5], [57, -26]) +
   fill('hull1/deep/40', band(NEAR_RAIL, strakeEdge(1))) + strakes() + stroke('lip', 2.2, smooth(NEAR_RAIL)) + stems() +
   stroke('rip0', 1.4, 'M-66 7Q-34 14 4 14M24 13.5Q52 11 70 5M-88 9h16M80 6h16M-24 21h32M36 19h12', 0.6))
